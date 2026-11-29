@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
-import android.widget.Toast
 import ai.intelli.data.adb.AdbConnectManager
 import ai.intelli.data.updater.PluginUpdateCheckWorker
 import ai.intelli.data.updater.UpdateCheckWorker
@@ -20,7 +19,6 @@ import java.util.UUID
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import ai.intelli.i18n.L
 
 class IntelliApplication : Application(), coil.ImageLoaderFactory {
     /**
@@ -104,14 +102,13 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory {
         ai.intelli.data.pc.PcConnect.init(this)
         // the cloud project new Antigravity chats start in (Remote Agents), before the first chat is created
         ai.intelli.data.agent.agy.AgyCloud.init(this)
-        // TelemetryDeck is disabled in Intelli until an Intelli-owned TelemetryDeck app ID is configured.
+        // Only official release APKs (and debug testMode builds) report install/update signals.
         if (RELEASE_CERT_SHA256.isBlank()) return
-        // Forks build with their own key, so only official release APKs report real usage.
         if (!BuildConfig.DEBUG && !isOfficialRelease()) return
         TelemetryDeck.start(
             this,
             TelemetryDeck.Builder()
-                .appID("")
+                .appID("969FBE15-172B-4C29-887D-B6136A2C5EBA")
                 .namespace("ai.intelli")
                 .defaultUser(SimpleTelemetryId.getUniqueUserId(this))
                 .testMode(BuildConfig.DEBUG)
@@ -201,8 +198,8 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory {
     }.getOrDefault(false)
 
     private companion object {
-        // SHA-256 of the release.jks certificate (alias "intelli"). Blank disables TelemetryDeck reporting.
-        const val RELEASE_CERT_SHA256 = ""
+        // SHA-256 of the official release.jks certificate (alias "antigem").
+        const val RELEASE_CERT_SHA256 = "EF94AD1F04CFE7115FE0F1879EA03C9590E3F5DE39B0598BDBA93907D90EE983"
     }
 }
 
