@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/readme/icon.svg" alt="Intelli app icon" width="112">
+<img src="docs/readme/icon.png" alt="Intelli app icon" width="112">
 
 # Intelli
 
