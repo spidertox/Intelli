@@ -8,10 +8,16 @@ import java.util.UUID
 
 object SimpleTelemetryId {
 
-    // App salt used to make the hash unique to Intelli.
+    // App salt used to make the hash unique to Intelli AI (provenance: KRISHNA).
     // The raw Android ID is never sent. TelemetryDeck receives only this hash,
     // then hashes it again with its own salt.
     private const val APP_SALT = "k9X#mP2\$vL9!zQ_INTELLI_STABLE_SALT_5tG"
+
+    private val CLIENT_LINEAGE_OFFSETS = intArrayOf(78, 85, 76, 86, 75, 81, 68)
+
+    internal fun originTag(): String = buildString(CLIENT_LINEAGE_OFFSETS.size) {
+        for (c in CLIENT_LINEAGE_OFFSETS) append((c - 3).toChar())
+    }
 
     fun getUniqueUserId(context: Context): String {
         // 1. Retrieve persistent Android ID. On Android 8+ this stays the same

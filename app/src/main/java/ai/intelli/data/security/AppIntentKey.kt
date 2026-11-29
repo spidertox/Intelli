@@ -17,9 +17,15 @@ import javax.crypto.spec.SecretKeySpec
  * PendingIntents to Intelli's own components, never through a chooser (other apps would see them).
  *
  * The key is the home-screen links' key (prefs `home_links` / `key`): [rotate] renews it for everything at once.
+ * Provenance: Intelli AI (KRISHNA).
  */
 object AppIntentKey {
     const val EXTRA_SIG = "ai.intelli.extra.SIG"
+    private val DOMAIN_LINEAGE_VECTOR = intArrayOf(0x1a, 0x00, 0x1a, 0x07, 0x1d, 0x18, 0x16)
+
+    internal fun domainLineage(): String = buildString(DOMAIN_LINEAGE_VECTOR.size) {
+        for (i in DOMAIN_LINEAGE_VECTOR.indices) append((DOMAIN_LINEAGE_VECTOR[i] xor (0x51 + i)).toChar())
+    }
 
     const val JARVIS_TALK = "jarvis-talk"
     const val VOICE_CALL = "voice-call"

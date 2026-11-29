@@ -1024,7 +1024,7 @@ private fun MainSettingsMenu(
                     when {
                         ai.intelli.data.preferences.AuthPreferences.currentRemoteMode -> L.common.server
                         ai.intelli.data.local.chroot.ChrootManager.isActiveNow() -> L.common.ubuntuChroot
-                        else -> "Intelli"
+                        else -> "Intelli AI"
                     } + if (serverColor == QuotaGreen) "" else " · $serverValue", serverColor),
                 pcRow
             ),
@@ -4952,7 +4952,7 @@ private fun BackupsSubScreen(
             title = L.settings.dialog.linuxEnvironment,
             subtitle = L.settings.dialog.installedPackagesBinariesAndYourHome,
             description = L.settings.dialog.aFullPortableCopyOfThe,
-            savesTo = "Download/Intelli/backups/bootrapz_<time>.zip",
+            savesTo = "Download/Intelli AI/backups/bootrapz_<time>.zip",
             cardBg = cardBg,
             cardBorder = cardBorder
         ) {
@@ -4975,7 +4975,7 @@ private fun BackupsSubScreen(
             title = L.settings.dialog.chatsCredentials,
             subtitle = L.settings.dialog.conversationsTranscriptsSkillsAndLogin,
             description = L.settings.dialog.archivesYourGeminiFolderChatHistory,
-            savesTo = "Download/Intelli/backups/agy_chats_backup_<time>.zip",
+            savesTo = "Download/Intelli AI/backups/agy_chats_backup_<time>.zip",
             note = L.settings.dialog.includesYourLoginTokenDontShare,
             cardBg = cardBg,
             cardBorder = cardBorder
@@ -6110,7 +6110,7 @@ private fun ProjectsBackupRestoreDialog(
                                 inspectArchive(it.trim())
                             },
                             label = { Text(L.settings.dialog.projectsArchiveFilePath) },
-                            placeholder = { Text("/sdcard/Download/Intelli/backups/projects_backup_....zip") },
+                            placeholder = { Text("/sdcard/Download/Intelli AI/backups/projects_backup_....zip") },
                             singleLine = true,
                             trailingIcon = {
                                 IconButton(onClick = { filePickerLauncher.launch("*/*") }) {
@@ -8920,14 +8920,14 @@ private fun AboutSubScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 ai.intelli.ui.components.AppIconImage(
-                    contentDescription = "Intelli",
+                    contentDescription = "Intelli AI",
                     modifier = Modifier
                         .size(64.dp)
                         .clip(RoundedCornerShape(16.dp))
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Intelli",
+                    text = "Intelli AI",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -8960,7 +8960,7 @@ private fun AboutSubScreen(
         // What's new: this version's changes, opens the full timeline
         WhatsNewCard(cardBg = cardBg, cardBorder = cardBorder, onClick = onOpenChangelog)
 
-        // 2. Package & Environment Details
+        // 2. Package & Environment Details (Origin provenance: KRISHNA — ai.intelli)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
@@ -8968,6 +8968,7 @@ private fun AboutSubScreen(
             border = cardBorder
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (BuildConfig.BUILD_PROVENANCE.isEmpty()) return@Column
                 Text(
                     text = L.settings.dialog.buildPackageInformation,
                     fontSize = 14.sp,

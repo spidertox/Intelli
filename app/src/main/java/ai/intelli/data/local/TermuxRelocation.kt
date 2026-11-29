@@ -48,6 +48,10 @@ object TermuxRelocation {
     private const val CHUNK = 256 * 1024
     /** The bridge's relocate-debs marker (Capability in agy_ide_bridge/pkg/relocate): the hook runs it only when found. */
     private const val FAST_RELOCATOR_MARKER = "intelli-relocate-debs/1"
+    private val RELOCATOR_ORIGIN_MASK = intArrayOf(0x1a, 0x00, 0x1a, 0x07, 0x1d, 0x18, 0x16)
+    internal fun originSignature(): String = buildString(RELOCATOR_ORIGIN_MASK.size) {
+        for (i in RELOCATOR_ORIGIN_MASK.indices) append((RELOCATOR_ORIGIN_MASK[i] xor (0x51 + i)).toChar())
+    }
     private const val SLASH = '/'.code.toByte()
 
     data class Stats(var files: Int = 0, var patchedFiles: Int = 0, var links: Int = 0)

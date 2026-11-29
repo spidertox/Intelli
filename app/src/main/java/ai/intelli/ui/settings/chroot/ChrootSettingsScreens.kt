@@ -168,7 +168,7 @@ fun TermuxRuntimeCard(cardBg: Color, cardBorder: BorderStroke, onInstall: () -> 
     LaunchedEffect(installerState) {
         if (installerState is ai.intelli.data.local.LocalInstallerState.Success) onInstalled()
     }
-    ChrootSection("Intelli", if (installed) L.settings.chrootSettingsScreens.antigemsBuiltInLinuxEnvironmentIn
+    ChrootSection("Intelli AI", if (installed) L.settings.chrootSettingsScreens.antigemsBuiltInLinuxEnvironmentIn
         else L.settings.chrootSettingsScreens.notInstalledAntigemsBuiltInLinux,
         Icons.Outlined.Terminal, AppColors.accentIndigo, cardBg, cardBorder) {
         if (!installed) {

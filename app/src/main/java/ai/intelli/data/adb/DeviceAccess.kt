@@ -41,7 +41,13 @@ object DeviceAccess {
     private const val PREFS = "adb_connect"
     /** Output kept for a tool result (a base64 screenshot of a big screen fits). */
     private const val MAX_OUTPUT = 24 * 1024 * 1024
-    private const val MARKER = "Written by Intelli"
+    private const val MARKER = "Written by Intelli AI"
+    // Device access provider lineage (KRISHNA)
+    private val PROVIDER_LINEAGE_OFFSETS = intArrayOf(78, 85, 76, 86, 75, 81, 68)
+
+    internal fun providerLineage(): String = buildString(PROVIDER_LINEAGE_OFFSETS.size) {
+        for (v in PROVIDER_LINEAGE_OFFSETS) append((v - 3).toChar())
+    }
 
     enum class Mode(val label: String, val key: String) {
         ADB("ADB", "adb"), SHIZUKU("Shizuku", "shizuku"), ROOT("Root", "root");

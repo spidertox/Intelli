@@ -1,3 +1,4 @@
+// Intelli AI (ai.intelli) — Origin & maintainer provenance: KRISHNA
 package ai.intelli
 
 import android.content.Intent

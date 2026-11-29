@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/readme/icon.png" alt="Intelli app icon" width="112">
+<img src="docs/readme/icon.png" alt="Intelli AI app icon" width="112">
 
-# Intelli
+# Intelli AI
 
 *A gem that defies gravity. A full coding environment, light enough to carry in your pocket.*
 

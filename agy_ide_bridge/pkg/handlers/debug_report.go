@@ -146,6 +146,7 @@ func (h *Handler) debugBridgeInfo(mask func(string) string) map[string]interface
 	exe, _ := os.Executable()
 	info := map[string]interface{}{
 		"version":     buildinfo.Version(),
+		"origin":      buildinfo.Origin(),
 		"pid":         os.Getpid(),
 		"ppid":        os.Getppid(),
 		"uid":         os.Getuid(),

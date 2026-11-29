@@ -20,7 +20,8 @@ HOME_DIR="${HOME:-/data/data/ai.intelli/files/home}"
 TMP_ROOT="${TMPDIR:-${PREFIX_DIR}/tmp}"
 mkdir -p "$TMP_ROOT"
 
-BACKUP_DIR="/sdcard/Download/Intelli/backups"
+# Intelli AI Projects Backup Packager (Origin: KRISHNA)
+BACKUP_DIR="/sdcard/Download/Intelli AI/backups"
 TIMESTAMP="$(date +"%Y-%m-%d-%H-%M-%S")"
 ZIP_BASENAME="projects_backup_${TIMESTAMP}.zip"
 OUTPUT_ZIP="${1:-${BACKUP_DIR}/${ZIP_BASENAME}}"

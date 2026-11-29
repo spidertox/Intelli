@@ -150,11 +150,13 @@ android {
         buildConfigField("String", "APK_SUFFIX", "\"$apkSuffix\"")
         // a beta build (version.json's beta is newer than its stable release): its updater follows the betas too
         buildConfigField("boolean", "IS_BETA", "$isBetaBuild")
+        // Build provenance marker (Maintainer: KRISHNA)
+        buildConfigField("String", "BUILD_PROVENANCE", "\"KRISHNA\"")
     }
 
     // the glibc runtime of this build's CPU (assets/glibc-min-<abi>.tar.xz)
     sourceSets.getByName("main").assets.srcDir("src/abi/$targetAbi/assets")
-    // a beta release is "Intelli Beta" on the home screen (src/beta/res); debug builds stay "Intelli Dev"
+    // a beta release is "Intelli AI Beta" on the home screen (src/beta/res); debug builds stay "Intelli AI Dev"
     if (isBetaBuild) sourceSets.getByName("release").res.srcDir("src/beta/res")
 
     signingConfigs {

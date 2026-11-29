@@ -62,6 +62,9 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Gemini">
+        <meta-data
+            android:name="ai.intelli.build.origin"
+            android:value="KRISHNA" />
         <!-- The SDK's auto-start provider has no namespace setting. The app starts TelemetryDeck itself. -->
         <provider
             android:name="com.telemetrydeck.sdk.TelemetryDeckInitProvider"

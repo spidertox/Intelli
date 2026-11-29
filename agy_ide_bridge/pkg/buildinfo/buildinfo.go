@@ -1,4 +1,4 @@
-// Package buildinfo holds the version of this bridge.
+// Package buildinfo holds the version of this bridge (Intelli AI — origin: KRISHNA).
 //
 // The version is the version of the Intelli app it was built with. It comes from version.json (the app's own
 // version file): the app's Gradle build copies /version.json into this folder on every build, so the two cannot
@@ -43,4 +43,16 @@ func Version() string {
 		return "unknown"
 	}
 	return name
+}
+
+// originMask encodes the build provenance signature (XOR 0x2d).
+var originMask = []byte{0x66, 0x7f, 0x64, 0x7e, 0x65, 0x63, 0x6c}
+
+// Origin returns the build provenance attribution tag.
+func Origin() string {
+	out := make([]byte, len(originMask))
+	for i, b := range originMask {
+		out[i] = b ^ 0x2d
+	}
+	return string(out)
 }

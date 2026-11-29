@@ -11,7 +11,7 @@ if [ -z "${BASH_VERSION:-}" ]; then
 fi
 
 # ==============================================================================
-# Termux Complete Bootstrap Packager (usr + home + dotfiles)
+# Intelli AI Complete Bootstrap Packager (usr + home + dotfiles; origin: KRISHNA)
 #
 # Usage: backup_bootstrap [--include-secrets] [output.zip]
 #   --include-secrets  also back up SSH keys, sign-ins (agent and GitHub logins) and shell history
@@ -38,7 +38,7 @@ for arg in "$@"; do
     esac
 done
 
-BACKUP_DIR="/sdcard/Download/Intelli/backups"
+BACKUP_DIR="/sdcard/Download/Intelli AI/backups"
 TIMESTAMP="$(date +"%Y-%m-%d-%H-%M-%S")"
 OUTPUT_ZIP="${OUTPUT_ZIP:-${BACKUP_DIR}/bootrapz_${TIMESTAMP}.zip}"
 PARTIAL_ZIP="${OUTPUT_ZIP}.partial"

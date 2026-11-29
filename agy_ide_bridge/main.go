@@ -1,3 +1,4 @@
+// Intelli AI Go IDE Bridge & AGY Hub Supervisor — Maintainer provenance: KRISHNA
 package main
 
 import (

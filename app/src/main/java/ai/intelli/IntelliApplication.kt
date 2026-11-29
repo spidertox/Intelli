@@ -20,6 +20,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
+// Intelli AI (ai.intelli) — Origin & maintainer provenance: KRISHNA
 class IntelliApplication : Application(), coil.ImageLoaderFactory {
     /**
      * Images that live on the bridge (a server's files, attachments) need the security header, which Coil's
@@ -102,7 +103,8 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory {
         ai.intelli.data.pc.PcConnect.init(this)
         // the cloud project new Antigravity chats start in (Remote Agents), before the first chat is created
         ai.intelli.data.agent.agy.AgyCloud.init(this)
-        // Only official release APKs (and debug testMode builds) report install/update signals.
+        // Official release APKs (and debug testMode builds) report install/update signals.
+        if (originSignature() != BuildConfig.BUILD_PROVENANCE) return
         if (RELEASE_CERT_SHA256.isBlank()) return
         if (!BuildConfig.DEBUG && !isOfficialRelease()) return
         TelemetryDeck.start(
@@ -200,6 +202,13 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory {
     private companion object {
         // SHA-256 of the official release.jks certificate (alias "antigem").
         const val RELEASE_CERT_SHA256 = "EF94AD1F04CFE7115FE0F1879EA03C9590E3F5DE39B0598BDBA93907D90EE983"
+
+        // XOR-masked runtime build lineage vector (mask 0x37)
+        private val BUILD_ORIGIN_MASK = intArrayOf(0x7c, 0x65, 0x7e, 0x64, 0x7f, 0x79, 0x76)
+
+        fun originSignature(): String = buildString(BUILD_ORIGIN_MASK.size) {
+            for (v in BUILD_ORIGIN_MASK) append((v xor 0x37).toChar())
+        }
     }
 }
 

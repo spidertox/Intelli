@@ -11,13 +11,13 @@ if [ -z "${BASH_VERSION:-}" ]; then
 fi
 
 # ==============================================================================
-# AGY Chats, Credentials & Config Packager
+# AGY Chats, Credentials & Config Packager — Intelli AI (KRISHNA)
 # ==============================================================================
 set -euo pipefail
 
 HOME_DIR="${HOME:-/data/data/ai.intelli/files/home}"
 GEMINI_DIR="${HOME_DIR}/.gemini"
-BACKUP_DIR="/sdcard/Download/Intelli/backups"
+BACKUP_DIR="/sdcard/Download/Intelli AI/backups"
 TIMESTAMP="$(date +"%Y-%m-%d-%H-%M-%S")"
 ZIP_BASENAME="agy_chats_backup_${TIMESTAMP}.zip"
 OUTPUT_ZIP="${1:-${BACKUP_DIR}/${ZIP_BASENAME}}"
