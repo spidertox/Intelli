@@ -7597,7 +7597,7 @@
     "browser.extensionManager.nameIsInFolderAndYou": "“{name}” is in {folder}, and you haven't approved these files yet (it is new there, or its files changed). A plugin runs as Intelli: it can read your chats, logins and files, and control the browser. Turn it on only if you put it there yourself or trust where it comes from.",
     "browser.extensionManager.turnOn": "Turn on",
     "settings.webViewExtensions.notApprovedNewInThisFolder": "Not approved (new in this folder, or its files changed): it stays off until you turn it on and approve it",
-    "browser.extensionManager.pluginsInSdcardAntigemExtensionsNo": "Plugins in /sdcard/antiGem/extensions no longer load: any app could put code there. Install them again in Settings → Plugins.",
+    "browser.extensionManager.pluginsInSdcardAntigemExtensionsNo": "Plugins in /sdcard/intelli/extensions no longer load: any app could put code there. Install them again in Settings → Plugins.",
     "i18n.languageMcp.changeTheAiReplyLanguage": "Change the AI reply language?",
     "i18n.languageMcp.anAgentOrAppWantsEvery": "An agent or app wants every chat to be told to reply in “{value}”. This goes into the app context of every chat. Allow it only if you asked for it.",
     "local.environmentManager.theDownloadedEnvironmentIsNotThe": "The downloaded environment is not the published file (its sha256 differs): it was changed or damaged on the way, so nothing was installed. Try the other mirror, or try again later.",
