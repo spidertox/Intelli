@@ -59,9 +59,19 @@ class AgyMcpManager(
     private val _mcpStatusMessage = MutableStateFlow<String?>(null)
     val mcpStatusMessage: StateFlow<String?> = _mcpStatusMessage.asStateFlow()
 
+    private val _oauthSignInSession = MutableStateFlow<ai.intelli.domain.model.McpOAuthSignInSession?>(null)
+    val oauthSignInSession: StateFlow<ai.intelli.domain.model.McpOAuthSignInSession?> = _oauthSignInSession.asStateFlow()
+
+    private val _oauthBusyServer = MutableStateFlow<String?>(null)
+    val oauthBusyServer: StateFlow<String?> = _oauthBusyServer.asStateFlow()
+
     fun clearMcpStatus() {
         _mcpStatusMessage.value = null
         _mcpErrorMessage.value = null
+    }
+
+    fun dismissMcpOAuthSession() {
+        _oauthSignInSession.value = null
     }
 
     private val _availableCascadePlugins = MutableStateFlow<List<ai.intelli.data.remote.dto.AvailableCascadePluginDto>>(emptyList())
@@ -398,6 +408,91 @@ class AgyMcpManager(
                 _mcpErrorMessage.value = L.agent.agyMcpManager.errorInstallingTitleMessage(plugin.title, e.message)
             } finally {
                 _installingCascadePluginId.value = null
+            }
+        }
+    }
+
+    fun startMcpOAuthSignIn(serverName: String, pasteMode: Boolean = false) {
+        backendScope.launch {
+            _oauthBusyServer.value = serverName
+            _mcpErrorMessage.value = null
+            _mcpStatusMessage.value = null
+            try {
+                val hubUrl = AuthPreferences.currentHubUrl
+                val res = agyHubClient.startMcpOAuthSignIn(serverName, pasteMode, hubUrl)
+                if (res.isSuccess) {
+                    val session = res.getOrThrow()
+                    val fallbackUrl = _mcpServers.value.find { it.name.equals(serverName, ignoreCase = true) }?.authUrl.orEmpty()
+                    val resolvedUrl = session.authUrl.ifBlank { fallbackUrl }
+                    if (resolvedUrl.isBlank()) {
+                        _mcpErrorMessage.value = L.agent.agyMcpManager.oauthSignInReturnedNoAuthorization
+                    } else {
+                        _oauthSignInSession.value = session.copy(authUrl = resolvedUrl, error = null)
+                    }
+                } else {
+                    val err = res.exceptionOrNull()?.message ?: "OAuth sign-in failed"
+                    val current = _oauthSignInSession.value
+                    if (current != null && current.serverName.equals(serverName, ignoreCase = true)) {
+                        _oauthSignInSession.value = current.copy(isSubmitting = false, error = err)
+                    } else {
+                        _mcpErrorMessage.value = err
+                    }
+                }
+            } catch (e: Exception) {
+                val current = _oauthSignInSession.value
+                if (current != null && current.serverName.equals(serverName, ignoreCase = true)) {
+                    _oauthSignInSession.value = current.copy(isSubmitting = false, error = e.message)
+                } else {
+                    _mcpErrorMessage.value = e.message
+                }
+            } finally {
+                _oauthBusyServer.value = null
+            }
+        }
+    }
+
+    fun completeMcpOAuth(serverName: String, authorizationCode: String) {
+        val code = authorizationCode.trim()
+        if (code.isBlank()) return
+        backendScope.launch {
+            _oauthSignInSession.value = _oauthSignInSession.value?.copy(isSubmitting = true, error = null)
+            _mcpErrorMessage.value = null
+            _mcpStatusMessage.value = null
+            try {
+                val hubUrl = AuthPreferences.currentHubUrl
+                val res = agyHubClient.completeMcpOAuth(serverName, code, hubUrl)
+                if (res.isSuccess) {
+                    _oauthSignInSession.value = null
+                    _mcpStatusMessage.value = L.agent.agyMcpManager.connectedOauthForServername(serverName)
+                    refreshMcpServers(serverName)
+                } else {
+                    val err = res.exceptionOrNull()?.message ?: "Failed to complete OAuth"
+                    _oauthSignInSession.value = _oauthSignInSession.value?.copy(isSubmitting = false, error = err)
+                }
+            } catch (e: Exception) {
+                _oauthSignInSession.value = _oauthSignInSession.value?.copy(isSubmitting = false, error = e.message)
+            }
+        }
+    }
+
+    fun disconnectMcpOAuth(serverName: String, account: String = "") {
+        backendScope.launch {
+            _oauthBusyServer.value = serverName
+            _mcpErrorMessage.value = null
+            _mcpStatusMessage.value = null
+            try {
+                val hubUrl = AuthPreferences.currentHubUrl
+                val res = agyHubClient.disconnectMcpOAuth(serverName, account, hubUrl)
+                if (res.isSuccess) {
+                    _mcpStatusMessage.value = L.agent.agyMcpManager.disconnectedOauthForServername(serverName)
+                    refreshMcpServers(serverName)
+                } else {
+                    _mcpErrorMessage.value = res.exceptionOrNull()?.message ?: "Failed to disconnect OAuth"
+                }
+            } catch (e: Exception) {
+                _mcpErrorMessage.value = e.message
+            } finally {
+                _oauthBusyServer.value = null
             }
         }
     }

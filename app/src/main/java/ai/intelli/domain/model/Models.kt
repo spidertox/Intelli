@@ -357,5 +357,33 @@ data class McpServerState(
     val error: String? = null,
     val tools: List<McpToolInfo> = emptyList(),
     val instructions: String? = null,
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = true,
+    val authUrl: String? = null,
+    val hasAuthToken: Boolean = false
+) {
+    /** Whether this server can show an OAuth sign-in or disconnect action in Settings. */
+    fun supportsOAuthSignIn(): Boolean {
+        if (hasAuthToken) return true
+        if (!isEnabled) return false
+        if (!authUrl.isNullOrBlank()) return true
+        val err = error.orEmpty()
+        if (OAUTH_ERROR_HINTS.any { err.contains(it, ignoreCase = true) }) return true
+        val url = spec?.serverUrl?.trim().orEmpty()
+        if (url.isBlank() || spec?.headers?.isNotEmpty() == true) return false
+        val host = runCatching { java.net.URI(url).host?.lowercase() }.getOrNull().orEmpty()
+        return host.isNotBlank() && host !in LOOPBACK_HOSTS
+    }
+
+    private companion object {
+        val LOOPBACK_HOSTS = setOf("127.0.0.1", "localhost", "::1", "[::1]")
+        val OAUTH_ERROR_HINTS = listOf("401", "unauthorized", "invalid_token", "oauth", "sign in", "sign-in", "connect your")
+    }
+}
+
+data class McpOAuthSignInSession(
+    val serverName: String,
+    val authUrl: String,
+    val isPasteMode: Boolean = false,
+    val isSubmitting: Boolean = false,
+    val error: String? = null
 )

@@ -847,7 +847,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val refreshingMcpServer = mcpManager.refreshingMcpServer
     val mcpErrorMessage = mcpManager.mcpErrorMessage
     val mcpStatusMessage = mcpManager.mcpStatusMessage
+    val mcpOAuthSession = mcpManager.oauthSignInSession
+    val mcpOAuthBusyServer = mcpManager.oauthBusyServer
     fun clearMcpStatus() = mcpManager.clearMcpStatus()
+    fun dismissMcpOAuthSession() = mcpManager.dismissMcpOAuthSession()
     val availableCascadePlugins = mcpManager.availableCascadePlugins
     val isCascadePluginsLoading = mcpManager.isCascadePluginsLoading
     val installingCascadePluginId = mcpManager.installingCascadePluginId
@@ -856,6 +859,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleMcpServer(serverName: String, enabled: Boolean) = mcpManager.toggleMcpServer(serverName, enabled)
     fun saveMcpServer(spec: ai.intelli.domain.model.McpServerSpec, rawJsonString: String? = null) = mcpManager.saveMcpServer(spec, rawJsonString)
     fun deleteMcpServer(serverName: String) = mcpManager.deleteMcpServer(serverName)
+    fun startMcpOAuthSignIn(serverName: String, pasteMode: Boolean = false) = mcpManager.startMcpOAuthSignIn(serverName, pasteMode)
+    fun completeMcpOAuth(serverName: String, authorizationCode: String) = mcpManager.completeMcpOAuth(serverName, authorizationCode)
+    fun disconnectMcpOAuth(serverName: String) = mcpManager.disconnectMcpOAuth(serverName)
     fun loadAvailableCascadePlugins(query: String = "") = mcpManager.loadAvailableCascadePlugins(query)
     fun installCascadeMcpPlugin(plugin: ai.intelli.data.remote.dto.AvailableCascadePluginDto) = mcpManager.installCascadeMcpPlugin(plugin)
 

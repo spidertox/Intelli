@@ -5,6 +5,8 @@ import ai.intelli.ui.components.ClaudeAccent
 import ai.intelli.ui.components.mergedIntoRow
 import ai.intelli.ui.components.toggleRowSemantics
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -32,6 +34,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -267,12 +271,18 @@ fun SettingsDialog(
     refreshingMcpServer: String? = null,
     mcpErrorMessage: String? = null,
     mcpStatusMessage: String? = null,
+    mcpOAuthSession: ai.intelli.domain.model.McpOAuthSignInSession? = null,
+    mcpOAuthBusyServer: String? = null,
     onClearMcpStatus: () -> Unit = {},
     onRefreshMcpServers: () -> Unit = {},
     onRefreshMcpServer: (String) -> Unit = {},
     onToggleMcpServer: (String, Boolean) -> Unit = { _, _ -> },
     onSaveMcpServer: (ai.intelli.domain.model.McpServerSpec, String?) -> Unit = { _, _ -> },
     onDeleteMcpServer: (String) -> Unit = {},
+    onStartMcpOAuthSignIn: (String, Boolean) -> Unit = { _, _ -> },
+    onCompleteMcpOAuth: (String, String) -> Unit = { _, _ -> },
+    onDisconnectMcpOAuth: (String) -> Unit = {},
+    onDismissMcpOAuth: () -> Unit = {},
     availableCascadePlugins: List<ai.intelli.data.remote.dto.AvailableCascadePluginDto> = emptyList(),
     isCascadePluginsLoading: Boolean = false,
     installingCascadePluginId: String? = null,
@@ -610,6 +620,8 @@ fun SettingsDialog(
                         refreshingServerName = refreshingMcpServer,
                         errorMessage = mcpErrorMessage,
                         statusMessage = mcpStatusMessage,
+                        oauthSession = mcpOAuthSession,
+                        oauthBusyServer = mcpOAuthBusyServer,
                         onClearStatus = onClearMcpStatus,
                         cardBg = cardBg,
                         cardBorder = cardBorder,
@@ -618,6 +630,10 @@ fun SettingsDialog(
                         onToggleServer = onToggleMcpServer,
                         onSaveServer = onSaveMcpServer,
                         onDeleteServer = onDeleteMcpServer,
+                        onStartOAuthSignIn = onStartMcpOAuthSignIn,
+                        onCompleteOAuth = onCompleteMcpOAuth,
+                        onDisconnectOAuth = onDisconnectMcpOAuth,
+                        onDismissOAuth = onDismissMcpOAuth,
                         availableCascadePlugins = availableCascadePlugins,
                         isCascadePluginsLoading = isCascadePluginsLoading,
                         installingCascadePluginId = installingCascadePluginId,
@@ -2702,6 +2718,8 @@ private fun McpSubScreen(
     refreshingServerName: String? = null,
     errorMessage: String? = null,
     statusMessage: String? = null,
+    oauthSession: ai.intelli.domain.model.McpOAuthSignInSession? = null,
+    oauthBusyServer: String? = null,
     onClearStatus: () -> Unit = {},
     cardBg: Color,
     cardBorder: BorderStroke,
@@ -2710,6 +2728,10 @@ private fun McpSubScreen(
     onToggleServer: (String, Boolean) -> Unit,
     onSaveServer: (ai.intelli.domain.model.McpServerSpec, String?) -> Unit,
     onDeleteServer: (String) -> Unit,
+    onStartOAuthSignIn: (String, Boolean) -> Unit = { _, _ -> },
+    onCompleteOAuth: (String, String) -> Unit = { _, _ -> },
+    onDisconnectOAuth: (String) -> Unit = {},
+    onDismissOAuth: () -> Unit = {},
     availableCascadePlugins: List<ai.intelli.data.remote.dto.AvailableCascadePluginDto> = emptyList(),
     isCascadePluginsLoading: Boolean = false,
     installingCascadePluginId: String? = null,
@@ -2738,6 +2760,13 @@ private fun McpSubScreen(
     LaunchedEffect(Unit) {
         if (mcpServers.isEmpty()) {
             onRefreshAll()
+        }
+    }
+
+    LaunchedEffect(oauthSession?.serverName, mcpServers) {
+        val active = oauthSession ?: return@LaunchedEffect
+        if (mcpServers.any { it.name.equals(active.serverName, ignoreCase = true) && it.hasAuthToken }) {
+            onDismissOAuth()
         }
     }
 
@@ -3231,6 +3260,35 @@ private fun McpSubScreen(
                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                     )
                                 }
+
+                                // OAuth badge when server reports OAuth state
+                                if (server.hasAuthToken) {
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = QuotaGreen.copy(alpha = 0.15f)
+                                    ) {
+                                        Text(
+                                            text = L.settings.dialog.oauthConnected,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = QuotaGreen,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                } else if (server.isEnabled && !server.authUrl.isNullOrBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = ai.intelli.theme.AppColors.warning.copy(alpha = 0.15f)
+                                    ) {
+                                        Text(
+                                            text = L.common.needsSignIn,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ai.intelli.theme.AppColors.warning,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -3426,6 +3484,56 @@ private fun McpSubScreen(
                         }
                     }
 
+                    // OAuth Sign-in / Disconnect action for HTTP / OAuth-capable servers
+                    if (server.supportsOAuthSignIn()) {
+                        val isOAuthBusy = oauthBusyServer.equals(server.name, ignoreCase = true)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (server.hasAuthToken) onDisconnectOAuth(server.name)
+                                    else onStartOAuthSignIn(server.name, false)
+                                },
+                                enabled = !isOAuthBusy && !isRefreshing && !isLoading,
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = if (server.hasAuthToken) MaterialTheme.colorScheme.onSurface else ClaudeTerracotta
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (server.hasAuthToken) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f) else ClaudeTerracotta.copy(alpha = 0.6f)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                if (isOAuthBusy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 1.5.dp,
+                                        color = ClaudeTerracotta
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = if (server.hasAuthToken) Icons.AutoMirrored.Outlined.Logout else Icons.AutoMirrored.Outlined.Login,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = when {
+                                        isOAuthBusy -> L.settings.dialog.startingSignIn
+                                        server.hasAuthToken -> L.common.disconnect
+                                        else -> L.common.signIn
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
                     // Card Action buttons
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -3611,6 +3719,183 @@ private fun McpSubScreen(
             onDismiss = { showCascadeCatalogDialog = false }
         )
     }
+
+    // MCP OAuth Sign-In Dialog
+    if (oauthSession != null) {
+        McpOAuthSignInDialog(
+            session = oauthSession,
+            isBusy = oauthBusyServer.equals(oauthSession.serverName, ignoreCase = true) ||
+                (isRefreshing && refreshingServerName.equals(oauthSession.serverName, ignoreCase = true)),
+            onDismiss = onDismissOAuth,
+            onSwitchToPasteMode = { onStartOAuthSignIn(oauthSession.serverName, true) },
+            onSubmitCode = { code -> onCompleteOAuth(oauthSession.serverName, code) },
+            onRefreshStatus = { onRefreshServer(oauthSession.serverName) }
+        )
+    }
+}
+
+@Composable
+private fun McpOAuthSignInDialog(
+    session: ai.intelli.domain.model.McpOAuthSignInSession,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onSwitchToPasteMode: () -> Unit,
+    onSubmitCode: (String) -> Unit,
+    onRefreshStatus: () -> Unit
+) {
+    val context = LocalContext.current
+    var code by remember(session.serverName) { mutableStateOf("") }
+    var showCodeField by remember(session.serverName) { mutableStateOf(session.isPasteMode) }
+    var openedUrl by remember(session.serverName) { mutableStateOf<String?>(null) }
+
+    fun openUrl(url: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            Toast.makeText(context, it.message ?: L.settings.dialog.openSignInPage, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun copyUrl(url: String) {
+        runCatching {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("MCP OAuth URL", url))
+            Toast.makeText(context, L.settings.dialog.signInUrlCopied, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(session.isPasteMode) {
+        if (session.isPasteMode) showCodeField = true
+    }
+
+    LaunchedEffect(session.authUrl) {
+        if (session.authUrl.isNotBlank() && openedUrl != session.authUrl) {
+            openedUrl = session.authUrl
+            openUrl(session.authUrl)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(18.dp),
+        title = {
+            Text(
+                text = L.settings.dialog.signInToServername(session.serverName),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = L.settings.dialog.approveAccessInYourBrowserThen,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { openUrl(session.authUrl) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(L.settings.dialog.openSignInPage, fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { copyUrl(session.authUrl) },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(L.settings.dialog.copyUrl, fontSize = 12.sp)
+                    }
+                }
+
+                if (!showCodeField) {
+                    TextButton(
+                        onClick = {
+                            showCodeField = true
+                            onSwitchToPasteMode()
+                        },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(L.settings.dialog.browserDidntRedirectBackEnterCode, fontSize = 12.sp, color = ClaudeTerracotta)
+                    }
+                } else {
+                    Text(
+                        text = L.settings.dialog.pasteTheAuthorizationCodeOrCallback,
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                    )
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it },
+                        label = { Text(L.settings.dialog.authorizationCode) },
+                        singleLine = true,
+                        enabled = !session.isSubmitting,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = { onSubmitCode(code.trim()) },
+                        enabled = code.isNotBlank() && !session.isSubmitting && !isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
+                    ) {
+                        if (session.isSubmitting) {
+                            CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp, color = Color.White)
+                            Spacer(Modifier.width(8.dp))
+                            Text(L.settings.dialog.completing, fontSize = 12.5.sp)
+                        } else {
+                            Text(L.settings.dialog.completeSignIn, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                if (!session.error.isNullOrBlank()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.Red.copy(alpha = 0.1f),
+                        border = BorderStroke(1.dp, Color.Red.copy(alpha = 0.3f))
+                    ) {
+                        Text(
+                            text = session.error,
+                            fontSize = 11.5.sp,
+                            color = Color.Red,
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onRefreshStatus,
+                enabled = !isBusy && !session.isSubmitting
+            ) {
+                if (isBusy) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 1.5.dp, color = ClaudeTerracotta)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(L.common.refresh, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(L.common.cancel)
+            }
+        }
+    )
 }
 
 private enum class McpEditMode {

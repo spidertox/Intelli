@@ -96,6 +96,7 @@ SubscribeToMcpServerStates
 GetMcpServerTemplates
 CompleteMcpOAuth
 DisconnectMcpOAuth
+StartMcpOAuthSignIn
 
 # Plugins & Marketplace
 GetAvailableCascadePlugins

@@ -55,6 +55,7 @@ service LanguageServerService {
   rpc SubscribeToMcpServerStates (SubscribeToMcpServerStatesRequest) returns (stream SubscribeToMcpServerStatesResponse);
   rpc CompleteMcpOAuth (CompleteMcpOAuthRequest) returns (CompleteMcpOAuthResponse);
   rpc DisconnectMcpOAuth (DisconnectMcpOAuthRequest) returns (DisconnectMcpOAuthResponse);
+  rpc StartMcpOAuthSignIn (StartMcpOAuthSignInRequest) returns (StartMcpOAuthSignInResponse);
   rpc StreamTerminalShellCommand (stream TerminalShellCommandStreamChunk) returns (StreamTerminalShellCommandResponse);
   rpc CreateTerminal (CreateTerminalRequest) returns (CreateTerminalResponse);
   rpc StreamTerminalOutput (StreamTerminalOutputRequest) returns (stream StreamTerminalOutputResponse);
@@ -3326,6 +3327,12 @@ enum PlanningMode {
   PLANNING_MODE_UNSPECIFIED = 0;
   PLANNING_MODE_OFF = 1;
   PLANNING_MODE_ON = 2;
+}
+
+enum PluginAuthSignInMode {
+  PLUGIN_AUTH_SIGN_IN_MODE_UNSPECIFIED = 0;
+  PLUGIN_AUTH_SIGN_IN_MODE_REDIRECT = 1;
+  PLUGIN_AUTH_SIGN_IN_MODE_PASTE = 2;
 }
 
 enum PostOnboardingStepType {
@@ -10728,6 +10735,16 @@ message StartCodeReviewStep {
   ChangeData change_data = 2;
   repeated ContextData context_data = 3;
   bool continue_review = 4;
+}
+
+message StartMcpOAuthSignInRequest {
+  string server_name = 1;
+  PluginAuthSignInMode mode = 2;
+}
+
+message StartMcpOAuthSignInResponse {
+  string auth_url = 1;
+  PluginAuthSignInMode mode = 2;
 }
 
 message StatUriRequest {

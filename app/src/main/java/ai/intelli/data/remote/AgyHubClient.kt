@@ -8,6 +8,7 @@ import ai.intelli.domain.chat.TrajectoryParser
 import ai.intelli.domain.model.AiModel
 import ai.intelli.domain.model.ChatMessage
 import ai.intelli.domain.model.Conversation
+import ai.intelli.domain.model.McpOAuthSignInSession
 import ai.intelli.domain.model.McpServerState
 import ai.intelli.domain.model.QuotaSummaryResponse
 import ai.intelli.domain.model.ToolCall
@@ -423,6 +424,27 @@ class AgyHubClient {
         hubUrl: String = AuthPreferences.currentHubUrl
     ): Result<Unit> =
         mcpService.toggleMcpServer(serverName, enabled, hubUrl)
+
+    suspend fun startMcpOAuthSignIn(
+        serverName: String,
+        pasteMode: Boolean = false,
+        hubUrl: String = AuthPreferences.currentHubUrl
+    ): Result<McpOAuthSignInSession> =
+        mcpService.startMcpOAuthSignIn(serverName, pasteMode, hubUrl)
+
+    suspend fun completeMcpOAuth(
+        serverName: String,
+        authorizationCode: String,
+        hubUrl: String = AuthPreferences.currentHubUrl
+    ): Result<Unit> =
+        mcpService.completeMcpOAuth(serverName, authorizationCode, hubUrl)
+
+    suspend fun disconnectMcpOAuth(
+        serverName: String,
+        account: String = "",
+        hubUrl: String = AuthPreferences.currentHubUrl
+    ): Result<Unit> =
+        mcpService.disconnectMcpOAuth(serverName, account, hubUrl)
 
     // ==================== AUDIO & TRANSCRIPTION ====================
 

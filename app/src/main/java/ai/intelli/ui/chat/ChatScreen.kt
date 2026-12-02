@@ -1048,6 +1048,8 @@ fun ChatScreen(
     val refreshingMcpServer by viewModel.refreshingMcpServer.collectAsState()
     val mcpErrorMessage by viewModel.mcpErrorMessage.collectAsState()
     val mcpStatusMessage by viewModel.mcpStatusMessage.collectAsState()
+    val mcpOAuthSession by viewModel.mcpOAuthSession.collectAsState()
+    val mcpOAuthBusyServer by viewModel.mcpOAuthBusyServer.collectAsState()
 
     val availableCascadePlugins by viewModel.availableCascadePlugins.collectAsState()
     val isCascadePluginsLoading by viewModel.isCascadePluginsLoading.collectAsState()
@@ -3517,12 +3519,18 @@ fun ChatScreen(
             refreshingMcpServer = refreshingMcpServer,
             mcpErrorMessage = mcpErrorMessage,
             mcpStatusMessage = mcpStatusMessage,
+            mcpOAuthSession = mcpOAuthSession,
+            mcpOAuthBusyServer = mcpOAuthBusyServer,
             onClearMcpStatus = { viewModel.clearMcpStatus() },
             onRefreshMcpServers = { viewModel.refreshMcpServers() },
             onRefreshMcpServer = { name -> viewModel.refreshMcpServers(name) },
             onToggleMcpServer = { name, enabled -> viewModel.toggleMcpServer(name, enabled) },
             onSaveMcpServer = { spec, rawJson -> viewModel.saveMcpServer(spec, rawJson) },
             onDeleteMcpServer = { name -> viewModel.deleteMcpServer(name) },
+            onStartMcpOAuthSignIn = { name, pasteMode -> viewModel.startMcpOAuthSignIn(name, pasteMode) },
+            onCompleteMcpOAuth = { name, code -> viewModel.completeMcpOAuth(name, code) },
+            onDisconnectMcpOAuth = { name -> viewModel.disconnectMcpOAuth(name) },
+            onDismissMcpOAuth = { viewModel.dismissMcpOAuthSession() },
             availableCascadePlugins = availableCascadePlugins,
             isCascadePluginsLoading = isCascadePluginsLoading,
             installingCascadePluginId = installingCascadePluginId,

@@ -1,11 +1,16 @@
 package ai.intelli.data.remote.services
 
 import ai.intelli.data.preferences.AuthPreferences
+import ai.intelli.domain.model.McpOAuthSignInSession
 import ai.intelli.domain.model.McpServerSpec
 import ai.intelli.domain.model.McpServerState
 import ai.intelli.domain.model.McpToolInfo
+import exa.language_server_pb.CompleteMcpOAuthRequest
+import exa.language_server_pb.DisconnectMcpOAuthRequest
 import exa.language_server_pb.GetMcpServerStatesRequest
+import exa.language_server_pb.PluginAuthSignInMode
 import exa.language_server_pb.RefreshMcpServersRequest
+import exa.language_server_pb.StartMcpOAuthSignInRequest
 import exa.language_server_pb.ToggleMcpServerRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,7 +61,9 @@ class AgyMcpService {
                     error = state.error.takeIf { it.isNotBlank() },
                     tools = toolsList,
                     instructions = state.instructions.takeIf { it.isNotBlank() },
-                    isEnabled = !disabled
+                    isEnabled = !disabled,
+                    authUrl = state.auth_url.takeIf { it.isNotBlank() },
+                    hasAuthToken = state.has_auth_token
                 )
             }
         }
@@ -73,5 +80,50 @@ class AgyMcpService {
             enabled = enabled
         )
         AgyLanguageService.ToggleMcpServer().executeSafely(req).map { }
+    }
+
+    suspend fun startMcpOAuthSignIn(
+        serverName: String,
+        pasteMode: Boolean = false,
+        hubUrl: String = AuthPreferences.currentHubUrl
+    ): Result<McpOAuthSignInSession> = withContext(Dispatchers.IO) {
+        val mode = if (pasteMode) {
+            PluginAuthSignInMode.PLUGIN_AUTH_SIGN_IN_MODE_PASTE
+        } else {
+            PluginAuthSignInMode.PLUGIN_AUTH_SIGN_IN_MODE_REDIRECT
+        }
+        val req = StartMcpOAuthSignInRequest(server_name = serverName, mode = mode)
+        AgyLanguageService.StartMcpOAuthSignIn().executeSafely(req).map { res ->
+            McpOAuthSignInSession(
+                serverName = serverName,
+                authUrl = res.auth_url,
+                isPasteMode = res.mode == PluginAuthSignInMode.PLUGIN_AUTH_SIGN_IN_MODE_PASTE ||
+                    (res.mode == PluginAuthSignInMode.PLUGIN_AUTH_SIGN_IN_MODE_UNSPECIFIED && pasteMode)
+            )
+        }
+    }
+
+    suspend fun completeMcpOAuth(
+        serverName: String,
+        authorizationCode: String,
+        hubUrl: String = AuthPreferences.currentHubUrl
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val req = CompleteMcpOAuthRequest(
+            server_name = serverName,
+            authorization_code = authorizationCode
+        )
+        AgyLanguageService.CompleteMcpOAuth().executeSafely(req).map { }
+    }
+
+    suspend fun disconnectMcpOAuth(
+        serverName: String,
+        account: String = "",
+        hubUrl: String = AuthPreferences.currentHubUrl
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val req = DisconnectMcpOAuthRequest(
+            server_name = serverName,
+            account = account
+        )
+        AgyLanguageService.DisconnectMcpOAuth().executeSafely(req).map { }
     }
 }

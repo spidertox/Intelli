@@ -8479,7 +8479,22 @@
     "settings.updateSettings.betaUpdatesTurnedOffByThemselves": "Beta updates turned off by themselves when this stable version (v{versionName}) was installed. Turn them on again to get the next betas.",
     "settings.updateSettings.betasAreEarlyVersionsForTesting2": "Betas are early versions for testing new features, and they can have bugs.\n\nYou get each new beta until the next stable release. Once that stable version is installed, beta updates turn off by themselves and you get the stable releases only; turn them on again here if you want the betas after it.\n\nOnce a beta is installed you can't go back to the stable version until the next stable release (uninstalling would delete your data).",
     "updater.betaOffNotice.betaUpdatesTurnedOff": "Beta updates turned off",
-    "updater.betaOffNotice.youreNowOnTheStableVersion": "You're now on the stable version v{versionName}.\n\nBeta updates turn off by themselves once a stable version is installed, so no one stays on betas without choosing them again. From now on you get the stable releases only.\n\nTo get the next betas, turn on Get beta updates again in Settings → Updates."
+    "updater.betaOffNotice.youreNowOnTheStableVersion": "You're now on the stable version v{versionName}.\n\nBeta updates turn off by themselves once a stable version is installed, so no one stays on betas without choosing them again. From now on you get the stable releases only.\n\nTo get the next betas, turn on Get beta updates again in Settings → Updates.",
+    "agent.agyMcpManager.oauthSignInReturnedNoAuthorization": "OAuth sign-in returned no authorization URL.",
+    "agent.agyMcpManager.connectedOauthForServername": "Connected OAuth for '{serverName}'.",
+    "agent.agyMcpManager.disconnectedOauthForServername": "Disconnected OAuth for '{serverName}'.",
+    "settings.dialog.oauthConnected": "OAuth connected",
+    "settings.dialog.signInToServername": "Sign in to {serverName}",
+    "settings.dialog.approveAccessInYourBrowserThen": "Approve access in your browser, then return to Intelli and tap Refresh.",
+    "settings.dialog.openSignInPage": "Open sign-in page",
+    "settings.dialog.copyUrl": "Copy URL",
+    "settings.dialog.signInUrlCopied": "Sign-in URL copied",
+    "settings.dialog.browserDidntRedirectBackEnterCode": "Browser didn't redirect back? Enter code",
+    "settings.dialog.pasteTheAuthorizationCodeOrCallback": "Paste the authorization code (or callback code) shown after approving access.",
+    "settings.dialog.authorizationCode": "Authorization code",
+    "settings.dialog.completeSignIn": "Complete sign-in",
+    "settings.dialog.startingSignIn": "Starting sign-in...",
+    "settings.dialog.completing": "Completing..."
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",
