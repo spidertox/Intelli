@@ -13,7 +13,7 @@
 [![License](https://img.shields.io/badge/License-GPLv3-blue?style=flat-square)](LICENSE)
 [![Releases](https://img.shields.io/github/v/release/spidertox/Intelli?style=flat-square&label=Download)](https://github.com/spidertox/Intelli/releases)
 
-[Download](https://github.com/spidertox/Intelli/releases) · [Website](https://spidertox.github.io/Intelli/) · [Docs & guides](https://spidertox.github.io/Intelli/) · [VS Code extension](https://github.com/spidertox/Intelli-vscode-extension) · [Plugin SDK](extension_docs/README.md) · [User Guide](user_docs/README.md)
+[Download](https://github.com/spidertox/Intelli/releases) · [Website](https://spidertox.github.io/Intelli/) · [Watch Promo](https://spidertox.github.io/Intelli/promo.html) · [Docs & guides](https://spidertox.github.io/Intelli/) · [VS Code extension](https://github.com/spidertox/Intelli-vscode-extension) · [Plugin SDK](extension_docs/README.md) · [User Guide](user_docs/README.md)
 
 <br>
 

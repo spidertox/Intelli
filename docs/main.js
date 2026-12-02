@@ -540,4 +540,78 @@ cd agy_ide_bridge && go test ./...
       } catch (_) {}
     });
   });
+
+  // 9. Interactive Promo Player Sync
+  const promoFrame = document.getElementById('promoFrame');
+  if (promoFrame) {
+    const stepCounter = document.getElementById('promoStepCounter');
+    const sceneTitle = document.getElementById('promoSceneTitle');
+    const prevBtn = document.getElementById('promoPrevBtn');
+    const pauseBtn = document.getElementById('promoPauseBtn');
+    const nextBtn = document.getElementById('promoNextBtn');
+    const restartBtn = document.getElementById('promoRestartBtn');
+    const chapterButtons = Array.from(document.querySelectorAll('#promoChapters .promo-chapter-btn'));
+    let pendingSlide = null;
+
+    const sendPromoCommand = (action, index) => {
+      promoFrame.contentWindow?.postMessage(
+        { type: 'promo-control', action, index },
+        '*'
+      );
+    };
+
+    const setActiveChapter = (activeIndex) => {
+      chapterButtons.forEach((btn) => {
+        const isActive = Number(btn.dataset.slide) === activeIndex;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
+      });
+    };
+
+    prevBtn?.addEventListener('click', () => sendPromoCommand('prev'));
+    nextBtn?.addEventListener('click', () => sendPromoCommand('next'));
+    restartBtn?.addEventListener('click', () => sendPromoCommand('restart'));
+    pauseBtn?.addEventListener('click', () => sendPromoCommand('toggle'));
+
+    chapterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.slide);
+        if (!Number.isFinite(idx)) return;
+        pendingSlide = idx;
+        setActiveChapter(idx);
+        sendPromoCommand('goto', idx);
+      });
+    });
+
+    promoFrame.addEventListener('load', () => {
+      if (pendingSlide !== null) {
+        sendPromoCommand('goto', pendingSlide);
+        pendingSlide = null;
+      }
+    });
+
+    window.addEventListener('message', (event) => {
+      if (event.source !== promoFrame.contentWindow) return;
+      if (event.origin !== window.location.origin && event.origin !== 'null') return;
+      const data = event.data;
+      if (!data || data.type !== 'promo-state') return;
+
+      const index = Number(data.index);
+      const total = Number(data.total);
+      if (stepCounter && Number.isFinite(index) && Number.isFinite(total)) {
+        stepCounter.textContent = `Scene ${index + 1} / ${total}`;
+      }
+      if (sceneTitle && typeof data.title === 'string') {
+        sceneTitle.textContent = data.title;
+      }
+      if (pauseBtn) {
+        const isPaused = Boolean(data.paused);
+        pauseBtn.textContent = isPaused ? 'Play' : 'Pause';
+        pauseBtn.setAttribute('aria-pressed', String(isPaused));
+      }
+      if (Number.isFinite(index)) {
+        setActiveChapter(index);
+      }
+    });
+  }
 });

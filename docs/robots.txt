@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://spidertox.github.io/Intelli/sitemap.xml

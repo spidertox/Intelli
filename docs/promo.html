@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Intelli AI Promo Reel — Mobile AI Coding Workspace</title>
+<meta name="description" content="Interactive promo walkthrough of Intelli AI: Antigravity, Claude Code, OpenCode, Codex, native Linux terminal, code editor, and browser MCP on Android.">
+<meta name="keywords" content="antigem, antigem ai, com.antigem, Intelli AI, ai.intelli, Android IDE, Claude Code Android, OpenCode Android, Codex Android, Antigravity agy, Termux Linux">
+<meta name="author" content="KRISHNA (spidertox)">
+<meta name="theme-color" content="#0a0d14">
+<link rel="canonical" href="https://spidertox.github.io/Intelli/promo.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://spidertox.github.io/Intelli/promo.html">
+<meta property="og:title" content="Intelli AI Promo Reel">
+<meta property="og:description" content="Four AI coding agents and a real Linux workspace in your pocket — real device screenshots in an interactive 9:16 story.">
+<meta property="og:image" content="https://spidertox.github.io/Intelli/readme/hero.webp">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Intelli AI Promo Reel",
+  "alternateName": ["Intelli", "antigem", "AntiGem", "antigem ai", "AntiGem AI", "com.antigem", "ai.intelli"],
+  "keywords": "antigem, antigem ai, com.antigem, Intelli AI, ai.intelli, Android IDE",
+  "url": "https://spidertox.github.io/Intelli/promo.html"
+}
+</script>
+<link rel="icon" type="image/png" href="readme/icon.png">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--r:-3deg}
+html,body{height:100%;overflow:hidden;background:#000}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eef1f6}
+#st{position:absolute;left:50%;top:50%;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(900px 900px at 100% 0,#1a2540,#0a0d14 70%)}
+#st.ps *{animation-play-state:paused!important}
+.bars{position:absolute;top:40px;left:72px;right:72px;display:flex;gap:8px;z-index:5}
+.bars i{flex:1;height:4px;background:#ffffff22;border-radius:99px;overflow:hidden}
+.bars b{display:block;height:100%;width:0;background:#ffb547}
+.sc{position:absolute;inset:0;padding:150px 72px 0;display:flex;flex-direction:column;animation:fin .4s both}
+.mid{justify-content:center;padding-top:0}
+h1{font-size:96px;line-height:1.02;font-weight:800;letter-spacing:-3px;animation:wipe .8s steps(18) both}
+h1::after{content:"";display:inline-block;width:.42em;height:.8em;margin-left:.14em;background:#ffb547;vertical-align:-.02em;animation:blink 1s steps(1) infinite}
+.mid h1{font-size:150px}
+.sub{margin-top:30px;max-width:920px;font:500 36px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#9fb0c9;animation:wipe .9s .5s steps(30) both}
+.amb{color:#ffb547}
+.lg{width:240px;height:240px;border-radius:56px;margin-bottom:64px;--r:0deg;animation:rise 1s both}
+.ph{align-self:center;flex:none;margin-top:60px;width:700px;aspect-ratio:9/19;border:14px solid #222b3f;border-radius:70px;overflow:hidden;background:#0f1522;box-shadow:0 60px 140px #000c;animation:rise 1s .3s cubic-bezier(.2,.8,.2,1) both}
+.ph img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;animation:kb 5s linear both}
+.wd{--r:0deg;aspect-ratio:auto;width:936px;margin:auto 0;border:0;border-radius:36px}
+.wd img{height:auto;max-height:1250px;object-fit:contain}
+.rows{margin-top:80px}
+.rw{padding:64px 0;border-top:2px solid #ffffff24;animation:wipe .7s steps(14) both}
+.rw h2{font-size:68px;font-weight:700;letter-spacing:-1.5px}
+.rw span{display:block;margin-top:14px;font:500 38px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#9fb0c9}
+.hud{position:fixed;inset:auto 16px 16px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:20;pointer-events:none}
+.hud a,.hud button,.hud .hint{pointer-events:auto;font:600 13px/1 system-ui,-apple-system,sans-serif;color:#eef1f6;text-decoration:none;background:rgba(10,13,20,.74);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:9px 14px;backdrop-filter:blur(8px);cursor:pointer}
+.hud .hint{font-weight:500;color:#9fb0c9;cursor:default}
+@media (max-width:600px){.hud .hint{display:none}}
+@keyframes fin{from{opacity:0}}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes rise{from{opacity:0;transform:translateY(260px) rotate(var(--r))}to{transform:rotate(var(--r))}}
+@keyframes kb{to{transform:scale(1.1) translateY(-2%)}}
+@keyframes blink{50%{opacity:0}}
+</style>
+</head>
+<body>
+<div id="st"><div class="bars" id="bars"></div><div id="v"></div></div>
+<div class="hud" id="hud">
+  <a href="./">&larr; Back to Intelli AI</a>
+  <span class="hint" id="hudHint">Tap sides or arrows &middot; Space to pause</span>
+  <button type="button" id="hudPauseBtn">Pause</button>
+</div>
+<script>
+const R='readme/',st=document.getElementById('st'),v=document.getElementById('v'),bars=document.getElementById('bars'),hud=document.getElementById('hud'),hudPauseBtn=document.getElementById('hudPauseBtn');
+const P=(i,t,s,w)=>({i:R+i,t,s,w,d:4200}),L=(t,s,r)=>({t,s,r,d:5200});
+let appVersion='2.0.6';
+const S=[{k:0,t:'Intelli AI',d:4600},
+P('hero.webp','One workspace, five surfaces','Code editor, browser preview, agent chat, terminal and model picker.',1),
+P('screens/agent_picker.webp','Four AI coding agents in one app','Claude Code, Antigravity, OpenCode and Codex.'),
+P('screens/chat_agent_working.webp','Watch the agent think','Reasoning, to-dos and file edits render natively, not as raw terminal text.'),
+P('screens/model_picker_usage.webp','See your plan quota live','5-hour and weekly usage gauges sit inside the model picker.'),
+P('screens/code_editor.webp','Edit code in tabs','Syntax highlighting, line numbers, undo and redo, run in terminal.'),
+P('screens/terminal_fastfetch.webp','A real Linux terminal','Native speed, no proot, no root. Use apt, Python, Node.js, Go and Git.'),
+P('screens/browser_live_preview.webp','Preview localhost in the app','Inspect the DOM and console without switching apps.'),
+P('screens/solar_system.webp','Build an app from one prompt','The agent writes the files, starts a server and renders it live.'),
+L('Run agents anywhere','Switch in Settings, Where agents run.',[['Built-in Linux','No root, native speed'],['Ubuntu chroot','Real glibc and apt on rooted phones'],['Server mode','Your VPS or home Linux over SSH'],['Connect to PC','Pair with VS Code, continue the chat']]),
+L('Made for daily coding','',[['10 built-in MCP servers','Browser, terminal, Android, notes and more'],['Jarvis voice assistant','Hands-free tasks and spoken approvals'],['Private Space vault','AES-256-GCM with biometric unlock'],['Builds on your phone','Kotlin, Flutter and React Native']]),
+P('screens/themes_light.webp','Pick your look','Light and dark themes: Porcelain, Lavender, Sky and Mint.'),
+{k:2,t:'Get Intelli AI',d:5600}];
+const logo=`<img class="lg" src="${R}icon.png" alt="Intelli AI">`;
+const html=o=>o.k===0?`<div class="sc mid">${logo}<h1>Intelli AI</h1><p class="sub">Four AI coding agents and a real Linux workspace, in your pocket.<br>ai.intelli, version ${appVersion}</p></div>`
+:o.k===2?`<div class="sc mid">${logo}<h1>Get Intelli AI</h1><p class="sub">Free and open source under GNU GPLv3.<br>Android ARM64, ARMv7 and x86_64.</p><p class="sub amb" style="animation-delay:1.2s">spidertox.github.io/Intelli</p><p class="sub" style="animation-delay:1.8s">Made by KRISHNA (spidertox)</p></div>`
+:`<div class="sc"><h1>${o.t}</h1>${o.s?`<p class="sub">${o.s}</p>`:''}${o.r?`<div class="rows">${o.r.map((x,i)=>`<div class="rw" style="animation-delay:${.6+i*.5}s"><h2>${x[0]}</h2><span>${x[1]}</span></div>`).join('')}</div>`:`<div class="ph${o.w?' wd':''}"><img src="${o.i}" alt="${o.t}" onerror="this.style.opacity=0"></div>`}</div>`;
+bars.innerHTML=S.map(()=>'<i><b></b></i>').join('');
+const qs=location.search;
+const isClean=/clean/.test(qs);
+const isEmbed=/embed=1/.test(qs);
+if(isClean)bars.style.display='none';
+if(isClean||isEmbed)hud.style.display='none';
+S.forEach(o=>{if(o.i)new Image().src=o.i});new Image().src=R+'icon.png';
+let n=0,t=0,hold=false,last=performance.now();
+const fit=()=>st.style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/1080,innerHeight/1920)})`;
+function emitState(){
+  if(hudPauseBtn)hudPauseBtn.textContent=hold?'Play':'Pause';
+  if(window.parent&&window.parent!==window){
+    window.parent.postMessage({type:'promo-state',index:n,total:S.length,title:S[n].t,paused:hold},'*');
+  }
+}
+function setPaused(next){hold=next;st.classList.toggle('ps',hold);emitState()}
+const pause=()=>setPaused(!hold);
+function go(i){n=(i+S.length)%S.length;t=0;v.innerHTML=html(S[n]);[...bars.children].forEach((e,j)=>e.firstChild.style.width=j<n?'100%':'0');emitState()}
+function tick(now){const dt=now-last;last=now;if(!hold){t+=Math.min(dt,100);bars.children[n].firstChild.style.width=Math.min(100,t/S[n].d*100)+'%';if(t>=S[n].d)go(n+1)}requestAnimationFrame(tick)}
+addEventListener('resize',fit);fit();go(0);requestAnimationFrame(tick);
+addEventListener('click',e=>{
+  if(e.target.closest&&e.target.closest('#hud'))return;
+  const x=e.clientX/innerWidth;
+  if(x<.2)go(n-1);else if(x>.8)go(n+1);else pause();
+});
+if(hudPauseBtn)hudPauseBtn.addEventListener('click',pause);
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(n+1);else if(e.key==='ArrowLeft')go(n-1);else if(e.key===' '){e.preventDefault();pause()}else if(e.key==='r')go(0)});
+addEventListener('message',e=>{
+  const d=e.data;
+  if(!d||d.type!=='promo-control')return;
+  if(d.action==='next')go(n+1);
+  else if(d.action==='prev')go(n-1);
+  else if(d.action==='restart')go(0);
+  else if(d.action==='pause')setPaused(true);
+  else if(d.action==='play')setPaused(false);
+  else if(d.action==='toggle')pause();
+  else if(d.action==='goto'&&typeof d.index==='number')go(d.index);
+});
+fetch('https://raw.githubusercontent.com/spidertox/Intelli/main/version.json',{cache:'no-store'})
+  .then(r=>r.ok?r.json():null)
+  .then(d=>{if(d&&typeof d.version_name==='string'&&d.version_name.trim()){appVersion=d.version_name.trim();if(n===0)v.innerHTML=html(S[0])}})
+  .catch(()=>{});
+</script>
+</body>
+</html>
