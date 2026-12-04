@@ -329,7 +329,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       if (galleryCount) {
         const n = visibleCards().length;
-        galleryCount.textContent = n === 1 ? '1 screen' : `${n} screens`;
+        galleryCount.textContent = n === 1 ? '1 highlight' : `${n} highlights`;
       }
     });
   });

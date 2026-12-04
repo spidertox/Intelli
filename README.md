@@ -45,31 +45,20 @@
 
 <table>
   <tr>
-    <td colspan="4" align="center"><b>🤖 Agents that actually code</b></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/4-agents.jpg" alt="Intelli AI with four coding agents: Antigravity, Claude Code, OpenCode and Codex" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/live-reasoning.jpg" alt="Live reasoning and to-dos while the agent works" width="100%"></td>
   </tr>
   <tr>
-    <td align="center" width="25%"><img src="docs/readme/screens/agent_picker.webp" alt="Pick Antigravity, Claude Code, OpenCode or Codex" width="200"><br><sub>Four agents, one app</sub></td>
-    <td align="center" width="25%"><img src="docs/readme/screens/chat_agent_working.webp" alt="Claude Code working: thinking, to-do list and file edits" width="200"><br><sub>Thinking, to-dos and live edits</sub></td>
-    <td align="center" width="25%"><img src="docs/readme/screens/chat_agent_summary.webp" alt="Claude Code summary with token stats" width="200"><br><sub>Tool cards and token stats</sub></td>
-    <td align="center" width="25%"><img src="docs/readme/screens/model_picker_usage.webp" alt="Model picker with 5-hour and weekly plan usage" width="200"><br><sub>Models and plan usage</sub></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/agent-summary.jpg" alt="Agent summary with tool cards and token usage" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/models-quota.jpg" alt="Models and 5-hour / 7-day plan quota" width="100%"></td>
   </tr>
   <tr>
-    <td colspan="4" align="center"><b>🛠️ Build, run and preview on the phone</b></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/code-editor.jpg" alt="Multi-tab code editor with syntax highlighting" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/linux-terminal.jpg" alt="Native Linux terminal with pkg, Python, Node, Go and Git" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/readme/screens/code_editor.webp" alt="Code editor with tabs and syntax highlighting" width="200"><br><sub>Code editor</sub></td>
-    <td align="center"><img src="docs/readme/screens/terminal_ls.jpg" alt="Intelli Linux terminal showing a project directory listing" width="200"><br><sub>Real Linux terminal</sub></td>
-    <td align="center"><img src="docs/readme/screens/browser_live_preview.webp" alt="Built-in browser previewing the app the agent built" width="200"><br><sub>Live preview in the browser</sub></td>
-    <td align="center"><img src="docs/readme/screens/solar_system.webp" alt="Animated solar system the agent built from one prompt" width="200"><br><sub>Built from one prompt</sub></td>
-  </tr>
-  <tr>
-    <td colspan="4" align="center"><b>⚙️ Make it yours</b></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/readme/screens/themes_light.webp" alt="Theme gallery with light and dark themes" width="200"><br><sub>Light and dark themes</sub></td>
-    <td align="center"><img src="docs/readme/screens/settings.webp" alt="Settings" width="200"><br><sub>Settings</sub></td>
-    <td align="center"><img src="docs/readme/screens/mcp_presets.webp" alt="One-tap MCP server presets" width="200"><br><sub>One-tap MCP servers</sub></td>
-    <td align="center"><img src="docs/readme/screens/jarvis_settings.webp" alt="Jarvis voice assistant settings" width="200"><br><sub>Jarvis voice assistant</sub></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/browser-mcp.jpg" alt="Built-in browser and MCP automation" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/one-prompt.jpg" alt="Build an app from one prompt" width="100%"></td>
   </tr>
 </table>
 

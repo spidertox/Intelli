@@ -477,69 +477,52 @@
   <section id="showcase">
     <div class="container">
       <div class="section-head">
-        <span class="section-kicker">App Tour</span>
-        <h2 class="section-title">Screenshots from a real device.</h2>
-        <p class="section-desc">Captured on Android. Click any screen to inspect it full-size and step through the gallery with arrow keys.</p>
+        <span class="section-kicker">Feature Tour</span>
+        <h2 class="section-title">See Intelli in action.</h2>
+        <p class="section-desc">From four agents and live reasoning to plan quotas, a real Linux terminal, browser automation and one-prompt app builds.</p>
       </div>
 
       <div class="gallery-toolbar">
         <div class="filter-pills" role="group" aria-label="Filter screenshots">
-          <button class="filter-btn active" data-filter="all">All Screens</button>
+          <button class="filter-btn active" data-filter="all">All Highlights</button>
           <button class="filter-btn" data-filter="agents">Agents &amp; Chat</button>
-          <button class="filter-btn" data-filter="workspace">Editor, Terminal &amp; Browser</button>
-          <button class="filter-btn" data-filter="system">Themes, MCP &amp; Jarvis</button>
+          <button class="filter-btn" data-filter="workspace">Build &amp; Run</button>
         </div>
-        <span class="gallery-count" id="galleryCount">12 screens</span>
+        <span class="gallery-count" id="galleryCount">8 highlights</span>
       </div>
 
-      <div class="gallery-grid" id="galleryGrid">
-        <div class="gallery-card" data-category="agents">
-          <div class="gallery-thumb"><img src="readme/screens/agent_picker.webp" alt="Pick Antigravity, Claude Code, OpenCode or Codex" loading="lazy"></div>
+      <div class="gallery-grid banner-grid" id="galleryGrid">
+        <div class="gallery-card banner-card" data-category="agents">
+          <div class="gallery-thumb"><img src="readme/banners/4-agents.jpg" alt="Intelli AI with four coding agents: Antigravity, Claude Code, OpenCode and Codex" loading="lazy"></div>
           <div class="gallery-meta"><h4>Four Agents, One App</h4><p>Switch cleanly between Antigravity, Claude Code, OpenCode, and Codex.</p></div>
         </div>
-        <div class="gallery-card" data-category="agents">
-          <div class="gallery-thumb"><img src="readme/screens/chat_agent_working.webp" alt="Claude Code working: thinking, to-dos and file edits" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Live Reasoning &amp; To-dos</h4><p>Collapsible thinking process, structured task checklist, and file edit cards.</p></div>
+        <div class="gallery-card banner-card" data-category="agents">
+          <div class="gallery-thumb"><img src="readme/banners/live-reasoning.jpg" alt="Live reasoning and to-dos while the agent works" loading="lazy"></div>
+          <div class="gallery-meta"><h4>Live Reasoning &amp; To-dos</h4><p>See what the agent is thinking, with thinking blocks and live file edits.</p></div>
         </div>
-        <div class="gallery-card" data-category="agents">
-          <div class="gallery-thumb"><img src="readme/screens/chat_agent_summary.webp" alt="Agent summary with tool cards and token usage" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Turn Summary &amp; Tokens</h4><p>Detailed tool steps paired with prompt-cache and context token badges.</p></div>
+        <div class="gallery-card banner-card" data-category="agents">
+          <div class="gallery-thumb"><img src="readme/banners/agent-summary.jpg" alt="Agent summary with tool cards and token usage" loading="lazy"></div>
+          <div class="gallery-meta"><h4>Agent Summary</h4><p>Tool cards, token usage and a clean summary after every task.</p></div>
         </div>
-        <div class="gallery-card" data-category="agents">
-          <div class="gallery-thumb"><img src="readme/screens/model_picker_usage.webp" alt="Model picker showing 5-hour and 7-day plan limits" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Models &amp; Plan Quota</h4><p>Live 5-hour and weekly usage gauges right inside the model selector.</p></div>
+        <div class="gallery-card banner-card" data-category="agents">
+          <div class="gallery-thumb"><img src="readme/banners/models-quota.jpg" alt="Models and 5-hour / 7-day plan quota" loading="lazy"></div>
+          <div class="gallery-meta"><h4>Models &amp; Plan Quota</h4><p>Live 5-hour and 7-day usage meters right inside the model picker.</p></div>
         </div>
-        <div class="gallery-card" data-category="workspace">
-          <div class="gallery-thumb"><img src="readme/screens/code_editor.webp" alt="Code editor with tabs and syntax highlighting" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Multi-Tab Code Editor</h4><p>Syntax highlighting, line numbers, undo/redo, and quick terminal run.</p></div>
+        <div class="gallery-card banner-card" data-category="workspace">
+          <div class="gallery-thumb"><img src="readme/banners/code-editor.jpg" alt="Multi-tab code editor with syntax highlighting" loading="lazy"></div>
+          <div class="gallery-meta"><h4>Multi-Tab Code Editor</h4><p>Syntax highlighting, tabs and Git diff on your phone.</p></div>
         </div>
-        <div class="gallery-card" data-category="workspace">
-          <div class="gallery-thumb"><img src="readme/screens/terminal_fastfetch.webp" alt="Linux terminal running fastfetch and local server" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Native Linux Terminal</h4><p>PTY shell with quick-keys, custom fonts, zsh, Python, apt, and fastfetch.</p></div>
+        <div class="gallery-card banner-card" data-category="workspace">
+          <div class="gallery-thumb"><img src="readme/banners/linux-terminal.jpg" alt="Native Linux terminal with pkg, Python, Node, Go and Git" loading="lazy"></div>
+          <div class="gallery-meta"><h4>Native Linux Terminal</h4><p>Real Termux at native speed, with pkg, Python, Node, Go and Git.</p></div>
         </div>
-        <div class="gallery-card" data-category="workspace">
-          <div class="gallery-thumb"><img src="readme/screens/browser_live_preview.webp" alt="Integrated browser previewing local app" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Built-In Browser Preview</h4><p>Test localhost servers and inspect DOM/console without switching apps.</p></div>
+        <div class="gallery-card banner-card" data-category="workspace">
+          <div class="gallery-thumb"><img src="readme/banners/browser-mcp.jpg" alt="Built-in browser and MCP automation" loading="lazy"></div>
+          <div class="gallery-meta"><h4>Built-In Browser &amp; MCP</h4><p>Preview local apps, automate the browser with MCP and open tabs inside Intelli.</p></div>
         </div>
-        <div class="gallery-card" data-category="workspace">
-          <div class="gallery-thumb"><img src="readme/screens/solar_system.webp" alt="Interactive solar system web app built in one prompt" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Built From One Prompt</h4><p>Agent generates files, starts a local Python server, and renders live in-app.</p></div>
-        </div>
-        <div class="gallery-card" data-category="system">
-          <div class="gallery-thumb"><img src="readme/screens/themes_light.webp" alt="Light and dark theme gallery" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Theme Gallery</h4><p>Custom light and dark palettes including Porcelain, Lavender, Sky, and Mint.</p></div>
-        </div>
-        <div class="gallery-card" data-category="system">
-          <div class="gallery-thumb"><img src="readme/screens/settings.webp" alt="Settings overview" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Unified Settings</h4><p>Manage servers, agents, backups, updates, plugins, and device access.</p></div>
-        </div>
-        <div class="gallery-card" data-category="system">
-          <div class="gallery-thumb"><img src="readme/screens/mcp_presets.webp" alt="Built-in MCP server presets" loading="lazy"></div>
-          <div class="gallery-meta"><h4>One-Tap MCP Servers</h4><p>Enable Browser, Terminal, Android, Notes, REA, and Jarvis presets.</p></div>
-        </div>
-        <div class="gallery-card" data-category="system">
-          <div class="gallery-thumb"><img src="readme/screens/jarvis_settings.webp" alt="Jarvis voice assistant settings" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Jarvis Voice Controls</h4><p>Custom wake/send phrases, approval rules, and hands-free background control.</p></div>
+        <div class="gallery-card banner-card" data-category="workspace">
+          <div class="gallery-thumb"><img src="readme/banners/one-prompt.jpg" alt="Build an app from one prompt" loading="lazy"></div>
+          <div class="gallery-meta"><h4>Built From One Prompt</h4><p>Prompt to a live, interactive web app on your phone in seconds.</p></div>
         </div>
       </div>
     </div>
