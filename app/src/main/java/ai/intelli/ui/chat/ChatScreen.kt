@@ -1,5 +1,6 @@
 package ai.intelli.ui.chat
 
+import ai.intelli.theme.themeWallpaper
 import ai.intelli.ui.components.ChatToast
 import ai.intelli.ui.components.ChatToastType
 import ai.intelli.ui.components.AppToastHelper
@@ -164,7 +165,8 @@ private fun FollowTail(
     shouldAutoScroll: () -> Boolean,
     isUserDragging: () -> Boolean
 ) {
-    if (rows.isNotEmpty() && working && shouldAutoScroll() && !isUserDragging()) {
+    // a jump to a prompt (prompt list / arrows) pauses following until the list is back at its end
+    if (rows.isNotEmpty() && working && shouldAutoScroll() && !isUserDragging() && !PromptJumpHold.holds(listState)) {
         SideEffect { listState.requestScrollToItem(rows.size) }
     }
 }
@@ -220,6 +222,32 @@ private fun pacedMessages(
             }
         }
     }
+}
+
+/**
+ * The "+" image picker. Android 10 and newer: unchanged (the phone's gallery or any app that offers images). Android 9
+ * and below: Android's own file picker, because many galleries on those phones ignore "pick several" and return one
+ * image; the file picker always allows several (long-press the first, then tap more).
+ */
+private class PickImagesContract : ActivityResultContracts.GetMultipleContents() {
+    override fun createIntent(context: android.content.Context, input: String): Intent =
+        if (android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.P) {
+            Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(input)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        } else {
+            super.createIntent(context, input)
+        }
+}
+
+/**
+ * Images or files put into the chat box from the keyboard or by Paste become attachments, like ones picked with "+".
+ * Top level (passed as `::attachPastedUris`) so ChatScreen's content lambda captures nothing new.
+ */
+private fun attachPastedUris(uris: List<Uri>) {
+    val vm = ChatViewModelHolder.peek() ?: return
+    vm.addAttachmentsFromUris(uris, vm.getApplication())
 }
 
 /** The index of the first row of the newest message in [rows] (rows.size when no row belongs to a message). */
@@ -373,8 +401,10 @@ fun ChatScreen(
     val isClaudeChat = currentConv?.agent == ai.intelli.domain.model.AgentKind.CLAUDE
     val isOpenCodeChat = currentConv?.agent == ai.intelli.domain.model.AgentKind.OPENCODE
     val isCodexChat = currentConv?.agent == ai.intelli.domain.model.AgentKind.CODEX
+    /** An on-device chat (the app runs the model itself: no server, tools or app context). */
+    val isLocalChat = currentConv?.agent == ai.intelli.domain.model.AgentKind.LOCAL
     /** The chat on screen is Antigravity's (its hub, bridge banners and sign-in apply). */
-    val isAgyChat = !isClaudeChat && !isOpenCodeChat && !isCodexChat
+    val isAgyChat = !isClaudeChat && !isOpenCodeChat && !isCodexChat && !isLocalChat
     val openCodeBackend = viewModel.openCodeBackend
     val openCodePending by openCodeBackend.pendingPermissions.collectAsState()
     val openCodeState by openCodeBackend.state.collectAsState()
@@ -406,10 +436,17 @@ fun ChatScreen(
     val jarvisManagers by ai.intelli.data.jarvis.JarvisManagers.managers.collectAsState()
     val isJarvisTextChat = currentConv?.id?.let { it in jarvisManagers.keys } == true
     val isFreshNewChat = currentConv == null || currentConv?.title == "New Chat"
+    // switching the agent of a new chat starts it again under a new id: the text typed so far goes along to it (read
+    // when the chat changes, see the draft effect below)
+    val carryDraftToNewChat = remember { booleanArrayOf(false) }
     val pickAgent: (ai.intelli.domain.model.AgentKind) -> Unit = { agent ->
         val id = currentConv?.id
-        if (isJarvisTextChat && id != null) ai.intelli.data.jarvis.JarvisController.switchTextChatAgent(id, agent)
-        else viewModel.setNewChatAgent(agent)
+        if (isJarvisTextChat && id != null) {
+            if (currentConv?.agent != agent) carryDraftToNewChat[0] = true
+            ai.intelli.data.jarvis.JarvisController.switchTextChatAgent(id, agent)
+        } else if (viewModel.setNewChatAgent(agent)) {
+            carryDraftToNewChat[0] = true
+        }
     }
     val claudeBackend = viewModel.claudeBackend
     val claudePending by claudeBackend.pendingPermissions.collectAsState()
@@ -453,6 +490,10 @@ fun ChatScreen(
     val isDevModeEnabled by viewModel.isDevModeEnabled.collectAsState()
     val chatFontScale by viewModel.chatFontScale.collectAsState(initial = 1.0f)
     val claudeCompacting by claudeBackend.isCompacting.collectAsState()
+    // Antigravity: a /compact the user sent is running; the chat's context window reading (/context, its chip)
+    val agyCompacting by viewModel.agyBackend.isCompacting.collectAsState()
+    val agyContextUsage by viewModel.agyBackend.contextUsage.collectAsState()
+    var showAgyContext by remember { mutableStateOf(false) }
     val bridgeStatusMessage by viewModel.bridgeStatusMessage.collectAsState()
     val isServerOnline by viewModel.isServerOnline.collectAsState()
     val isReconnecting by viewModel.isReconnecting.collectAsState()
@@ -597,6 +638,13 @@ fun ChatScreen(
         requestedSettingsSection = runCatching { ai.intelli.ui.settings.SettingsSection.valueOf(name) }.getOrNull()
         showSettingsDialog = true
         viewModel.consumeRequestedSettingsSection()
+    }
+    // the screen restarted for a new app text size from Settings → Appearance: back on that page
+    LaunchedEffect(Unit) {
+        if (ai.intelli.theme.AppFontScale.consumeReopenSettings(context)) {
+            requestedSettingsSection = ai.intelli.ui.settings.SettingsSection.APPEARANCE
+            showSettingsDialog = true
+        }
     }
 
     // Antigravity cloud agents (Remote Agents): cloud projects, through the hub
@@ -894,7 +942,7 @@ fun ChatScreen(
     val attachmentProgress by viewModel.attachmentProgress.collectAsState()
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
+        contract = PickImagesContract()
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             viewModel.addAttachmentsFromUris(uris, context)
@@ -967,12 +1015,22 @@ fun ChatScreen(
     LaunchedEffect(currentConv?.id) {
         val newKey = currentConv?.id ?: "new"
         if (newKey != activeConversationKey) {
-            viewModel.setDraft(activeConversationKey, TextFieldValue(inputState.text.toString(), inputState.selection))
-            activeConversationKey = newKey
-            val draft = viewModel.getDraft(newKey)
-            inputState.edit {
-                replace(0, length, draft.text)
-                selection = draft.selection
+            // only into a new chat: a switch that ends up in an existing chat keeps that chat's own draft
+            val carry = carryDraftToNewChat[0] && currentConv?.title == "New Chat"
+            carryDraftToNewChat[0] = false
+            if (carry) {
+                // the new chat started again with another agent: the text stays in the box and becomes this chat's
+                // draft (the left chat is gone, so is its copy)
+                viewModel.clearDraft(activeConversationKey)
+                activeConversationKey = newKey
+            } else {
+                viewModel.setDraft(activeConversationKey, TextFieldValue(inputState.text.toString(), inputState.selection))
+                activeConversationKey = newKey
+                val draft = viewModel.getDraft(newKey)
+                inputState.edit {
+                    replace(0, length, draft.text)
+                    selection = draft.selection
+                }
             }
             ToolCallExpansionCache.setChat(newKey)
             CodeBlockExpansionCache.setChat(newKey)
@@ -1010,9 +1068,15 @@ fun ChatScreen(
     val mentionTrigger by remember {
         derivedStateOf {
             val text = inputState.text
-            val index = text.lastIndexOf('@')
-            if (index >= 0 && !text.subSequence(index + 1, text.length).contains(' ')) {
-                MentionTrigger(index, text.subSequence(index + 1, text.length).toString())
+            // The word being typed at the cursor (not just the end of the text), with nothing selected. Its @ must start
+            // the text or follow a space, so an email address (user@example.com) is no mention.
+            val selection = inputState.selection
+            val cursor = selection.end
+            val index = if (selection.collapsed) text.subSequence(0, cursor).lastIndexOf('@') else -1
+            if (index >= 0 && (index == 0 || text[index - 1].isWhitespace()) &&
+                text.subSequence(index + 1, cursor).none { it.isWhitespace() }
+            ) {
+                MentionTrigger(index, cursor, text.subSequence(index + 1, cursor).toString())
             } else null
         }
     }
@@ -1074,7 +1138,7 @@ fun ChatScreen(
     val codexSlashCommands by codexBackend.slashCommands.collectAsState()
     val openCodeSlashCommands by openCodeBackend.slashCommands.collectAsState()
     // each agent's own list (what it really loads: the user's, the plugins' and the project's skills, its commands)
-    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else allSlashCommands
+    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat) emptyList() else allSlashCommands
 
     // the "/" menu follows the open chat's project
     LaunchedEffect(currentConv?.id, currentConv?.workspaceUri, currentConv?.agent) {
@@ -1082,6 +1146,9 @@ fun ChatScreen(
             isClaudeChat -> claudeBackend.refreshInfoForChat()
             isCodexChat -> codexBackend.refreshSkills(force = false)
             isOpenCodeChat -> openCodeBackend.refreshSlashCommands()
+            isLocalChat -> {}
+            // Antigravity's list is the chat's own (read again only when the chat, its folder or model changed)
+            systemConnectionState.isHubOnline -> ai.intelli.data.remote.SlashCommandsCache.getCommands(agyHubUrl)
         }
     }
 
@@ -1135,7 +1202,13 @@ fun ChatScreen(
     }
     // the step pills the user opened (Settings → Appearance → Group Agent Steps): only for this visit of this chat,
     // so another chat (or coming back) starts with every pill closed
-    val openStepGroups = remember(currentConv?.id) { mutableStateMapOf<String, Boolean>() }
+    // (back from a chat opened from this one, the pills that were open are open again: see ChatViewStash)
+    val openStepGroups = remember(currentConv?.id) {
+        mutableStateMapOf<String, Boolean>().apply {
+            ai.intelli.ui.components.ChatViewStash.takeGroups(currentConv?.id)?.forEach { put(it, true) }
+        }
+    }
+    val linkOpenGroups by rememberUpdatedState(openStepGroups)
     val expandedStepGroups = openStepGroups.keys.toSet()
     val convKey = currentConv?.id ?: "empty"
 
@@ -1376,6 +1449,13 @@ fun ChatScreen(
 
 
     var userSentMessageTrigger by remember { mutableStateOf(0) }
+    // Antigravity: "Compact now" (context dialog) sends /compact, when the hub has it and the chat is free
+    val agyCompact: (() -> Unit)? = if (isAgyChat && !isActivelyRunning && attachments.isEmpty() &&
+        allSlashCommands.any { it.type == "command" && it.name.equals(ai.intelli.data.remote.SlashCommandsCache.COMPACT, ignoreCase = true) }
+    ) ({
+        viewModel.sendMessage("/${ai.intelli.data.remote.SlashCommandsCache.COMPACT}")
+        userSentMessageTrigger++
+    }) else null
 
     val isDarkTheme = ai.intelli.theme.isAppInDarkTheme()
 
@@ -1524,6 +1604,7 @@ fun ChatScreen(
                 if (linkRows.isNotEmpty()) {
                     ConversationScrollCache.save(currentId, linkListState.firstVisibleItemIndex, linkListState.firstVisibleItemScrollOffset, linkAtBottomState.value)
                 }
+                ai.intelli.ui.components.ChatViewStash.save(currentId, linkOpenGroups.keys.toSet())
                 conversationBackStack.add(currentId)
             }
             viewModel.selectConversation(targetId)
@@ -1619,6 +1700,7 @@ fun ChatScreen(
                         if (linkRows.isNotEmpty()) {
                             ConversationScrollCache.save(currentId, linkListState.firstVisibleItemIndex, linkListState.firstVisibleItemScrollOffset, linkAtBottomState.value)
                         }
+                        ai.intelli.ui.components.ChatViewStash.save(currentId, linkOpenGroups.keys.toSet())
                         conversationBackStack.add(currentId)
                     }
                     viewModel.selectConversation(target.id)
@@ -1626,7 +1708,29 @@ fun ChatScreen(
                         scope.launch { drawerState.close() }
                     }
                 } else {
-                    android.widget.Toast.makeText(context, L.chat.screen.thisConversationDoesntExist, android.widget.Toast.LENGTH_SHORT).show()
+                    // not in the chat list (yet): a subagent's chat, opened from its tool card. Its agent follows from the
+                    // id (Claude "agent-<id>", OpenCode "ses_…") or, for Antigravity, from the chat it was opened in.
+                    val kind = when {
+                        cleanId.startsWith("agent-") -> ai.intelli.domain.model.AgentKind.CLAUDE
+                        cleanId.startsWith("ses_") -> ai.intelli.domain.model.AgentKind.OPENCODE
+                        currentConv?.agent == ai.intelli.domain.model.AgentKind.AGY && cleanId.matches(Regex("[0-9a-fA-F-]{16,}")) ->
+                            ai.intelli.domain.model.AgentKind.AGY
+                        else -> null
+                    }
+                    if (kind != null) {
+                        currentConv?.id?.takeIf { it.isNotBlank() }?.let { currentId ->
+                            // going back lands where the card was tapped, not at the end of the chat
+                            if (linkRows.isNotEmpty()) {
+                                ConversationScrollCache.save(currentId, linkListState.firstVisibleItemIndex, linkListState.firstVisibleItemScrollOffset, linkAtBottomState.value)
+                            }
+                            ai.intelli.ui.components.ChatViewStash.save(currentId, linkOpenGroups.keys.toSet())
+                            conversationBackStack.add(currentId)
+                        }
+                        viewModel.selectConversation(cleanId, kind)
+                        if (drawerState.isOpen) scope.launch { drawerState.close() }
+                    } else {
+                        android.widget.Toast.makeText(context, L.chat.screen.thisConversationDoesntExist, android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         )
@@ -1659,10 +1763,12 @@ fun ChatScreen(
 
     CompositionLocalProvider(
         LocalFileLinkHandler provides fileLinkHandler,
+        ai.intelli.ui.components.LocalChatWorkspace provides currentConv?.workspaceUri?.takeIf { it.isNotBlank() }?.let { ai.intelli.data.remote.HostFileUri.toPath(it) },
         androidx.compose.ui.platform.LocalUriHandler provides safeUriHandler,
         ai.intelli.ui.components.LocalSnackbarHostState provides snackbarHostState
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        // the theme's wallpaper behind the whole chat screen (TEST: only a few themes have one, see ThemeExtras)
+        Box(modifier = Modifier.fillMaxSize().themeWallpaper()) {
             ModalNavigationDrawer(
                 drawerState = drawerState,
                 // while the artifacts panel or fullscreen floating terminal is open over it, keep TalkBack & D-pad focus out of the chat behind it
@@ -1770,6 +1876,7 @@ fun ChatScreen(
                         loadMessages = { id ->
                             if (viewModel.openCodeBackend.conversations.value.any { it.id == id }) viewModel.loadOpenCodeMessages(id)
                             else if (viewModel.codexBackend.conversations.value.any { it.id == id }) viewModel.loadCodexMessages(id)
+                            else if (viewModel.localBackend.conversations.value.any { it.id == id }) viewModel.loadLocalMessages(id)
                             else viewModel.loadClaudeMessages(id)
                         },
                         rename = { id, title -> viewModel.renameConversation(id, title) },
@@ -1986,8 +2093,7 @@ fun ChatScreen(
                                 // an Antigravity cloud chat: its cloud project
                                 "☁ " + (ai.intelli.data.agent.agy.AgyCloud.projectName(currentConv?.cloudProjectId) ?: L.chat.screen.cloud)
                             } else if (!convUri.isNullOrBlank()) {
-                                val clean = convUri.removePrefix("file://").trimEnd('/')
-                                File(clean).name.ifBlank { L.common.workspace }
+                                ai.intelli.data.remote.HostFileUri.name(convUri).ifBlank { L.common.workspace }
                             } else {
                                 if (isChatStarted) L.chat.screen.outside else L.chat.screen.selectProject
                             }
@@ -2313,11 +2419,12 @@ fun ChatScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background
+                        // see-through over the theme's wallpaper (TEST, see ThemeExtras)
+                        containerColor = ai.intelli.theme.chatPartBackground()
                     )
                 )
             },
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = ai.intelli.theme.chatPartBackground(),
             contentWindowInsets = WindowInsets.statusBars
         ) { paddingValues ->
             // Synchronized container that moves seamlessly with the IME keyboard
@@ -2359,25 +2466,30 @@ fun ChatScreen(
                             modifier = Modifier.fillMaxSize()
                         ) {
                             val minHeight = maxHeight
+                            // the card centered, the new chat's agent picker pinned at the bottom (the last slot, always
+                            // there): it doesn't move when the card changes
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .verticalScroll(emptyScrollState)
                                     .heightIn(min = minHeight)
-                                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                                    .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                                verticalArrangement = ai.intelli.ui.components.CenteredAbovePinnedLast
                             ) {
-                                if (isFreshNewChat) {
-                                    ai.intelli.ui.components.AgentPicker(
-                                        selected = currentConv?.agent ?: newChatAgent,
-                                        onSelect = pickAgent,
-                                        modifier = Modifier.padding(bottom = 20.dp),
-                                        agents = enabledAgents,
-                                        statusColors = agentEntries.associate { it.agent to it.color }
-                                    )
-                                }
                                 ai.intelli.ui.components.ServerStoppedPromptCard()
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    if (isFreshNewChat) {
+                                        ai.intelli.ui.components.AgentPicker(
+                                            selected = currentConv?.agent ?: newChatAgent,
+                                            onSelect = pickAgent,
+                                            modifier = Modifier.padding(top = 16.dp),
+                                            agents = enabledAgents,
+                                            statusColors = agentEntries.associate { it.agent to it.color },
+                                            statusLabels = agentEntries.associate { it.agent to it.label }
+                                        )
+                                    }
+                                }
                             }
                         }
                     } else if (isAgyChat && isServerInitializing && messages.isEmpty()) {
@@ -2388,23 +2500,25 @@ fun ChatScreen(
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 val minHeight = maxHeight
+                                // the warming-up view centered, the agent picker pinned at the bottom (see above)
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .verticalScroll(emptyScrollState)
                                         .heightIn(min = minHeight)
-                                        .padding(horizontal = 24.dp, vertical = 24.dp),
+                                        .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                    verticalArrangement = ai.intelli.ui.components.CenteredAbovePinnedLast
                                 ) {
+                                    ai.intelli.ui.components.EngineWarmingUpView()
                                     ai.intelli.ui.components.AgentPicker(
                                         selected = currentConv?.agent ?: newChatAgent,
                                         onSelect = pickAgent,
-                                        modifier = Modifier.padding(bottom = 20.dp),
+                                        modifier = Modifier.padding(top = 16.dp),
                                         agents = enabledAgents,
-                                        statusColors = agentEntries.associate { it.agent to it.color }
+                                        statusColors = agentEntries.associate { it.agent to it.color },
+                                        statusLabels = agentEntries.associate { it.agent to it.label }
                                     )
-                                    ai.intelli.ui.components.EngineWarmingUpView()
                                 }
                             }
                         } else {
@@ -2470,25 +2584,17 @@ fun ChatScreen(
                             modifier = Modifier.fillMaxSize()
                         ) {
                             val minHeight = maxHeight
+                            // the cards / greeting centered, the new chat's agent picker pinned at the bottom (the last
+                            // slot, always there): it doesn't move when switching agents changes the card above
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .verticalScroll(emptyScrollState)
                                     .heightIn(min = minHeight)
-                                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                                    .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                                verticalArrangement = ai.intelli.ui.components.CenteredAbovePinnedLast
                             ) {
-                                if (isFreshNewChat) {
-                                    ai.intelli.ui.components.AgentPicker(
-                                        selected = currentConv?.agent ?: newChatAgent,
-                                        onSelect = pickAgent,
-                                        modifier = Modifier.padding(bottom = 20.dp),
-                                        agents = enabledAgents,
-                                        statusColors = agentEntries.associate { it.agent to it.color }
-                                    )
-                                }
-
                                 if (!isNetworkConnected) {
                                     ai.intelli.ui.components.NewChatOfflinePromptCard(
                                         modifier = Modifier.padding(bottom = 20.dp)
@@ -2541,6 +2647,20 @@ fun ChatScreen(
                                         secondaryLabel = if (codexState == ai.intelli.data.agent.codex.CodexState.CHECKING) null else L.common.serverLogs,
                                         onSecondary = { showLocalServerOutputDialog = true }
                                     )
+                                } else if (ai.intelli.ui.local.isLocalChatOnScreen() && ai.intelli.ui.local.localStateOnScreen() != ai.intelli.data.agent.local.LocalState.READY) {
+                                    val localState = ai.intelli.ui.local.localStateOnScreen()
+                                    ai.intelli.ui.agents.AgentSetupPrompt(
+                                        agent = ai.intelli.domain.model.AgentKind.LOCAL,
+                                        title = localState.label,
+                                        message = when (localState) {
+                                            ai.intelli.data.agent.local.LocalState.UNAVAILABLE -> L.chat.screen.onDeviceModelsRunInsideThis
+                                            ai.intelli.data.agent.local.LocalState.NO_RUNTIME, ai.intelli.data.agent.local.LocalState.NO_MODEL -> L.chat.screen.downloadTheRuntimeAndAModel
+                                            ai.intelli.data.agent.local.LocalState.OFFLINE -> L.chat.screen.theServerDidNotAnswerStart
+                                            else -> L.chat.screen.checkingTheDownloadedModels
+                                        },
+                                        actionLabel = if (localState == ai.intelli.data.agent.local.LocalState.CHECKING) null else L.chat.screen.openOnDeviceSettings,
+                                        onAction = { ai.intelli.ui.local.openLocalSettings() }
+                                    )
                                 } else if (isAgyChat && agyNotInstalled) {
                                     ai.intelli.ui.agents.AgentSetupPrompt(
                                         agent = ai.intelli.domain.model.AgentKind.AGY,
@@ -2552,7 +2672,7 @@ fun ChatScreen(
                                         secondaryLabel = L.common.serverLogs,
                                         onSecondary = { showLocalServerOutputDialog = true }
                                     )
-                                } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat) null else systemConnectionState.status) {
+                                } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat || ai.intelli.ui.local.isLocalChatOnScreen()) null else systemConnectionState.status) {
                                     ai.intelli.data.remote.SystemStatus.CHECKING_AUTH -> {
                                         ai.intelli.ui.components.NewChatCheckingAuthPromptCard()
                                     }
@@ -2585,14 +2705,30 @@ fun ChatScreen(
                                         )
                                     }
                                 }
+
+                                // the last slot (CenteredAbovePinnedLast puts it at the bottom): the new chat's agent picker
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    if (isFreshNewChat) {
+                                        ai.intelli.ui.components.AgentPicker(
+                                            selected = currentConv?.agent ?: newChatAgent,
+                                            onSelect = pickAgent,
+                                            modifier = Modifier.padding(top = 16.dp),
+                                            agents = enabledAgents,
+                                            statusColors = agentEntries.associate { it.agent to it.color },
+                                            statusLabels = agentEntries.associate { it.agent to it.label }
+                                        )
+                                    }
+                                }
                             }
                         }
                     } else {
                         val currentDensity = androidx.compose.ui.platform.LocalDensity.current
-                        val customDensity = remember(currentDensity, chatFontScale) {
+                        // messages keep Android's font size × the chat slider: the app text size is taken back out
+                        val appFontScale = ai.intelli.theme.LocalAppFontScale.current
+                        val customDensity = remember(currentDensity, chatFontScale, appFontScale) {
                             androidx.compose.ui.unit.Density(
                                 density = currentDensity.density,
-                                fontScale = currentDensity.fontScale * chatFontScale
+                                fontScale = currentDensity.fontScale / appFontScale * chatFontScale
                             )
                         }
 
@@ -2633,10 +2769,14 @@ fun ChatScreen(
                                                         pendingQueuedMessage = pendingQueuedUserMessage
                                                     )
                                                 } else {
+                                                    // an Antigravity checkpoint is the hub's own summary: read only, with its caption
+                                                    val agyCheckpoint = isAgyChat && feedItem.message.id.startsWith("checkpoint_")
                                                     ActiveContextSummaryCard(
                                                         summaryText = feedItem.message.content,
-                                                        onEditSummary = { viewModel.updateSummaryMessage(feedItem.message.id, it) },
-                                                        onDeleteSummary = { viewModel.deleteSummaryMessage(feedItem.message.id) }
+                                                        onEditSummary = if (agyCheckpoint) null else ({ viewModel.updateSummaryMessage(feedItem.message.id, it) }),
+                                                        onDeleteSummary = if (agyCheckpoint) null else ({ viewModel.deleteSummaryMessage(feedItem.message.id) }),
+                                                        caption = if (agyCheckpoint) feedItem.message.rawContent else null,
+                                                        markdown = agyCheckpoint
                                                     )
                                                 }
                                             }
@@ -2787,8 +2927,8 @@ fun ChatScreen(
                                     if (showWorkingRow) {
                                         item(key = "working_spinner", contentType = "working_spinner") {
                                             ai.intelli.ui.components.AgentWorkingSpinner(
-                                                color = if (isClaudeChat) ai.intelli.ui.components.ClaudeAccent else if (isOpenCodeChat) ai.intelli.ui.components.OpenCodeAccent else if (isCodexChat) ai.intelli.ui.components.CodexAccent else ai.intelli.ui.components.AgyAccent,
-                                                compacting = isClaudeChat && claudeCompacting,
+                                                color = if (isClaudeChat) ai.intelli.ui.components.ClaudeAccent else if (isOpenCodeChat) ai.intelli.ui.components.OpenCodeAccent else if (isCodexChat) ai.intelli.ui.components.CodexAccent else if (ai.intelli.ui.local.isLocalChatOnScreen()) ai.intelli.ui.components.LocalAccent else ai.intelli.ui.components.AgyAccent,
+                                                compacting = (isClaudeChat && claudeCompacting) || (isAgyChat && agyCompacting),
                                                 // "Clauding" only in Claude chats
                                                 claude = isClaudeChat,
                                                 // leaves in the frame the reply's footer arrives, which fades in in its place
@@ -2828,6 +2968,16 @@ fun ChatScreen(
                         }
                     )
 
+                    // The user's prompts: the list and the previous / next arrows, opened by the Prompts chip in the
+                    // agent's chip row. Only listState and feedItems, already used here (this lambda is at its capture limit)
+                    PromptNavigator(
+                        listState = listState,
+                        rows = feedItems,
+                        arrowsModifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 12.dp)
+                    )
+
                     // Floating Slash Commands & Skills Autocomplete Suggestions
                     val slash = slashTrigger
                     val slashIndex = slash?.index ?: -1
@@ -2842,9 +2992,9 @@ fun ChatScreen(
                         if (now - lastSlashRefresh < 10_000) return@LaunchedEffect
                         lastSlashRefresh = now
                         when {
-                            isClaudeChat -> claudeBackend.refreshInfoForChat()
-                            isCodexChat -> codexBackend.refreshSkills()
-                            isOpenCodeChat -> openCodeBackend.refreshSlashCommands()
+                            isClaudeChat -> viewModel.claudeBackend.refreshInfoForChat()
+                            isCodexChat -> viewModel.codexBackend.refreshSkills()
+                            isOpenCodeChat -> viewModel.openCodeBackend.refreshSlashCommands()
                             systemConnectionState.isHubOnline -> ai.intelli.data.remote.SlashCommandsCache.refresh(agyHubUrl)
                         }
                     }
@@ -2865,9 +3015,12 @@ fun ChatScreen(
                         }
                     }
 
-                    // a Claude command that needs no argument runs on tap (when nothing else is typed and no turn runs)
+                    // a Claude command that needs no argument runs on tap (when nothing else is typed and no turn runs);
+                    // Antigravity's /compact too (its other commands list no arguments, yet most take a task)
                     val slashRunsOnTap: (ai.intelli.data.remote.SlashCommandItem) -> Boolean = { item ->
-                        (isClaudeChat || (isCodexChat && item.type == "command")) && item.type != "app" && item.type != "plugin" && item.type != "custom" && item.argumentHint.isBlank() &&
+                        (isClaudeChat || (isCodexChat && item.type == "command") ||
+                            (isAgyChat && item.type == "command" && item.name.equals(ai.intelli.data.remote.SlashCommandsCache.COMPACT, ignoreCase = true))) &&
+                            item.type != "app" && item.type != "plugin" && item.type != "custom" && item.argumentHint.isBlank() &&
                             (slash == null || slash.nothingBefore) && !isActivelyRunning && attachments.isEmpty()
                     }
                     androidx.compose.animation.AnimatedVisibility(
@@ -2884,9 +3037,16 @@ fun ChatScreen(
                             runsOnTap = slashRunsOnTap,
                             onPick = { item ->
                                 val before = inputState.text.substring(0, slashIndex)
-                                val appCmd = if (isClaudeChat && item.type == "app") claudeBackend.appCommand(item.command) else null
-                                val codexCmd = if (isCodexChat && item.type == "app") codexBackend.appCommand(item.command) else null
+                                val appCmd = if (isClaudeChat && item.type == "app") viewModel.claudeBackend.appCommand(item.command) else null
+                                val codexCmd = if (isCodexChat && item.type == "app") viewModel.codexBackend.appCommand(item.command) else null
+                                val agyContext = isAgyChat && item.type == "app" && item.name == ai.intelli.data.remote.SlashCommandsCache.APP_CONTEXT
                                 when {
+                                    agyContext -> {
+                                        inputState.setTextAndPlaceCursorAtEnd(before)
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        showAgyContext = true
+                                    }
                                     codexCmd != null -> {
                                         inputState.setTextAndPlaceCursorAtEnd(before)
                                         focusManager.clearFocus(force = true)
@@ -2921,6 +3081,7 @@ fun ChatScreen(
                     // Floating File Autocomplete Suggestions when user types @
                     val mention = mentionTrigger
                     val atIndex = mention?.index ?: -1
+                    val atEnd = mention?.end ?: -1
                     val isAtMentioning = mention != null
                     val atQuery = mention?.query ?: ""
 
@@ -2935,7 +3096,7 @@ fun ChatScreen(
                             return@LaunchedEffect
                         }
                         delay(250) // wait for a pause in typing
-                        fileSuggestions = ai.intelli.data.files.FileExplorerApi.searchFileNames(mentionProjectPath, atQuery, filesOnly = false)
+                        fileSuggestions = ai.intelli.data.files.FileExplorerApi.searchFileNames(mentionProjectPath, atQuery, filesOnly = false).distinctBy { it.path }
                     }
 
                     androidx.compose.animation.AnimatedVisibility(
@@ -2947,7 +3108,8 @@ fun ChatScreen(
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth().semantics { paneTitle = L.common.files },
+                            // TalkBack announces the list and how many it has (and again when that changes)
+                            modifier = Modifier.fillMaxWidth().semantics { paneTitle = "${L.common.files}, ${fileSuggestions.size}" },
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
@@ -2964,9 +3126,20 @@ fun ChatScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .heightIn(min = 48.dp) // touch target size for accessibility
                                             .clickable(role = Role.Button) {
-                                                val newText = inputState.text.substring(0, atIndex) + "@${file.path} "
-                                                inputState.setTextAndPlaceCursorAtEnd(newText)
+                                                // replaces only the "@query" at the cursor: text after it stays. The path
+                                                // is relative to the chat's project (the agent runs in it), not the whole
+                                                // absolute one; one outside it (shouldn't happen) stays absolute.
+                                                val root = mentionProjectPath?.trimEnd('/').orEmpty()
+                                                val shown = if (root.isNotEmpty() && file.path.startsWith("$root/")) file.path.removePrefix("$root/") else file.path
+                                                val inserted = "@$shown "
+                                                inputState.edit {
+                                                    if (atIndex in 0..atEnd && atEnd <= length) {
+                                                        replace(atIndex, atEnd, inserted)
+                                                        placeCursorBeforeCharAt(atIndex + inserted.length)
+                                                    }
+                                                }
                                             }
                                             .padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -3111,11 +3284,11 @@ fun ChatScreen(
                 // Agent prompts docked above the input (both agents): permission requests, then questions
                 val approvalItems = remember(pendingApprovals, claudePending, openCodePending, codexPending, isClaudeChat, isOpenCodeChat, isCodexChat) {
                     if (isCodexChat) {
-                        ai.intelli.ui.codex.codexApprovalItems(codexPending, codexBackend, messages)
+                        ai.intelli.ui.codex.codexApprovalItems(codexPending, viewModel.codexBackend, messages)
                     } else if (isOpenCodeChat) {
-                        ai.intelli.ui.opencode.openCodeApprovalItems(openCodePending, openCodeBackend)
+                        ai.intelli.ui.opencode.openCodeApprovalItems(openCodePending, viewModel.openCodeBackend)
                     } else if (isClaudeChat) {
-                        ai.intelli.ui.claude.claudeApprovalItems(claudePending, claudeBackend)
+                        ai.intelli.ui.claude.claudeApprovalItems(claudePending, viewModel.claudeBackend)
                     } else {
                         ai.intelli.ui.agents.agyApprovalItems(
                             pendingApprovals,
@@ -3135,20 +3308,20 @@ fun ChatScreen(
                     ai.intelli.ui.agents.AgentApprovalPanel(
                         items = approvalItems.ifEmpty { lastApprovalItems[0] },
                         onAllowAll = if (isCodexChat) {
-                            { codexPending.forEach { codexBackend.approve(it.key) } }
+                            { codexPending.forEach { viewModel.codexBackend.approve(it.key) } }
                         } else if (isOpenCodeChat) {
-                            { openCodePending.forEach { openCodeBackend.replyPermission(it.id, "once") } }
+                            { openCodePending.forEach { viewModel.openCodeBackend.replyPermission(it.id, "once") } }
                         } else if (isClaudeChat) {
-                            { claudePending.filter { it.toolName != "ExitPlanMode" }.forEach { claudeBackend.approveToolAlways(it.toolUseId, -1) } }
+                            { claudePending.filter { it.toolName != "ExitPlanMode" }.forEach { viewModel.claudeBackend.approveToolAlways(it.toolUseId, -1) } }
                         } else {
                             { viewModel.approveAllPendingTools(pendingApprovals) }
                         },
                         onDenyAll = if (isCodexChat) {
-                            { codexPending.forEach { codexBackend.deny(it.key) } }
+                            { codexPending.forEach { viewModel.codexBackend.deny(it.key) } }
                         } else if (isOpenCodeChat) {
-                            { openCodePending.forEach { openCodeBackend.replyPermission(it.id, "reject") } }
+                            { openCodePending.forEach { viewModel.openCodeBackend.replyPermission(it.id, "reject") } }
                         } else if (isClaudeChat) {
-                            { claudePending.forEach { claudeBackend.rejectToolById(it.toolUseId, null) } }
+                            { claudePending.forEach { viewModel.claudeBackend.rejectToolById(it.toolUseId, null) } }
                         } else {
                             { viewModel.rejectAllPendingTools(pendingApprovals) }
                         }
@@ -3165,6 +3338,7 @@ fun ChatScreen(
                     ChatTalkBackAnnouncer(
                         chatKey = currentConv?.id,
                         running = isActivelyRunning,
+                        compacting = (isClaudeChat && claudeCompacting) || (isAgyChat && agyCompacting),
                         needsApproval = approvalItems.isNotEmpty(),
                         hasQuestion = pendingQuestion != null,
                         error = conversationError
@@ -3204,17 +3378,33 @@ fun ChatScreen(
                         )
                     }
                     if (!isReadOnlyChat) ai.intelli.ui.claude.ClaudeControlsStrip(
-                        claudeBackend, viewModel.claudePrefs,
+                        viewModel.claudeBackend, viewModel.claudePrefs,
                         subagents = chatSubagents,
                         // like a conversation:// link: Back returns to this chat
                         onOpenSubagent = { id -> fileLinkHandler.onOpenConversation(id) }
                     )
                 }
                 if (isOpenCodeChat) {
-                    ai.intelli.ui.opencode.OpenCodeControlsStrip(openCodeBackend)
+                    ai.intelli.ui.opencode.OpenCodeControlsStrip(viewModel.openCodeBackend)
                 }
                 if (isCodexChat) {
-                    ai.intelli.ui.codex.CodexControlsStrip(codexBackend)
+                    ai.intelli.ui.codex.CodexControlsStrip(viewModel.codexBackend)
+                }
+                if (ai.intelli.ui.local.isLocalChatOnScreen()) {
+                    ai.intelli.ui.local.LocalControlsStripOnScreen()
+                }
+                // Antigravity chat: permission preset, thinking level, context window
+                if (isAgyChat && !isReadOnlyChat) {
+                    AgyControlsStrip(
+                        viewModel = viewModel,
+                        isCloud = currentConv?.isCloud == true,
+                        hubOnline = systemConnectionState.isHubOnline,
+                        onOpenPermissionSettings = {
+                            requestedSettingsSection = ai.intelli.ui.settings.SettingsSection.COMMANDS
+                            showSettingsDialog = true
+                        },
+                        onCompact = agyCompact
+                    )
                 }
 
                 // Jarvis chat: its command strip (mission, teams' tasks, voice replies, autopilot)
@@ -3252,10 +3442,12 @@ fun ChatScreen(
 
                 // Chat Input Bar with Bottom Model & Thinking Selector Pills (Claude Android Style)
                 if (!isReadOnlyChat) ChatInputBar(
-                    isOnline = if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.OFFLINE && codexState != ai.intelli.data.agent.codex.CodexState.NOT_INSTALLED && codexState != ai.intelli.data.agent.codex.CodexState.DISABLED && codexState != ai.intelli.data.agent.codex.CodexState.OUTDATED
+                    isOnline = if (ai.intelli.ui.local.isLocalChatOnScreen()) ai.intelli.ui.local.localStateOnScreen() == ai.intelli.data.agent.local.LocalState.READY
+                        else if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.OFFLINE && codexState != ai.intelli.data.agent.codex.CodexState.NOT_INSTALLED && codexState != ai.intelli.data.agent.codex.CodexState.DISABLED && codexState != ai.intelli.data.agent.codex.CodexState.OUTDATED
                         else if (isOpenCodeChat) !openCodeState.isBlocking else if (isClaudeChat) !claudeState.isBlocking else systemConnectionState.canSend,
-                    isAuth = if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.SIGNED_OUT else if (isOpenCodeChat) true else if (isClaudeChat) claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNED_OUT && claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNING_IN else systemConnectionState.isAuth,
-                    offlineMessage = if (isCodexChat) when (codexState) {
+                    isAuth = if (ai.intelli.ui.local.isLocalChatOnScreen()) true else if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.SIGNED_OUT else if (isOpenCodeChat) true else if (isClaudeChat) claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNED_OUT && claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNING_IN else systemConnectionState.isAuth,
+                    offlineMessage = if (ai.intelli.ui.local.isLocalChatOnScreen()) L.chat.screen.downloadTheRuntimeAndAModel2
+                    else if (isCodexChat) when (codexState) {
                         ai.intelli.data.agent.codex.CodexState.NOT_INSTALLED -> L.chat.screen.codexIsNotInstalledOnThe
                         ai.intelli.data.agent.codex.CodexState.DISABLED, ai.intelli.data.agent.codex.CodexState.OUTDATED -> L.chat.screen.restartTheServerToUseCodex
                         else -> L.chat.screen.theServerIsOfflineStartIt
@@ -3269,10 +3461,14 @@ fun ChatScreen(
                         else -> L.chat.screen.theLocalServerIsOfflineStart
                     } else if (agyNotInstalled) L.chat.screen.antigravityAgyIsNotInstalledInstall
                     else L.chat.screen.serverIsOfflineStartTheServer,
-                    selectedModel = currentModel,
+                    // an Antigravity model the hub groups by thinking level: the pill names the model, its Thinking chip the level
+                    selectedModel = if (isAgyChat && currentModel.groupKey.isNotBlank() && currentModel.baseName.isNotBlank() &&
+                        enabledModels.count { it.groupKey == currentModel.groupKey } > 1
+                    ) currentModel.copy(displayName = currentModel.baseName) else currentModel,
                     quota = currentQuota,
                     thinkingPreference = thinkingPref,
                     textFieldState = inputState,
+                    onPasteUris = ::attachPastedUris,
                     onOpenModelSelector = {
                         focusManager.clearFocus(force = true)
                         keyboardController?.hide()
@@ -3286,10 +3482,18 @@ fun ChatScreen(
                     isStreaming = isActivelyRunning,
                     isBackgroundActive = isBackgroundActive,
                     onSendMessage = { text ->
-                        val appCmd = if (isClaudeChat && attachments.isEmpty()) claudeBackend.appCommand(text) else null
-                        val codexCmd = if (isCodexChat && attachments.isEmpty()) codexBackend.appCommand(text) else null
+                        val appCmd = if (isClaudeChat && attachments.isEmpty()) viewModel.claudeBackend.appCommand(text) else null
+                        val codexCmd = if (isCodexChat && attachments.isEmpty()) viewModel.codexBackend.appCommand(text) else null
                         if (codexCmd != null) {
                             handleCodexCommand(codexCmd)
+                            viewModel.clearDraft(activeConversationKey)
+                            inputState.clearText()
+                            return@ChatInputBar
+                        }
+                        // Antigravity's /context is the app's dialog (the hub has no such command)
+                        if (isAgyChat && attachments.isEmpty() && text.trim().equals("/${ai.intelli.data.remote.SlashCommandsCache.APP_CONTEXT}", ignoreCase = true) &&
+                            !ai.intelli.data.remote.SlashCommandsCache.isHubCommand(ai.intelli.data.remote.SlashCommandsCache.APP_CONTEXT)) {
+                            showAgyContext = true
                             viewModel.clearDraft(activeConversationKey)
                             inputState.clearText()
                             return@ChatInputBar
@@ -3321,14 +3525,14 @@ fun ChatScreen(
                     onRemoveAttachment = { viewModel.removeAttachment(it) },
                     onAddAttachment = { viewModel.addAttachment(it) },
                     onAttachClick = { showAttachmentSelector = true },
-                    onTranscribeAudioFile = { file, onDone, onError ->
-                        viewModel.transcribeAudioFile(file, onDone, onError)
-                    },
                     isTranscribingAudio = isTranscribingAudio,
-                    speechManager = if (isClaudeChat) viewModel.claudeVoice else if (isCodexChat) viewModel.codexVoice else viewModel.speechManager,
-                    // Claude and Codex cannot take audio: a voice note becomes text
-                    voiceNotesAsText = isClaudeChat || isCodexChat,
-                    voiceEnabled = !isOpenCodeChat,
+                    speechManager = if (isClaudeChat) viewModel.claudeVoice else if (isCodexChat || isOpenCodeChat || ai.intelli.ui.local.isLocalChatOnScreen()) viewModel.codexVoice else viewModel.speechManager,
+                    // Claude, Codex and the on-device chat cannot take audio: a voice note becomes text
+                    voiceNotesAsText = isClaudeChat || isCodexChat || ai.intelli.ui.local.isLocalChatOnScreen(),
+                    // dictation everywhere (the phone or Claude turns speech into text); voice notes (audio the model
+                    // hears) only for Antigravity: Claude, Codex, OpenCode and the on-device chat take no audio
+                    voiceEnabled = true,
+                    voiceNotesEnabled = isAgyChat,
                     cascadeId = activeConversationKey,
                     focusRequester = chatInputFocusRequester,
                     queuedMessages = queuedMessages,
@@ -3404,17 +3608,22 @@ fun ChatScreen(
     )
 
     // Model Selector Bottom Sheet (Active Model at Top & Expandable Categories)
-    if (isClaudeChat) ai.intelli.ui.claude.ClaudeProviderSwitchDialog(claudeBackend)
+    if (isClaudeChat) ai.intelli.ui.claude.ClaudeProviderSwitchDialog(viewModel.claudeBackend)
     if (showModelSelector && isClaudeChat) {
-        ai.intelli.ui.claude.ClaudeModelSheet(claudeBackend, viewModel.claudeAccount) { showModelSelector = false }
+        ai.intelli.ui.claude.ClaudeModelSheet(viewModel.claudeBackend, viewModel.claudeAccount) { showModelSelector = false }
     } else if (showModelSelector && isCodexChat) {
         ai.intelli.ui.codex.CodexModelSheet(
-            codexBackend,
+            viewModel.codexBackend,
             onOpenSettings = { openCodexSettings = true; showSettingsDialog = true }
+        ) { showModelSelector = false }
+    } else if (showModelSelector && ai.intelli.ui.local.isLocalChatOnScreen()) {
+        ai.intelli.ui.local.LocalModelSheet(
+            viewModel.localBackend,
+            onOpenSettings = { ai.intelli.ui.local.openLocalSettings() }
         ) { showModelSelector = false }
     } else if (showModelSelector && isOpenCodeChat) {
         ai.intelli.ui.opencode.OpenCodeModelSheet(
-            openCodeBackend,
+            viewModel.openCodeBackend,
             onOpenSettings = { openCodeSettingsPage = ai.intelli.ui.opencode.OpenCodeSettingsPage.PROVIDERS; showSettingsDialog = true }
         ) { showModelSelector = false }
     } else if (showModelSelector) {
@@ -3498,6 +3707,10 @@ fun ChatScreen(
             onSetContextWindowLimit = { viewModel.setContextWindowLimit(it) },
             onSetSummaryModelId = { viewModel.setSummaryModelId(it) },
             onSetChatFontScale = { viewModel.setChatFontScale(it) },
+            onApplyAppFontScale = { scale ->
+                viewModel.setAppFontScale(scale)
+                ai.intelli.theme.AppFontScale.restart(context)
+            },
             onSetThemeMode = { viewModel.setThemeMode(it) },
             onSaveServerUrls = { hub, bridge -> viewModel.saveServerUrls(hub, bridge) },
             onSaveTerminalPreferences = { size, cursor, buf, thm -> viewModel.saveTerminalPreferences(size, cursor, buf, thm) },
@@ -3651,10 +3864,13 @@ fun ChatScreen(
         ai.intelli.ui.agents.AgentsApplyingDialog()
     }
     if (showClaudeUsage) {
-        ai.intelli.ui.claude.ClaudeUsageDialog(viewModel.claudeAccount, claudeBackend) { showClaudeUsage = false }
+        ai.intelli.ui.claude.ClaudeUsageDialog(viewModel.claudeAccount, viewModel.claudeBackend) { showClaudeUsage = false }
+    }
+    if (showAgyContext) {
+        AgyContextDialog(agyContextUsage?.usage, currentModel.contextLimit, agyCompact) { showAgyContext = false }
     }
     if (showClaudeContext) {
-        ai.intelli.ui.claude.ClaudeContextDialog(claudeBackend) { showClaudeContext = false }
+        ai.intelli.ui.claude.ClaudeContextDialog(viewModel.claudeBackend) { showClaudeContext = false }
     }
 
     if (showAccountsDialog) {
@@ -4184,9 +4400,10 @@ fun ChatScreen(
     }
 
     if (showProjectPickerDialog) {
-        val currentConvPath = currentConv?.workspaceUri?.removePrefix("file://")?.trimEnd('/') ?: ""
+        val currentConvPath = currentConv?.workspaceUri?.let { ai.intelli.data.remote.HostFileUri.toPath(it) }?.trimEnd('/') ?: ""
         val activeProj = if (currentConvPath.isNotBlank()) {
-            usedProjects.find { it.path == currentConvPath } ?: ProjectItem(File(currentConvPath).name, currentConvPath)
+            usedProjects.find { ai.intelli.data.remote.HostFileUri.sameFolder(it.path, currentConvPath) }
+                ?: ProjectItem(ai.intelli.data.remote.HostFileUri.name(currentConvPath), currentConvPath)
         } else null
 
         val cloudSelectedId by ai.intelli.data.agent.agy.AgyCloud.selectedProjectId.collectAsState()
@@ -4480,24 +4697,29 @@ data class PendingMessageAction(val type: MessageActionType, val message: ChatMe
 /** A `/command` being typed (no space after it yet): where its `/` is, the text after it, and whether only blanks precede it. */
 private data class SlashTrigger(val index: Int, val query: String, val nothingBefore: Boolean)
 
-/** An `@file` mention being typed (no space after it yet): where its `@` is and the text after it. */
-private data class MentionTrigger(val index: Int, val query: String)
+/** An `@file` mention being typed at the cursor (no space in it yet): where its `@` is, where it ends (the cursor) and
+ * the text between. */
+private data class MentionTrigger(val index: Int, val end: Int, val query: String)
 
 /**
  * A file link from a chat as a full path: a relative one ([Foo.kt](src/Foo.kt), as VS Code chats write them) is a file
- * in the chat's project folder (on the phone, or on the PC / server the bridge runs on).
+ * in the chat's project folder (on the phone, or on the PC / server the bridge runs on). A Windows one (`/c:/x` once
+ * `file://` is cut off, or `c:\x`) becomes `c:/x`, which the bridge on Windows reads (`/c:/x` it takes as relative).
  */
 internal fun resolveChatFileLink(path: String, workspaceUri: String?): String {
+    if (ai.intelli.data.remote.HostFileUri.isWindowsPath(path)) return ai.intelli.data.remote.HostFileUri.toPath(path)
     if (path.startsWith("/") || path.isBlank()) return path
-    val base = workspaceUri?.removePrefix("file://")?.trimEnd('/')?.takeIf { it.isNotBlank() } ?: return path
-    val parts = ArrayDeque(base.split('/').filter { it.isNotEmpty() })
-    for (seg in path.split('/')) {
+    val base = workspaceUri?.let { ai.intelli.data.remote.HostFileUri.toPath(it) }?.trimEnd('/')?.takeIf { it.isNotBlank() } ?: return path
+    // a Windows project: its drive (`c:`) stays in front, and a `\` in the link is a separator too
+    val drive = base.takeIf { ai.intelli.data.remote.HostFileUri.isWindowsPath(it) }?.substringBefore('/')
+    val parts = ArrayDeque((if (drive != null) base.removePrefix(drive) else base).split('/').filter { it.isNotEmpty() })
+    for (seg in if (drive != null) path.split('/', '\\') else path.split('/')) {
         when (seg) {
             "", "." -> {}
             ".." -> if (parts.isNotEmpty()) parts.removeLast()
             else -> parts.addLast(seg)
         }
     }
-    return "/" + parts.joinToString("/")
+    return (drive ?: "") + "/" + parts.joinToString("/")
 }
 

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Terminal
@@ -119,6 +120,7 @@ fun FloatingSwitcherWidget(
     onNavigateToFiles: () -> Unit = {},
     onNavigateToRun: () -> Unit = {},
     onNavigateToPrivateSpace: () -> Unit = {},
+    onNavigateToNetwork: () -> Unit = {},
     onNavigateBack: () -> Unit = {},
     onPositionSaved: (Float, Float) -> Unit,
     onOrientationChange: (String) -> Unit = {},
@@ -185,6 +187,7 @@ fun FloatingSwitcherWidget(
             "files" -> onNavigateToFiles()
             "run" -> onNavigateToRun()
             "private" -> onNavigateToPrivateSpace()
+            "network" -> onNavigateToNetwork()
         }
     }
     // The gesture handler lives in a long-running pointerInput(Unit); always call the latest callback.
@@ -208,6 +211,8 @@ fun FloatingSwitcherWidget(
     val bottomAreaTopInRootPx = if (imeBottomPx > navBarsBottomPx) bottomAreaTopPx() else null
     val bottomAreaGapPx = with(density) { 8.dp.toPx() }
     var containerTopInRoot by remember { mutableFloatStateOf(0f) }
+    // Behind the status bar a touch opens the notification shade instead, so the widget could not be dragged back
+    val statusBarsTopPx = WindowInsets.statusBars.getTop(density).toFloat()
 
     BoxWithConstraints(
         modifier = modifier
@@ -224,6 +229,8 @@ fun FloatingSwitcherWidget(
         val currentContainerH by rememberUpdatedState(containerH)
         val currentRatioH by rememberUpdatedState(ratioH)
         val currentBottomInset by rememberUpdatedState(effectiveBottomInset)
+        // Highest top allowed: just below the status bar (this container's coordinates)
+        val currentMinY by rememberUpdatedState((statusBarsTopPx - containerTopInRoot).coerceAtLeast(0f))
         val currentOnPositionSaved by rememberUpdatedState(onPositionSaved)
         // Lowest bottom edge allowed by the screen's bottom input area (this container's coordinates); null = none.
         val currentBottomAreaLimit by rememberUpdatedState(
@@ -241,7 +248,7 @@ fun FloatingSwitcherWidget(
         fun widgetTopLeft(w: Int, h: Int): Pair<Float, Float> {
             val rawX = if (anchorRight) pillX + collapsedSize.width - w else pillX
             val rawY = if (anchorBottom) pillY + collapsedSize.height - h else pillY
-            return rawX.coerceIn(0f, maxXFor(w)) to rawY.coerceIn(0f, maxYFor(h))
+            return rawX.coerceIn(0f, maxXFor(w)) to rawY.coerceIn(currentMinY, maxOf(currentMinY, maxYFor(h)))
         }
 
         fun recomputeAnchors() {
@@ -281,7 +288,7 @@ fun FloatingSwitcherWidget(
             val h = widgetSize.height
             val (curX, curY) = widgetTopLeft(w, h)
             val newX = (curX + delta.x).coerceIn(0f, maxXFor(w))
-            val newY = (curY + delta.y).coerceIn(0f, maxYFor(h))
+            val newY = (curY + delta.y).coerceIn(currentMinY, maxOf(currentMinY, maxYFor(h)))
             pillX = if (anchorRight) newX + w - collapsedSize.width else newX
             pillY = if (anchorBottom) newY + h - collapsedSize.height else newY
         }
@@ -350,6 +357,7 @@ fun FloatingSwitcherWidget(
                     "files" -> currentViewMode == AppViewMode.FILES
                     "run" -> currentViewMode == AppViewMode.RUN
                     "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
+                    "network" -> currentViewMode == AppViewMode.NETWORK
                     else -> false
                 }
                 val iconVector: ImageVector = when (id) {
@@ -361,6 +369,7 @@ fun FloatingSwitcherWidget(
                     "files" -> Icons.Outlined.FolderOpen
                     "run" -> Icons.Outlined.PlayCircle
                     "private" -> Icons.Outlined.Shield
+                    "network" -> Icons.Outlined.SwapVert
                     else -> Icons.Outlined.ChatBubbleOutline
                 }
                 val contentDesc = when (id) {
@@ -372,6 +381,7 @@ fun FloatingSwitcherWidget(
                     "files" -> L.common.files
                     "run" -> L.common.run
                     "private" -> L.privateSpace.title
+                    "network" -> L.netcap.ui.title
                     else -> itemId
                 }
                 FloatingSwitcherItemButton(

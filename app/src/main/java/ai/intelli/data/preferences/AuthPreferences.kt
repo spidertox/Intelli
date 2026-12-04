@@ -57,6 +57,8 @@ class AuthPreferences(private val context: Context) {
         val ENABLED_MODELS = androidx.datastore.preferences.core.stringSetPreferencesKey("enabled_models")
         val IS_DEV_MODE_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_dev_mode_enabled")
         val CHAT_FONT_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("chat_font_scale")
+        /** Settings → Appearance → App text size; read at activity start from syncPrefs (see AppFontScale). */
+        val APP_FONT_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("app_font_scale")
         val WORKING_ANIMATION_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("working_animation_enabled")
         val CHAT_DIVIDERS_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("chat_dividers_enabled")
         val IS_LOCAL_TOOLS_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_local_tools_enabled")
@@ -104,6 +106,7 @@ class AuthPreferences(private val context: Context) {
         val OVERVIEW_PILL_POS_Y = androidx.datastore.preferences.core.floatPreferencesKey("overview_pill_pos_y")
         val PAGE_OVERVIEW_LAYOUT = stringPreferencesKey("page_overview_layout")
         val PAGE_OVERVIEW_KEEP_SCROLL = androidx.datastore.preferences.core.booleanPreferencesKey("page_overview_keep_scroll")
+        val PAGE_OVERVIEW_TWO_FINGER_TAP = androidx.datastore.preferences.core.booleanPreferencesKey("page_overview_two_finger_tap")
         val IS_FLOATING_DIAGNOSTICS_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_floating_diagnostics_enabled")
         val IS_NETWORK_INSPECTOR_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_network_inspector_enabled")
         val IS_FLOATING_NETWORK_INSPECTOR_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_floating_network_inspector_enabled")
@@ -743,6 +746,17 @@ class AuthPreferences(private val context: Context) {
         }
     }
 
+    /** The copy the activity reads when it starts (see AppFontScale); written at once, before the restart. */
+    fun saveAppFontScaleSync(scale: Float) {
+        syncPrefs.edit().putFloat(ai.intelli.theme.AppFontScale.KEY, scale).commit()
+    }
+
+    suspend fun saveAppFontScale(scale: Float) {
+        context.dataStore.edit { prefs ->
+            prefs[APP_FONT_SCALE] = scale
+        }
+    }
+
     suspend fun saveWorkingAnimationEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[WORKING_ANIMATION_ENABLED] = enabled
@@ -1113,6 +1127,7 @@ class AuthPreferences(private val context: Context) {
 
     val floatingSwitcherItems: Flow<List<String>> = context.dataStore.data
         .map {
+            // Network (the Network Interceptor's page) is off until ticked in Settings → Appearance
             val raw = it[FLOATING_SWITCHER_ITEMS] ?: "chat,ide,terminal,browser,notes,files,private"
             withNotesSwitcherItem(raw.split(",").map { s -> s.trim() }.filter { s -> s.isNotEmpty() })
         }
@@ -1122,7 +1137,7 @@ class AuthPreferences(private val context: Context) {
         return withNotesSwitcherItem(raw.split(",").map { it.trim() }.filter { it.isNotEmpty() })
     }
 
-    /** Lists saved before Notes / Files / Private Space existed get them at the end, until the user customizes the switcher items themselves. */
+    /** Lists saved before Notes / Files / Private Space existed get them at the end, until the user customizes the switcher items themselves (Network is never added: it is opt-in). */
     private fun withNotesSwitcherItem(items: List<String>): List<String> {
         val withNotes = if ("notes" in items || syncPrefs.getBoolean("floating_switcher_items_has_notes", false)) items else items + "notes"
         val withFiles = if ("files" in withNotes || syncPrefs.getBoolean("floating_switcher_items_has_files", false)) withNotes else withNotes + "files"
@@ -1267,6 +1282,17 @@ class AuthPreferences(private val context: Context) {
     suspend fun savePageOverviewKeepScroll(keep: Boolean) {
         syncPrefs.edit().putBoolean("page_overview_keep_scroll", keep).apply()
         context.dataStore.edit { it[PAGE_OVERVIEW_KEEP_SCROLL] = keep }
+    }
+
+    /** A two-finger tap anywhere opens/closes the page overview (default on; only while the overview is in use). */
+    val pageOverviewTwoFingerTap: Flow<Boolean> = context.dataStore.data
+        .map { it[PAGE_OVERVIEW_TWO_FINGER_TAP] ?: true }
+
+    fun getPageOverviewTwoFingerTapSync(): Boolean = syncPrefs.getBoolean("page_overview_two_finger_tap", true)
+
+    suspend fun savePageOverviewTwoFingerTap(on: Boolean) {
+        syncPrefs.edit().putBoolean("page_overview_two_finger_tap", on).apply()
+        context.dataStore.edit { it[PAGE_OVERVIEW_TWO_FINGER_TAP] = on }
     }
 
     val isFloatingDiagnosticsEnabled: Flow<Boolean> = context.dataStore.data

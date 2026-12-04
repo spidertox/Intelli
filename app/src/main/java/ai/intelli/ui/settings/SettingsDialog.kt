@@ -64,6 +64,7 @@ import ai.intelli.domain.model.ModelQuota
 import ai.intelli.data.preferences.AuthPreferences
 import ai.intelli.data.local.LocalEnvironmentManager
 import ai.intelli.theme.*
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -73,6 +74,7 @@ import ai.intelli.data.updater.AppUpdateManager
 import ai.intelli.data.updater.AppUpdateInfo
 import ai.intelli.ui.updater.AppUpdateDialog
 import ai.intelli.data.local.LocalServerManager
+import ai.intelli.data.local.StoragePaths
 import android.app.DownloadManager
 import android.widget.Toast
 import java.io.File
@@ -121,7 +123,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     UBUNTU_CHROOT({ L.common.ubuntuChroot }, { L.settings.dialog.statusMountsSharedFoldersStoragePackages }),
     /** Not a page: shown in place of a Termux-only page while the Ubuntu chroot is the phone's runtime. */
     TERMUX_ONLY({ L.settings.dialog.termuxOnly }, { L.settings.dialog.worksWithTheTermuxEnvironment }),
-    BACKUPS({ L.settings.dialog.backupsRestore }, { L.settings.dialog.backupRootfsEnvironmentAndAgyChat }),
+    BACKUPS({ L.settings.dialog.backupsRestore }, { L.settings.dialog.backUpTheLinuxEnvironmentAgent }),
     DATA_PROTECTION({ L.settings.dialog.dataLossProtection }, { L.settings.dialog.uninstallShieldAppInfoClearData }),
     PROJECT_CHECKPOINTS({ L.settings.dialog.projectCheckpoints }, { L.settings.dialog.goBackToBeforeAnyChat }),
     COMMANDS({ L.settings.dialog.commandsPermissions }, { L.settings.dialog.autoRunPolicySandboxModeAnd }),
@@ -138,6 +140,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     CODEX({ L.common.codex }, { L.settings.dialog.accountCliUsageLimitsPermissionsMcp }),
     /** One Codex page (which one: the dialog's codexPage). */
     CODEX_PAGE({ L.common.codex }, { L.settings.dialog.accountCliUsageLimitsPermissionsMcp }),
+    LOCAL({ L.common.onDevice }, { L.settings.dialog.modelsOnThisPhonesGpuChat }),
     AGENTS({ L.settings.dialog.agents }, { L.settings.dialog.runAntigravityClaudeCodeOpencodeCodex }),
     GLOBAL_CONTEXT({ L.settings.dialog.globalContext }, { L.settings.dialog.whatEveryChatIsToldAbout }),
     AGENT_MEMORY({ L.settings.dialog.agentMemoryHistory }, { L.settings.dialog.memoriesEveryAgentKeepsAcrossChats }),
@@ -159,6 +162,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     GITHUB({ "GitHub" }, { L.settings.dialog.signInWithTheGithubCli }),
     ADB_CONNECT({ L.settings.dialog.adbConnect }, { L.settings.dialog.shellAccessToThisPhoneThrough }),
     ANDROID_AUTOMATION({ L.settings.dialog.androidAutomation }, { L.settings.dialog.letAiAgentsSeeAndControl }),
+    NETWORK_INTERCEPTOR({ L.settings.dialog.networkInterceptor }, { L.settings.dialog.networkInterceptorSubtitle }),
     REA({ L.settings.dialog.reaReverseEngineering }, { L.settings.dialog.letAgentsAnalyzeApksFlutterReact }),
     REA_GROUPS({ L.settings.dialog.reaToolGroups }, { L.settings.dialog.whichReaToolsEachReaMcp }),
     ANDROID_DEV({ L.settings.dialog.androidDevelopment }, { L.settings.dialog.buildKotlinComposeFlutterAndReact }),
@@ -255,6 +259,8 @@ fun SettingsDialog(
     onSetContextWindowLimit: (Int) -> Unit = {},
     onSetSummaryModelId: (String) -> Unit = {},
     onSetChatFontScale: (Float) -> Unit = {},
+    /** Saves a new app text size and restarts the screen with it (Settings → Appearance → App text size). */
+    onApplyAppFontScale: (Float) -> Unit = {},
     onSetThemeMode: (String) -> Unit = {},
     onSaveServerUrls: (String, String) -> Unit = { _, _ -> },
     onSaveTerminalPreferences: (Int, String, Int, String) -> Unit = { _, _, _, _ -> },
@@ -403,12 +409,52 @@ fun SettingsDialog(
     // Hoisted so the main list keeps its position while a sub-section is open
     val mainMenuScrollState = rememberScrollState()
 
+    // Where agents run has edits not saved yet: every way out of it (Back, the back arrow, Done, Manage) asks first
+    var serversUnsaved by remember { mutableStateOf(false) }
+    // the way out the user took, waiting for their answer to "Unsaved server settings"
+    var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun leave(go: () -> Unit) {
+        if (serversUnsaved && currentSection == SettingsSection.SERVERS) pendingLeave = go else go()
+    }
+    pendingLeave?.let { go ->
+        AlertDialog(
+            onDismissRequest = { pendingLeave = null },
+            icon = { Icon(Icons.Outlined.Info, null, tint = ClaudeTerracotta, modifier = Modifier.size(28.dp)) },
+            title = { Text(L.settings.serversSettings.unsavedServerSettings, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                Text(
+                    L.settings.serversSettings.youHaveUnsavedChangesInThe,
+                    fontSize = 13.5.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { pendingLeave = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
+                    shape = RoundedCornerShape(8.dp)
+                ) { Text(L.settings.serversSettings.keepEditing, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                // leaving drops the page and its edits: the next visit shows the saved settings
+                TextButton(onClick = {
+                    pendingLeave = null
+                    serversUnsaved = false
+                    go()
+                }) { Text(L.settings.serversSettings.discardChanges, color = MaterialTheme.colorScheme.error) }
+            },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+
     // Intercept system Back button
     BackHandler(enabled = true) {
-        if (currentSection != SettingsSection.MAIN) {
-            currentSection = currentSection.parent
-        } else {
-            onDismiss()
+        leave {
+            if (currentSection != SettingsSection.MAIN) {
+                currentSection = currentSection.parent
+            } else {
+                onDismiss()
+            }
         }
     }
 
@@ -463,10 +509,12 @@ fun SettingsDialog(
                 },
                 navigationIcon = {
                     IconButton(onClick = {
-                        if (currentSection != SettingsSection.MAIN) {
-                            currentSection = currentSection.parent
-                        } else {
-                            onDismiss()
+                        leave {
+                            if (currentSection != SettingsSection.MAIN) {
+                                currentSection = currentSection.parent
+                            } else {
+                                onDismiss()
+                            }
                         }
                     }) {
                         Icon(
@@ -477,7 +525,7 @@ fun SettingsDialog(
                     }
                 },
                 actions = {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(onClick = { leave(onDismiss) }) {
                         Text(
                             text = L.common.done,
                             color = ClaudeTerracotta,
@@ -571,6 +619,7 @@ fun SettingsDialog(
                         cardBg = cardBg,
                         cardBorder = cardBorder,
                         onSetChatFontScale = onSetChatFontScale,
+                        onApplyAppFontScale = onApplyAppFontScale,
                         onSetFloatingSwitcherOrientation = onSetFloatingSwitcherOrientation,
                         floatingSwitcherHandleIcon = floatingSwitcherHandleIcon,
                         onSetFloatingSwitcherHandleIcon = onSetFloatingSwitcherHandleIcon,
@@ -600,9 +649,12 @@ fun SettingsDialog(
                         onSaveServerUrls = onSaveServerUrls,
                         onInstallTermux = onInstallLocalTools,
                         onManageChroot = { path ->
-                            chrootManagePath = path
-                            currentSection = SettingsSection.UBUNTU_CHROOT
-                        }
+                            leave {
+                                chrootManagePath = path
+                                currentSection = SettingsSection.UBUNTU_CHROOT
+                            }
+                        },
+                        onUnsavedChanged = { serversUnsaved = it }
                     )
 
                     SettingsSection.CONNECT_PC -> ai.intelli.ui.pc.ConnectPcScreen(cardBg = cardBg, cardBorder = cardBorder)
@@ -610,6 +662,8 @@ fun SettingsDialog(
                     SettingsSection.WEBVIEW_EXTENSIONS -> WebViewExtensionsScreen(onChanged = onRefreshMcpServers)
 
                     SettingsSection.SLASH_COMMANDS -> CustomSlashCommandsScreen()
+
+                    SettingsSection.LOCAL -> ai.intelli.ui.local.LocalAgentSettingsScreen()
 
                     SettingsSection.PROJECT_CHECKPOINTS -> ai.intelli.ui.checkpoint.ProjectCheckpointsScreen()
 
@@ -788,6 +842,7 @@ fun SettingsDialog(
                         ai.intelli.ui.agents.AgyCliCard()
                         ai.intelli.ui.agents.AgyAccountCard(agyStatus, agyAuth, onAgySignOut, onAgyCancelSignIn)
                         ai.intelli.ui.agents.AgyAccountsCard(agyStatus, agyAuth)
+                        ai.intelli.ui.agents.AgyHubConnectionCard()
                     }
                     SettingsSection.AGY_CLOUD -> Column(
                         Modifier.fillMaxSize().bouncyVerticalScroll(rememberScrollState()).padding(16.dp)
@@ -868,6 +923,10 @@ fun SettingsDialog(
                         cardBg = cardBg,
                         cardBorder = cardBorder,
                         onOpenAdbConnect = { currentSection = SettingsSection.ADB_CONNECT }
+                    )
+                    SettingsSection.NETWORK_INTERCEPTOR -> NetcapSettingsScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder
                     )
                     SettingsSection.TERMUX_SUPPORT -> TermuxSupportMenu(
                         cardBg = cardBg,
@@ -951,6 +1010,7 @@ private fun MainSettingsMenu(
     val openCodeOn = ai.intelli.domain.model.AgentKind.OPENCODE in enabledAgents
     val openCodeState = openCode?.state?.collectAsState()?.value
     val codexOn = ai.intelli.domain.model.AgentKind.CODEX in enabledAgents
+    val localOn = ai.intelli.domain.model.AgentKind.LOCAL in enabledAgents
     val codexState = codex?.state?.collectAsState()?.value
     val c = ai.intelli.theme.AppColors
     val appContext = LocalContext.current
@@ -1055,6 +1115,7 @@ private fun MainSettingsMenu(
                                 ai.intelli.domain.model.AgentKind.CLAUDE -> L.common.claude
                                 ai.intelli.domain.model.AgentKind.OPENCODE -> "OpenCode"
                                 ai.intelli.domain.model.AgentKind.CODEX -> L.common.codex
+                                ai.intelli.domain.model.AgentKind.LOCAL -> L.common.onDevice
                             }
                         }
                     claudeOn -> L.common.claudeCode
@@ -1069,6 +1130,7 @@ private fun MainSettingsMenu(
                     if (openCodeState == ai.intelli.data.agent.opencode.OpenCodeState.READY) QuotaGreen else c.warning) else null,
                 if (codex != null && codexOn) row(SettingsSection.CODEX, Icons.Outlined.Terminal, ai.intelli.ui.components.CodexAccent, codexState?.label,
                     if (codexState == ai.intelli.data.agent.codex.CodexState.READY) QuotaGreen else c.warning) else null,
+                if (localOn) row(SettingsSection.LOCAL, Icons.Outlined.Memory, ai.intelli.ui.components.LocalAccent) else null,
                 row(SettingsSection.JARVIS, Icons.Outlined.RecordVoiceOver, c.accentTeal, if (jarvisOn) L.common.on else L.common.off,
                     if (jarvisOn) QuotaGreen else null)
             ),
@@ -1083,6 +1145,7 @@ private fun MainSettingsMenu(
                 githubRow,
                 deviceTools.adb,
                 deviceTools.automation,
+                row(SettingsSection.NETWORK_INTERCEPTOR, Icons.Outlined.NetworkCheck, c.accentTeal),
                 reaRow,
                 androidDevRow,
                 // Termux:API and X11, used by the Termux packages in the terminal; with the Ubuntu chroot only X11
@@ -1634,6 +1697,7 @@ private fun AppearanceSubScreen(
     cardBg: Color,
     cardBorder: BorderStroke,
     onSetChatFontScale: (Float) -> Unit,
+    onApplyAppFontScale: (Float) -> Unit,
     onSetFloatingSwitcherOrientation: (String) -> Unit,
     floatingSwitcherHandleIcon: String,
     onSetFloatingSwitcherHandleIcon: (String) -> Unit,
@@ -1656,6 +1720,86 @@ private fun AppearanceSubScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // App text size: the app's own screens, menus, lists and dialogs (not chat messages). The slider only moves the
+        // sample line; Apply saves it and restarts the screen, so every popup window takes it too (see AppFontScale)
+        val appFontScale = ai.intelli.theme.LocalAppFontScale.current
+        var pendingAppFontScale by remember(appFontScale) { mutableFloatStateOf(appFontScale) }
+        Column {
+            Text(
+                text = L.settings.dialog.appTextSizeValue((pendingAppFontScale * 100).roundToInt()),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = L.settings.dialog.settingsListsMenusAndDialogsChat,
+                fontSize = 11.5.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            )
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            border = cardBorder
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("A", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Slider(
+                        value = pendingAppFontScale,
+                        // 5% steps
+                        onValueChange = { pendingAppFontScale = (it * 20).roundToInt() / 20f },
+                        valueRange = ai.intelli.theme.AppFontScale.MIN..ai.intelli.theme.AppFontScale.MAX,
+                        steps = 10,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = ClaudeTerracotta,
+                            activeTrackColor = ClaudeTerracotta
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("A", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // drawn at the slider's size (this page itself still has the size the screen started with)
+                Text(
+                    text = L.settings.dialog.thisIsHowTheAppsText,
+                    fontSize = (14f * pendingAppFontScale / appFontScale).sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = { pendingAppFontScale = 1f },
+                        enabled = pendingAppFontScale != 1f
+                    ) {
+                        Text(L.settings.dialog.reset, color = if (pendingAppFontScale != 1f) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+                    }
+                    Button(
+                        onClick = { onApplyAppFontScale(pendingAppFontScale) },
+                        enabled = pendingAppFontScale != appFontScale,
+                        colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta, contentColor = Color.White)
+                    ) {
+                        Text(L.settings.dialog.apply)
+                    }
+                }
+            }
+        }
+
         // Font Scaling Section
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1771,7 +1915,7 @@ private fun AppearanceSubScreen(
                     ) {
                         Text(
                             text = L.settings.dialog.howDoesAntigemConnectToAgy,
-                            fontSize = (13 * chatFontScale).sp,
+                            fontSize = (13 * chatFontScale / appFontScale).sp,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
@@ -1791,8 +1935,8 @@ private fun AppearanceSubScreen(
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
                                 text = L.settings.dialog.antigemConnectsViaGrpcWebTo,
-                                fontSize = (13 * chatFontScale).sp,
-                                lineHeight = (18 * chatFontScale).sp,
+                                fontSize = (13 * chatFontScale / appFontScale).sp,
+                                lineHeight = (18 * chatFontScale / appFontScale).sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -1887,37 +2031,82 @@ private fun AppearanceSubScreen(
             border = cardBorder,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .toggleRowSemantics(showMessageStats, onToggleShowMessageStats),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(
-                        text = L.settings.dialog.showMessageStats,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = L.settings.dialog.tokenCountsCachePercentageAndTime,
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                        .toggleRowSemantics(showMessageStats, onToggleShowMessageStats),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = L.settings.dialog.showMessageStats,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = L.settings.dialog.tokenCountsCachePercentageAndTime,
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+                    Switch(
+                        checked = showMessageStats,
+                        modifier = Modifier.mergedIntoRow(),
+                        onCheckedChange = onToggleShowMessageStats,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = ClaudeTerracotta
+                        )
                     )
                 }
-                Switch(
-                    checked = showMessageStats,
-                    modifier = Modifier.mergedIntoRow(),
-                    onCheckedChange = onToggleShowMessageStats,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = ClaudeTerracotta
-                    )
+
+                // the reply's cost in those stats too (off by default; the details sheet always has it). Part of the
+                // stats: greyed out while they are off
+                val showReplyCost by ai.intelli.data.preferences.ReplyCostSetting.show.collectAsState()
+                val setReplyCost: (Boolean) -> Unit = { ai.intelli.data.preferences.ReplyCostSetting.set(it) }
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(if (showMessageStats) 1f else 0.45f)
+                        .padding(start = 28.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+                        .toggleRowSemantics(showReplyCost, setReplyCost, enabled = showMessageStats),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = L.settings.dialog.showReplyCost,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = L.settings.dialog.whatEachReplyCostWhenTheAgent,
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+                    Switch(
+                        checked = showReplyCost,
+                        enabled = showMessageStats,
+                        modifier = Modifier.mergedIntoRow(),
+                        onCheckedChange = setReplyCost,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = ClaudeTerracotta
+                        )
+                    )
+                }
             }
         }
 
@@ -2137,8 +2326,11 @@ private fun AppearanceSubScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
 
-                val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes", "files", "run", "private")
-                val currentItems = floatingSwitcherItems.toMutableList()
+                // Network only while the Network Interceptor is on (Settings → Network Interceptor)
+                val netcapOn by ai.intelli.data.netcap.NetcapFeature.active.collectAsState()
+                val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes", "files", "run", "private", "network")
+                    .filter { it != "network" || netcapOn }
+                val currentItems = floatingSwitcherItems.filter { it != "network" || netcapOn }.toMutableList()
                 val displayedList = currentItems + allAvailable.filterNot { currentItems.contains(it) }
 
                 displayedList.forEach { itemId ->
@@ -2152,6 +2344,7 @@ private fun AppearanceSubScreen(
                         "files" -> L.settings.dialog.filesFileExplorer
                         "run" -> L.settings.dialog.runBuildRunCommands
                         "private" -> L.privateSpace.settings.switcherLabel
+                        "network" -> L.netcap.ui.switcherLabel
                         else -> itemId
                     }
                     val itemIcon = when (itemId) {
@@ -2163,6 +2356,7 @@ private fun AppearanceSubScreen(
                         "files" -> Icons.Outlined.FolderOpen
                         "run" -> Icons.Outlined.PlayCircle
                         "private" -> Icons.Outlined.Shield
+                        "network" -> Icons.Outlined.SwapVert
                         else -> Icons.Outlined.ChatBubbleOutline
                     }
 
@@ -2978,7 +3172,9 @@ private fun McpSubScreen(
             fun existing(spec: ai.intelli.domain.model.McpServerSpec) = mcpServers.firstOrNull {
                 it.name == spec.serverName || (bridge.isDeveloperMcpName(spec.serverName) && bridge.isDeveloperMcpName(it.name))
             }
-            val presets = listOf(
+            // the Network Interceptor preset only while it is on (Settings → Network Interceptor)
+            val netcapOn by ai.intelli.data.netcap.NetcapFeature.active.collectAsState()
+            val presets = listOfNotNull(
                 // No spec: opens the picker for an installed plugin's own MCP
                 McpPreset(L.common.customPluginMcp, L.common.pickAnInstalledPlugin, Icons.Outlined.Extension, ClaudeTerracotta, null),
                 McpPreset(L.common.pluginDeveloper, L.settings.dialog.buildTestAntigemPlugins, Icons.Outlined.DeveloperMode, GeminiPurple,
@@ -2989,6 +3185,8 @@ private fun McpSubScreen(
                 McpPreset(L.common.terminal, L.settings.dialog.runCommandsInTheTerminal, Icons.Outlined.Terminal, QuotaGreen, localSpec("terminal_mcp", "/terminal")),
                 McpPreset(L.settings.dialog.android, L.settings.dialog.tapTypeReadThisPhone, Icons.Outlined.PhoneAndroid, ai.intelli.theme.AppColors.accentTeal,
                     localSpec(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
+                McpPreset(L.netcap.preset.title, L.netcap.preset.subtitle, Icons.Outlined.NetworkCheck, ai.intelli.theme.AppColors.accentIndigo,
+                    localSpec(bridge.NETWORK_MCP_NAME, "/network")).takeIf { netcapOn },
                 McpPreset(L.common.notesToDos, L.settings.dialog.readEditYourNotes, Icons.Outlined.EditNote, ai.intelli.theme.AppColors.warning, localSpec(bridge.NOTES_MCP_NAME, "/notes")),
                 McpPreset(L.common.jarvis, L.settings.dialog.voiceControlOfThisApp, Icons.Outlined.RecordVoiceOver, ai.intelli.theme.AppColors.accentTeal, localSpec(bridge.JARVIS_MCP_NAME, "/jarvis")),
                 McpPreset(L.common.theme, L.settings.dialog.createSwitchAppThemes, Icons.Outlined.Palette, ai.intelli.theme.AppColors.accentAlt, localSpec(bridge.THEME_MCP_NAME, "/theme")),
@@ -3443,7 +3641,7 @@ private fun McpSubScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Icon(imageVector = Icons.Default.Build, contentDescription = null, tint = ClaudeTerracotta, modifier = Modifier.size(14.dp))
                                         Text(
-                                            text = L.settings.dialog.toolscountDiscoveredToolValue(server.tools.size, if (server.tools.size > 1) "s" else ""),
+                                            text = L.settings.dialog.discoveredTools(server.tools.size),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface
@@ -4765,6 +4963,32 @@ private fun TerminalSubScreen(
                     )
                 }
 
+                // The theme's wallpaper (or the user's picture) behind the terminal's text
+                Row(
+                    modifier = Modifier.fillMaxWidth().toggleRowSemantics(ai.intelli.theme.ChatWallpaper.inTerminal, { ai.intelli.theme.ChatWallpaper.changeInTerminal(it) }),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(L.settings.dialog.wallpaperInTheTerminal, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = L.settings.dialog.theThemesWallpaperOrYourPicture,
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+                    Switch(
+                        checked = ai.intelli.theme.ChatWallpaper.inTerminal,
+                        modifier = Modifier.mergedIntoRow(),
+                        onCheckedChange = { ai.intelli.theme.ChatWallpaper.changeInTerminal(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = ClaudeTerracotta
+                        )
+                    )
+                }
+
                 // Where on the left edge the drawer swipe beats gesture navigation's Back
                 Column {
                     Text(L.settings.dialog.drawerSwipeArea, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
@@ -5092,8 +5316,14 @@ internal fun FactoryResetDialogs(show: Boolean, onShown: () -> Unit) {
 data class ScriptExecutionInfo(
     val title: String,
     val scriptName: String,
-    val args: List<String> = emptyList()
+    val args: List<String> = emptyList(),
+    /** Temporary files of this run (a picked backup copied to the cache), deleted once the script has finished. */
+    val deleteAfter: List<String> = emptyList()
 )
+
+// The folder the Linux environment backup is saved in, when the user picked one
+private const val BACKUP_PREFS = "backups"
+private const val KEY_ENV_BACKUP_DIR = "env_backup_dir"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -5112,45 +5342,43 @@ private fun BackupsSubScreen(
     var activeScriptExecution by remember { mutableStateOf<ScriptExecutionInfo?>(null) }
     var showServerRunningAlert by remember { mutableStateOf<String?>(null) }
 
-    var showBackupChatsPasswordDialog by remember { mutableStateOf(false) }
+    var showChatsBackupDialog by remember { mutableStateOf(false) }
     // Linux environment backup: asks whether SSH keys and sign-ins go in too (off unless the user ticks it)
     var showEnvBackupDialog by remember { mutableStateOf(false) }
     var envBackupIncludeSecrets by remember { mutableStateOf(false) }
-    var backupChatsPassword by remember { mutableStateOf("") }
-    var showBackupPasswordText by remember { mutableStateOf(false) }
+    // where the Linux environment backup is saved: a folder of the phone's storage the user picked (remembered)
+    val backupPrefs = remember { context.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE) }
+    var envBackupDir by remember { mutableStateOf(backupPrefs.getString(KEY_ENV_BACKUP_DIR, null) ?: StoragePaths.defaultBackupDir) }
+    var envBackupDirError by remember { mutableStateOf<String?>(null) }
+    val envBackupDirPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val path = StoragePaths.treeUriToPath(uri)
+        if (path == null) {
+            envBackupDirError = L.settings.dialog.pickAFolderOnThisPhones
+        } else {
+            envBackupDirError = null
+            envBackupDir = path
+            backupPrefs.edit().putString(KEY_ENV_BACKUP_DIR, path).apply()
+        }
+    }
 
     var showRestoreChatsDialog by remember { mutableStateOf(false) }
-    var restoreFilePath by remember { mutableStateOf("") }
-    var restorePassword by remember { mutableStateOf("") }
-    var showRestorePasswordText by remember { mutableStateOf(false) }
 
     var showProjectsBackupRestoreDialog by remember { mutableStateOf(false) }
 
-    val filePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val destFile = File(context.cacheDir, "restore_payload_${System.currentTimeMillis()}.zip")
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        destFile.outputStream().use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                    withContext(Dispatchers.Main) {
-                        restoreFilePath = destFile.absolutePath
-                    }
-                } catch (e: Exception) {
-                    Log.e("BackupsSubScreen", "Failed copying selected backup file", e)
-                }
-            }
-        }
+    // Android 10 and older: the storage permission is asked for here; the action runs once it is granted
+    var pendingStorageAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val legacyStoragePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val action = pendingStorageAction
+        pendingStorageAction = null
+        if (granted) action?.invoke()
+        else Toast.makeText(context, L.settings.dialog.storagePermissionNeededToSaveTo, Toast.LENGTH_SHORT).show()
     }
 
     val requestStoragePermission = { onGranted: () -> Unit ->
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Environment.isExternalStorageManager()) {
+                Toast.makeText(context, L.settings.dialog.allowAllFilesAccessFor, Toast.LENGTH_LONG).show()
                 try {
                     val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
                         data = Uri.parse("package:${context.packageName}")
@@ -5163,12 +5391,11 @@ private fun BackupsSubScreen(
             } else {
                 onGranted()
             }
-        } else {
-            val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            if (permission != PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(context, L.settings.dialog.storagePermissionNeededToSaveTo, Toast.LENGTH_SHORT).show()
-            }
+        } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
             onGranted()
+        } else {
+            pendingStorageAction = onGranted
+            legacyStoragePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
     }
 
@@ -5230,6 +5457,26 @@ private fun BackupsSubScreen(
             }
         }
 
+        // what the backups hold, and that the app's own settings are not in them
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                modifier = Modifier.size(16.dp).padding(top = 1.dp)
+            )
+            Text(
+                text = L.settings.dialog.backupsHoldTheLinuxEnvironment,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+            )
+        }
+
         BackupSectionLabel(L.settings.dialog.backup)
 
         BackupActionCard(
@@ -5237,7 +5484,7 @@ private fun BackupsSubScreen(
             title = L.settings.dialog.linuxEnvironment,
             subtitle = L.settings.dialog.installedPackagesBinariesAndYourHome,
             description = L.settings.dialog.aFullPortableCopyOfThe,
-            savesTo = "Download/Intelli AI/backups/bootrapz_<time>.zip",
+            savesTo = StoragePaths.shortPath(envBackupDir) + "/bootrapz_<time>.zip",
             cardBg = cardBg,
             cardBorder = cardBorder
         ) {
@@ -5257,11 +5504,11 @@ private fun BackupsSubScreen(
 
         BackupActionCard(
             icon = Icons.Outlined.Chat,
-            title = L.settings.dialog.chatsCredentials,
-            subtitle = L.settings.dialog.conversationsTranscriptsSkillsAndLogin,
-            description = L.settings.dialog.archivesYourGeminiFolderChatHistory,
-            savesTo = "Download/Intelli AI/backups/agy_chats_backup_<time>.zip",
-            note = L.settings.dialog.includesYourLoginTokenDontShare,
+            title = L.settings.dialog.agentChats,
+            subtitle = L.settings.dialog.antigravityClaudeCodeCodexAndOpencode,
+            description = L.settings.dialog.chatsSettingsSkillsPluginsAndSign,
+            savesTo = StoragePaths.shortPath(StoragePaths.defaultBackupDir) + "/chats_backup_<time>.zip",
+            note = L.settings.dialog.includesYourAgentsSignIns,
             cardBg = cardBg,
             cardBorder = cardBorder
         ) {
@@ -5272,7 +5519,7 @@ private fun BackupsSubScreen(
                     if (isAnyServerRunning) {
                         showServerRunningAlert = L.settings.dialog.backupChats
                     } else {
-                        showBackupChatsPasswordDialog = true
+                        showChatsBackupDialog = true
                     }
                 }
             )
@@ -5283,9 +5530,9 @@ private fun BackupsSubScreen(
 
         BackupActionCard(
             icon = Icons.Outlined.SettingsBackupRestore,
-            title = L.settings.dialog.chatsCredentials,
+            title = L.settings.dialog.agentChats,
             subtitle = L.settings.dialog.fromAChatsBackupZip,
-            description = L.settings.dialog.restoresChatsTheConversationIndexAnd,
+            description = L.settings.dialog.restoresTheAgentsYouPickFrom,
             cardBg = cardBg,
             cardBorder = cardBorder
         ) {
@@ -5354,66 +5601,13 @@ private fun BackupsSubScreen(
         )
     }
 
-    // 2. Backup Chats Password Dialog
-    if (showBackupChatsPasswordDialog) {
-        AlertDialog(
-            onDismissRequest = { showBackupChatsPasswordDialog = false },
-            icon = { Icon(Icons.Outlined.CloudUpload, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-            title = { Text(L.settings.dialog.backUpChats, fontWeight = FontWeight.SemiBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = L.settings.dialog.optionallyEnterAPasswordToEncrypt,
-                        fontSize = 12.5.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                    )
-                    BackupNote(L.settings.dialog.dontShareThisFileAnyoneWho)
-                    OutlinedTextField(
-                        value = backupChatsPassword,
-                        onValueChange = { backupChatsPassword = it },
-                        label = { Text(L.settings.dialog.encryptionPasswordOptional) },
-                        singleLine = true,
-                        visualTransformation = if (showBackupPasswordText) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(onClick = { showBackupPasswordText = !showBackupPasswordText }) {
-                                Icon(
-                                    imageVector = if (showBackupPasswordText) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (showBackupPasswordText) L.components.a11y.hidePassword else L.components.a11y.showPassword,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val pass = backupChatsPassword.trim()
-                        showBackupChatsPasswordDialog = false
-                        backupChatsPassword = ""
-                        requestStoragePermission {
-                            activeScriptExecution = ScriptExecutionInfo(
-                                title = L.settings.dialog.agyChatsCredentialsBackup,
-                                scriptName = "backup_chats",
-                                args = if (pass.isNotEmpty()) listOf("", pass) else emptyList()
-                            )
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta, contentColor = Color.White)
-                ) {
-                    Text(L.settings.dialog.startBackup, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showBackupChatsPasswordDialog = false
-                    backupChatsPassword = ""
-                }) {
-                    Text(L.common.cancel)
-                }
+    // 2. Chats backup: which agents, optional password
+    if (showChatsBackupDialog) {
+        ChatsBackupDialog(
+            onDismiss = { showChatsBackupDialog = false },
+            onStart = { executionInfo ->
+                showChatsBackupDialog = false
+                requestStoragePermission { activeScriptExecution = executionInfo }
             }
         )
     }
@@ -5426,10 +5620,37 @@ private fun BackupsSubScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = L.settings.dialog.savesTheLinuxSystemAndYour,
+                        text = L.settings.dialog.savesTheLinuxSystemAndYour2,
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                     )
+                    // the folder it is saved in: any folder of the phone's storage or SD card
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                            .padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(L.settings.dialog.saveTo, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                            Text(
+                                StoragePaths.shortPath(envBackupDir),
+                                fontSize = 12.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(onClick = { envBackupDirPicker.launch(StoragePaths.initialUri(envBackupDir)) }) {
+                            Text(L.common.change, color = ClaudeTerracotta)
+                        }
+                    }
+                    envBackupDirError?.let { Text(it, fontSize = 12.sp, color = ai.intelli.theme.AppColors.danger) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -5459,12 +5680,15 @@ private fun BackupsSubScreen(
                 Button(
                     onClick = {
                         val includeSecrets = envBackupIncludeSecrets
+                        val folder = envBackupDir.trimEnd('/') + "/"
                         showEnvBackupDialog = false
+                        envBackupDirError = null
                         requestStoragePermission {
                             activeScriptExecution = ScriptExecutionInfo(
                                 title = L.settings.dialog.rootfsSystemPackager,
                                 scriptName = "backup_bootstrap",
-                                args = if (includeSecrets) listOf("--include-secrets") else emptyList()
+                                // a folder (ends with /): the script saves bootrapz_<time>.zip in it
+                                args = (if (includeSecrets) listOf("--include-secrets") else emptyList()) + folder
                             )
                         }
                     },
@@ -5480,82 +5704,13 @@ private fun BackupsSubScreen(
         )
     }
 
-    // 3. Restore Chats Dialog
+    // 3. Chats restore: the backup file, which of its agents, its password
     if (showRestoreChatsDialog) {
-        AlertDialog(
-            onDismissRequest = { showRestoreChatsDialog = false },
-            icon = { Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-            title = { Text(L.settings.dialog.restoreChats, fontWeight = FontWeight.SemiBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = L.settings.dialog.selectYourBackupZipArchiveTo,
-                        fontSize = 12.5.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                    )
-
-                    OutlinedTextField(
-                        value = restoreFilePath,
-                        onValueChange = { restoreFilePath = it },
-                        label = { Text(L.settings.dialog.backupArchivePath) },
-                        placeholder = { Text("/sdcard/Download/agy_chats_backup_....zip") },
-                        singleLine = true,
-                        trailingIcon = {
-                            IconButton(onClick = { filePickerLauncher.launch("*/*") }) {
-                                Icon(Icons.Outlined.FolderOpen, contentDescription = L.settings.dialog.chooseFile, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = restorePassword,
-                        onValueChange = { restorePassword = it },
-                        label = { Text(L.settings.dialog.archivePasswordIfEncrypted) },
-                        singleLine = true,
-                        visualTransformation = if (showRestorePasswordText) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(onClick = { showRestorePasswordText = !showRestorePasswordText }) {
-                                Icon(
-                                    imageVector = if (showRestorePasswordText) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (showRestorePasswordText) L.components.a11y.hidePassword else L.components.a11y.showPassword,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val path = restoreFilePath.trim()
-                        val pass = restorePassword.trim()
-                        showRestoreChatsDialog = false
-                        restoreFilePath = ""
-                        restorePassword = ""
-                        activeScriptExecution = ScriptExecutionInfo(
-                            title = L.settings.dialog.restoreAgyChatsCredentials,
-                            scriptName = "restore_chats",
-                            args = if (pass.isNotEmpty()) listOf(path, pass) else listOf(path)
-                        )
-                    },
-                    enabled = restoreFilePath.isNotBlank(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta, contentColor = Color.White)
-                ) {
-                    Text(L.settings.dialog.startRestore, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showRestoreChatsDialog = false
-                    restoreFilePath = ""
-                    restorePassword = ""
-                }) {
-                    Text(L.common.cancel)
-                }
+        ChatsRestoreDialog(
+            onDismiss = { showRestoreChatsDialog = false },
+            onStart = { executionInfo ->
+                showRestoreChatsDialog = false
+                activeScriptExecution = executionInfo
             }
         )
     }
@@ -5594,7 +5749,7 @@ private fun BackupSectionLabel(text: String) {
 
 /** Small neutral note row (lock icon + text) used for the "keep this file private" hint. */
 @Composable
-private fun BackupNote(text: String) {
+internal fun BackupNote(text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -6645,6 +6800,7 @@ private fun ScriptExecutionDialog(
             exitCode = result.exitCode
             durationMs = result.durationMs
             isRunning = false
+            if (info.deleteAfter.isNotEmpty()) withContext(Dispatchers.IO) { info.deleteAfter.forEach { File(it).delete() } }
         }
     }
 
@@ -9322,6 +9478,32 @@ private fun AboutSubScreen(
                     )
                     Text(
                         text = BuildConfig.BUILD_TYPE.uppercase(Locale.ROOT),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+
+                // which APK this is: normal (Intelli-v….apk), chroot (-chroot.apk) or x86_64 (-x86_64.apk, has the chroot)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = L.settings.dialog.variant,
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = when {
+                            BuildConfig.TARGET_ABI == "x86_64" -> "x86_64"
+                            BuildConfig.HAS_CHROOT -> "${L.settings.dialog.variantChroot} · ${BuildConfig.TARGET_ABI}"
+                            else -> "${L.settings.dialog.variantNormal} · ${BuildConfig.TARGET_ABI}"
+                        },
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                         fontFamily = FontFamily.Monospace,

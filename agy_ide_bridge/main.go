@@ -29,6 +29,7 @@ import (
 	"gemini-server/pkg/config"
 	"gemini-server/pkg/handlers"
 	"gemini-server/pkg/hub"
+	"gemini-server/pkg/localllm"
 	"gemini-server/pkg/memory"
 	"gemini-server/pkg/opencode"
 	"gemini-server/pkg/plugins"
@@ -444,6 +445,9 @@ func main() {
 	}
 	mux.Handle("/api/agent-skills/", agentSkills)
 
+	// On-device models (LiteRT-LM, run by the app on the phone's GPU): the runtime and model downloads
+	mux.Handle("/api/localllm/", localllm.NewManager(cfg.HomeDir))
+
 	// REST Endpoints
 	mux.HandleFunc("/api/health", h.HealthHandler)
 	mux.HandleFunc("/api/status", h.StatusHandler)
@@ -456,6 +460,7 @@ func main() {
 	mux.HandleFunc("/api/agy/cli/install", h.AgyCliInstallHandler)
 	mux.HandleFunc("/api/agy/cli/update", h.AgyCliUpdateHandler)
 	mux.HandleFunc("/api/agy/hub/diag", h.AgyHubDiagHandler)
+	mux.HandleFunc("/api/agy/step", h.AgyStepHandler)
 	mux.HandleFunc("/api/debug/report", h.DebugReportHandler)
 	mux.HandleFunc("/api/agy/accounts", h.AgyAccountsHandler)
 	mux.HandleFunc("/api/agy/accounts/", h.AgyAccountsHandler)

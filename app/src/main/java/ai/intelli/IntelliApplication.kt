@@ -21,7 +21,15 @@ import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 // Intelli AI (ai.intelli) — Origin & maintainer provenance: KRISHNA
-class IntelliApplication : Application(), coil.ImageLoaderFactory {
+class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work.Configuration.Provider {
+    /**
+     * WorkManager sets itself up from this on its first use (its startup provider entry is removed in the manifest).
+     * Android sometimes creates the app without running the startup providers first (seen when it started the
+     * process only for the Automation accessibility service), and then the update-check scheduling in [onCreate]
+     * crashed with "WorkManager is not initialized properly".
+     */
+    override val workManagerConfiguration: androidx.work.Configuration
+        get() = androidx.work.Configuration.Builder().build()
     /**
      * Images that live on the bridge (a server's files, attachments) need the security header, which Coil's
      * default client does not send. Only requests to the bridge address get it.
@@ -73,7 +81,19 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory {
         }
     }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // before anything can start WebView: the folder it keeps its data in, so an old Intelli process that is stuck
+        // closing (still holding WebView's lock) can't make WebView fail to start
+        ai.intelli.ui.browser.WebViewDataDir.choose(this)
+    }
+
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     override fun onCreate() {
+        // Compose 1.13 smart selection (long-press grows to the whole phone number / address / link) writes the
+        // phone's suggested range into the selection unchecked: a reversed range crashed drawing the highlight
+        // ("Start(69) or End(34) is out of range"). Off before any Compose code loads; plain select / copy stay.
+        androidx.compose.foundation.ComposeFoundationFlags.isSmartSelectionEnabled = false
         super.onCreate()
         // a crash opens the crash screen (with the report) instead of the app just vanishing
         ai.intelli.crash.CrashHandler.install(this)
@@ -81,10 +101,16 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory {
         if (ai.intelli.crash.CrashHandler.isCrashProcess(this)) return
         // loads the saved server addresses, Remote mode and the SSH key into memory before anything connects
         ai.intelli.data.preferences.AuthPreferences(this)
+        // whether replies show their cost (Settings → Appearance), from the prefs file just read
+        ai.intelli.data.preferences.ReplyCostSetting.init(this)
+        // how the app talks to the Antigravity hub: gRPC, or its WebSocket once gRPC is gone (saved mode, default AUTO)
+        ai.intelli.data.remote.core.hubws.HubTransport.init(this)
         // where chat pictures that arrive as data are kept as files (its trim runs in the background)
         ai.intelli.data.media.InlineMediaStore.init(this)
         // the chosen light / dark themes and the custom ones, before the first screen draws
         ai.intelli.theme.ThemeManager.init(this)
+        // the chat wallpaper choice (the user's picture, if any, loads in the background)
+        ai.intelli.theme.ChatWallpaper.init(this)
         // the app language (Settings → Language), from its cache, before the first screen draws
         ai.intelli.i18n.LanguageManager.init(this)
         UpdateCheckWorker.schedule(this)
@@ -98,6 +124,8 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory {
         ai.intelli.data.adb.DeviceAccess.init(this)
         // the rooted Ubuntu chroot runtime: its installs and which one is in use (no root call here)
         ai.intelli.data.local.chroot.ChrootManager.init(this)
+        // the normal APK installed over the chroot one: back to Intelli's environment (the chroot can't run here)
+        ai.intelli.data.local.chroot.ChrootManager.leaveIfNotInThisBuild(this)
         ai.intelli.data.ssh.SshSessionFactory.init(this)
         // Connect to PC: the paired PCs and the one in use (AuthPreferences reads the latter on its own too)
         ai.intelli.data.pc.PcConnect.init(this)

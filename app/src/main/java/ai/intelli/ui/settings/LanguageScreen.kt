@@ -1,6 +1,6 @@
 package ai.intelli.ui.settings
 
-import android.content.ClipData
+import ai.intelli.data.clipboard.SafeClipboard
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -254,9 +254,8 @@ fun LanguageScreen(onOpenTexts: (String) -> Unit) {
         scope.launch {
             val json = withContext(Dispatchers.IO) { LanguageManager.export(info.id) }
             if (json == null) { toast(context, L.settings.language.couldNotSave); return@launch }
-            runCatching { clipboard(context).setPrimaryClip(ClipData.newPlainText("Intelli language", json)) }
-                .onSuccess { toast(context, L.settings.language.copied) }
-                .onFailure { toast(context, L.settings.language.tooBigToCopy) }
+            if (!SafeClipboard.fits(json)) { toast(context, L.settings.language.tooBigToCopy); return@launch }
+            if (SafeClipboard.copy(context, "Intelli language", json)) toast(context, L.settings.language.copied)
         }
     }
 
@@ -777,7 +776,7 @@ private fun CommunityHeader(
     }
 }
 
-/** Under the community list: add a language, ask for one, the repository. */
+/** Under the community list: add a language, the repository. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CommunityLinks() {
@@ -787,9 +786,6 @@ private fun CommunityLinks() {
             Icon(Icons.Outlined.Translate, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(L.settings.language.addYourLanguage)
-        }
-        TextButton(onClick = { openUrl(context, LanguageRepo.REQUEST_FORM) }) {
-            Text(L.settings.language.askForLanguage)
         }
         TextButton(onClick = { openUrl(context, LanguageRepo.PAGE) }) {
             Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(16.dp))
@@ -1205,8 +1201,7 @@ private fun TranslateWithAiCard() {
             Text(L.settings.language.translateWithAiAbout, fontSize = 12.5.sp, lineHeight = 17.sp, color = muted)
             Spacer(Modifier.height(10.dp))
             FilledTonalButton(onClick = {
-                runCatching { clipboard(context).setPrimaryClip(ClipData.newPlainText("prompt", L.settings.language.aiPrompt)) }
-                toast(context, L.settings.language.promptCopied)
+                if (SafeClipboard.copy(context, "prompt", L.settings.language.aiPrompt)) toast(context, L.settings.language.promptCopied)
             }) {
                 Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))

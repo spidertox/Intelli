@@ -102,7 +102,7 @@ class AgyConversationService {
                             ?: metaObj?.root_conversation_id?.takeIf { it.isNotBlank() && it != cid }
                         val subagentSpec = metaObj?.subagent_spec
                         val subagentRole = subagentSpec?.role?.takeIf { it.isNotBlank() }
-                            ?: toolSource?.label?.takeIf { it.isNotBlank() }
+                            ?: toolSource?.title?.takeIf { it.isNotBlank() }
                         val subagentTypeName = subagentSpec?.type_name?.takeIf { it.isNotBlank() }
                             ?: toolSource?.tool_call?.name?.takeIf { it.isNotBlank() }
                         val nestingDepth = metaObj?.nesting_depth?.takeIf { it > 0 }
@@ -232,6 +232,60 @@ class AgyConversationService {
         )
         AgyLanguageService.UpdateConversationAnnotations().executeSafely(req).map { }
     }
+
+    /**
+     * The full copy of the step at [stepIndex] (the live stream's PROD_UI verbosity leaves out diffs, file contents and
+     * pictures), read when its card is opened. The candidates, best first: the list's first step (the hub starts it at
+     * the offset) and the step at [stepIndex] (a hub that ignored the offset sends every step); the caller keeps the one
+     * that matches the step it has. Empty when it can't be read. Only these two are kept: the rest of the reply is
+     * dropped here, on the IO thread.
+     */
+    suspend fun getFullStepCandidates(cascadeId: String, stepIndex: Int): List<exa.language_server_pb.Step> =
+        withContext(Dispatchers.IO) {
+            // the bridge runs next to the hub: it reads the steps there and sends only these (one step to download
+            // instead of the rest of the chat). An older bridge, or none: read from the hub as below.
+            bridgeStepCandidates(cascadeId, stepIndex)?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
+            val req = GetCascadeTrajectoryStepsRequest(
+                cascade_id = cascadeId,
+                step_offset = stepIndex,
+                trajectory_verbosity = ClientTrajectoryVerbosity.CLIENTTRAJECTORYVERBOSITY_CLIENT_TRAJECTORY_VERBOSITY_UNSPECIFIED
+            )
+            val steps = AgyLanguageService.GetCascadeTrajectorySteps().executeSafely(req).getOrNull()?.steps
+                ?: return@withContext emptyList()
+            listOfNotNull(steps.firstOrNull(), steps.getOrNull(stepIndex)?.takeIf { stepIndex > 0 })
+        }
+
+    /**
+     * The same candidates from the bridge's `/api/agy/step` (a GetCascadeTrajectoryStepsResponse holding only them).
+     * Null when the bridge can't answer (not running, an older bridge without it, another hub): the caller reads the
+     * hub itself then.
+     */
+    private fun bridgeStepCandidates(cascadeId: String, stepIndex: Int): List<exa.language_server_pb.Step>? = runCatching {
+        val base = AuthPreferences.currentBridgeHttpUrl.trimEnd('/').takeIf { it.isNotBlank() } ?: return null
+        val url = "$base/api/agy/step?cascade=${java.net.URLEncoder.encode(cascadeId, "UTF-8")}&index=$stepIndex"
+        val request = okhttp3.Request.Builder().url(url).get().build()
+        ai.intelli.data.remote.AgyBridgeService.instance.client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            val bytes = resp.body?.bytes() ?: return null
+            exa.language_server_pb.GetCascadeTrajectoryStepsResponse.ADAPTER.decode(bytes).steps
+        }
+    }.getOrNull()
+
+    /**
+     * The full checkpoint (compaction) at [stepIndex]. The live stream sends a checkpoint step without its summary and
+     * counts, so its row reads them here. Null when it can't be read.
+     */
+    suspend fun getCheckpoint(cascadeId: String, stepIndex: Int): exa.language_server_pb.CortexStepCheckpoint? =
+        withContext(Dispatchers.IO) {
+            val req = GetCascadeTrajectoryStepsRequest(
+                cascade_id = cascadeId,
+                step_offset = stepIndex,
+                trajectory_verbosity = ClientTrajectoryVerbosity.CLIENTTRAJECTORYVERBOSITY_CLIENT_TRAJECTORY_VERBOSITY_UNSPECIFIED
+            )
+            val steps = AgyLanguageService.GetCascadeTrajectorySteps().executeSafely(req).getOrNull()?.steps ?: return@withContext null
+            // the list starts at the step (a hub that ignored the offset would send every step)
+            steps.firstOrNull()?.checkpoint ?: steps.getOrNull(stepIndex)?.checkpoint
+        }
 
     /**
      * Loads raw trajectory steps for a conversation via Wire typed RPC

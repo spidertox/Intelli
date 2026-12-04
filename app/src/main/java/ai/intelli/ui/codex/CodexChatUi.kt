@@ -216,7 +216,8 @@ fun CodexControlsStrip(backend: CodexChatBackend) {
     val running by backend.isStreaming.collectAsState()
     var effortSheet by remember { mutableStateOf(false) }
     var modeSheet by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
+    // 4dp like the Claude and Antigravity rows: the input area keeps its height when switching agents
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
         notice?.let {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(11.dp), strokeWidth = 1.5.dp, color = CodexAccent)
@@ -253,6 +254,7 @@ fun CodexControlsStrip(backend: CodexChatBackend) {
                 color = if (mode == CodexPreferences.MODE_FULL) codexModeColor(mode) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                 onClick = { modeSheet = true }
             )
+            ai.intelli.ui.chat.PromptsChip()
         }
     }
     if (effortSheet) {

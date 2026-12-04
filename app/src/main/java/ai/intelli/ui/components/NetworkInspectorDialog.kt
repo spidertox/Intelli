@@ -129,7 +129,7 @@ fun NetworkInspectorDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = L.components.networkInspector.logscountCallsRecordedActivestreams(logs.size, activeStreams, if (activeStreams == 1) "" else "s"),
+                                text = "${L.components.networkInspector.callsRecorded(logs.size)} · ${L.components.networkInspector.activeStreams(activeStreams)}",
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -435,8 +435,9 @@ private fun NetworkLogDetailDialog(
 
     fun copyToClipboard(label: String, text: String) {
         // requests carry tokens and cookies: copied as sensitive
-        ai.intelli.data.security.SecretClipboard.copy(context, label, text)
-        Toast.makeText(context, L.components.networkInspector.copiedLabelToClipboard(label), Toast.LENGTH_SHORT).show()
+        if (ai.intelli.data.security.SecretClipboard.copy(context, label, text)) {
+            Toast.makeText(context, L.components.networkInspector.copiedLabelToClipboard(label), Toast.LENGTH_SHORT).show()
+        }
     }
 
     Dialog(

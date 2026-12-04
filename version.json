@@ -1,18 +1,21 @@
 {
-  "version_code": 150,
-  "version_name": "2.0.6",
+  "version_code": 152,
+  "version_name": "2.0.7",
   "min_supported_version_code": 2,
   "changelog": [
-    "Enabled TelemetryDeck install and update analytics for official Intelli releases",
-    "Includes the new 3D Intelli launcher, adaptive, round and splash app icons",
-    "Home-screen scripts, like Termux:Widget, plus extra keys & shortcuts and beta auto-off from v2.0.5"
+    "Added OAuth sign-in, code completion, and disconnect support for Antigravity remote MCP servers in Settings → MCP Servers",
+    "Added themes with a wallpaper, drawn behind the chat, the sidebar and the terminal (11 dark worlds and 7 light ones, plus your own Chat wallpaper with Fade and Soften controls in Settings → Themes)",
+    "AI agents can create wallpaper themes through the Theme MCP (drawn worlds or custom images)",
+    "Added On-device models: chat offline with models running on your phone's GPU (Termux mode) in Settings → On-device, including image-capable models",
+    "Added the Network Interceptor (Settings → Network Interceptor, off by default): inspect app traffic via VPN or Root mode, edit and replay requests, run API calls, generate a privacy report, and inspect traffic with AI agents",
+    "Antigravity: /compact now compacts the chat with a Context Memory row, /context shows context breakdown, new chips show permissions, thinking level and context usage, slash menu lists hub commands/skills, and Settings → Antigravity → Account & CLI adds WebSocket connection mode",
+    "Added unified chat backups for all agents (Antigravity, Claude Code, Codex, and OpenCode)",
+    "Added Prompts quick-jump chip above the chat input box (tap for list, long-press for prev/next)",
+    "Upgraded tool and reply cards: real tool names/exit codes, inline images, colored line-number diffs, full file paths with Open file, foldable long commands, code/preview eye toggle, per-call API costs (Settings → Appearance → Show cost), subagent result links & state restore, and system notices",
+    "Paste images from keyboard clipboard/insert into chat, plus multi-image selection on Android 9 and older",
+    "Jarvis: set your own custom avatars per state (idle, listening, thinking, speaking, needs you) with crop, zoom, rotate and size in Settings → Jarvis → Screen & look",
+    "Added App Text Size in Settings → Appearance, Two-finger tap page overview toggle, persistent code editor zoom, and Close all button in terminal sessions drawer",
+    "Improved relative @ file mentions, smooth WebView scrolling/crash isolation, floating pill clamping, cloud account switching, Antigravity CSRF handling, Windows PC file paths, and smart selection stability"
   ],
-  "is_critical": false,
-  "beta": {
-    "version_code": 151,
-    "version_name": "2.0.7-beta.1",
-    "changelog": [
-      "Added OAuth sign-in, code completion, and disconnect support (StartMcpOAuthSignIn / CompleteMcpOAuth / DisconnectMcpOAuth) for Antigravity remote MCP servers in Settings → MCP Servers"
-    ]
-  }
+  "is_critical": false
 }

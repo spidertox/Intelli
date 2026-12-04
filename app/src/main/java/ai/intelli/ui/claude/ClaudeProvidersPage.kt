@@ -1,5 +1,6 @@
 package ai.intelli.ui.claude
 
+import ai.intelli.data.clipboard.SafeClipboard
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -69,9 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -273,8 +272,8 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
                         restarting = false
                         savedProvider = null
                         val msg = err?.let { L.claude.providers.couldNotRestartValue(it) } ?: buildString {
-                            append(if (restarted == 0) L.claude.providers.noRunningChatNeededARestart else L.claude.providers.restartedRestartedChatValue(restarted, if (restarted == 1) "" else "s"))
-                            if (busy > 0) append(L.claude.providers.busyStillReplyingRestartValueWhen(busy, if (busy == 1) "it" else "them"))
+                            append(if (restarted == 0) L.claude.providers.noRunningChatNeededARestart else L.claude.providers.restartedChats(restarted))
+                            if (busy > 0) append(L.claude.providers.stillReplyingRestartWhenDone(busy))
                         }
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                     }
@@ -408,7 +407,7 @@ private fun parsePairs(text: String, separator: Char, what: String): Pair<Map<St
     val out = linkedMapOf<String, String>()
     text.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
         val i = line.indexOf(separator)
-        if (i <= 0) return emptyMap<String, String>() to L.claude.providers.whatLineMustLookLikeName(what, line, separator, if (separator == ':') " value" else "value")
+        if (i <= 0) return emptyMap<String, String>() to L.claude.providers.lineMustLookLike(what, line, if (separator == ':') L.claude.providers.nameColonValue else L.claude.providers.nameSeparatorValue(separator))
         out[line.substring(0, i).trim()] = line.substring(i + 1).trim()
     }
     return out to null
@@ -1004,7 +1003,6 @@ private fun ModelIdField(
 /** The request and the raw answer of a model fetch, so a server problem can be told from an app problem. */
 @Composable
 private fun RawResponseDialog(raw: ClaudeFetchRaw, onDismiss: () -> Unit) {
-    val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     val verdict = when {
@@ -1034,7 +1032,7 @@ private fun RawResponseDialog(raw: ClaudeFetchRaw, onDismiss: () -> Unit) {
                 Text(L.claude.providers.httpStatusEntriesListedKeptKept(raw.status, raw.entries, raw.kept), fontSize = 11.sp, color = muted)
                 if (raw.pages > 0) {
                     Text(
-                        L.claude.providers.pagesPageValueReadPaginationValue2(raw.pages, if (raw.pages == 1) "" else "s", raw.pagination.ifBlank { "none" }),
+                        L.claude.providers.pagesReadPagination(raw.pages, raw.pagination.ifBlank { "none" }),
                         fontSize = 11.sp, color = muted
                     )
                 }
@@ -1049,8 +1047,7 @@ private fun RawResponseDialog(raw: ClaudeFetchRaw, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                clipboard.setText(AnnotatedString(text))
-                Toast.makeText(context, L.common.copied, Toast.LENGTH_SHORT).show()
+                if (SafeClipboard.copy(context, "Raw response", text)) Toast.makeText(context, L.common.copied, Toast.LENGTH_SHORT).show()
             }) { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(14.dp), tint = ClaudeAccent); Spacer(Modifier.width(6.dp)); Text(L.common.copy, color = ClaudeAccent) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(L.common.close) } }
@@ -1147,7 +1144,7 @@ private fun ModelsMappingDialog(
                 }
                 Text(
                     when (m.pagination) {
-                        "" -> L.claude.providers.detectedFromTheFirstAnswerHas((raw?.takeIf { it.pages > 0 }?.let { " Last fetch: ${it.pages} page(s), ${it.pagination.ifBlank { "none" }}." } ?: ""))
+                        "" -> L.claude.providers.detectedFromTheFirstAnswerHas((raw?.takeIf { it.pages > 0 }?.let { L.claude.providers.lastFetchPages(it.pages, it.pagination.ifBlank { "none" }) } ?: ""))
                         "none" -> L.claude.providers.onlyTheFirstPageIsRead
                         "cursor" -> L.claude.providers.whileTheFlagIsTrueThe
                         "token" -> L.claude.providers.theNextRequestSendsTheToken

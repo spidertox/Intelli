@@ -87,6 +87,7 @@ type HubManager struct {
 	lastExitErr  string
 	crashLines   []string
 	crashCapture int
+	restartMu    sync.Mutex
 	mu           sync.Mutex
 	// agyBinShadow mirrors AgyBinPath so the status endpoints never wait for mu
 	agyBinShadow atomic.Value
@@ -830,58 +831,125 @@ func (m *HubManager) Stop() {
 		return
 	}
 
+	terminateHubProcess(cmd, cancel, doneChan)
+	m.setStatus(HubStatusStopped, "")
+}
+
+// RestartWith stops a managed agy --hub process (leaving the background monitor alive), runs beforeStart while no old
+// hub process is running (so token swaps or config changes cannot be overwritten by the outgoing hub), and starts a
+// fresh hub so agy runs full post-auth feature initialization. External, disabled, or stopped hubs run beforeStart in
+// place without forcing a hub launch.
+func (m *HubManager) RestartWith(beforeStart func() error) error {
+	m.restartMu.Lock()
+	defer m.restartMu.Unlock()
+
+	m.mu.Lock()
+	disabled := m.Disabled
+	isExternal := m.isExternal
+	cmd := m.cmd
+	cancel := m.cancel
+	doneChan := m.processDone
+	shouldRestart := !disabled && !isExternal && (m.isRunning || m.ownHubAliveLocked())
+	if shouldRestart {
+		m.isRunning = false
+		m.stopping = true
+		m.csrfToken = ""
+		m.setStatusLocked(HubStatusStopped, "")
+	}
+	m.mu.Unlock()
+
+	if !shouldRestart {
+		if beforeStart != nil {
+			return beforeStart()
+		}
+		return nil
+	}
+
+	terminateHubProcess(cmd, cancel, doneChan)
+	// a force-killed hub: give its exit a moment to be reported before the next start
+	if doneChan != nil {
+		select {
+		case <-doneChan:
+		case <-time.After(1500 * time.Millisecond):
+		}
+	}
+
+	m.mu.Lock()
+	if m.cmd == cmd {
+		m.cmd = nil
+		m.processDone = nil
+	}
+	m.mu.Unlock()
+
+	var beforeErr error
+	if beforeStart != nil {
+		beforeErr = beforeStart()
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- m.Start()
+	}()
+	var startErr error
+	select {
+	case startErr = <-errCh:
+	case <-time.After(20 * time.Second):
+		// Slow startup continues in background; StartContinuousMonitor reports online when ready.
+	}
+	if beforeErr != nil {
+		return beforeErr
+	}
+	return startErr
+}
+
+// terminateHubProcess sends SIGTERM to the hub process group, waits up to a second for it to exit, then SIGKILLs it
+// (Stop's way of ending the hub, shared with RestartWith).
+func terminateHubProcess(cmd *exec.Cmd, cancel context.CancelFunc, doneChan <-chan struct{}) {
 	if cancel != nil {
 		cancel()
 	}
+	if cmd == nil || cmd.Process == nil {
+		return
+	}
 
-	if cmd != nil && cmd.Process != nil {
-		pid := cmd.Process.Pid
-		fmt.Printf("🛑 Stopping AGY Hub process tree (PID %d)...\n", pid)
+	pid := cmd.Process.Pid
+	fmt.Printf("🛑 Stopping AGY Hub process tree (PID %d)...\n", pid)
 
-		// Terminate the entire process group
-		pgid, err := syscall.Getpgid(pid)
-		if err == nil {
-			_ = syscall.Kill(-pgid, syscall.SIGTERM)
-		} else {
-			_ = cmd.Process.Signal(syscall.SIGTERM)
+	pgid, err := syscall.Getpgid(pid)
+	if err == nil {
+		_ = syscall.Kill(-pgid, syscall.SIGTERM)
+	} else {
+		_ = cmd.Process.Signal(syscall.SIGTERM)
+	}
+
+	waitDone := func(d time.Duration) bool {
+		if doneChan == nil {
+			return false
 		}
-
-		stopped := false
-		if doneChan != nil {
-			select {
-			case <-doneChan:
-				stopped = true
-				fmt.Println("✅ AGY Hub stopped cleanly.")
-			case <-time.After(1000 * time.Millisecond):
-			}
-		}
-
-		if !stopped {
-			if pgid > 0 {
-				_ = syscall.Kill(-pgid, syscall.SIGKILL)
-			}
-			_ = cmd.Process.Kill()
-			_ = exec.Command("pkill", "-9", "-P", fmt.Sprintf("%d", pid)).Run()
-			// agy.va39: agy behind the Android x86_64 launcher (agy_linux_build.go)
-			_ = exec.Command("pkill", "-9", "-f", `agy(\.va39)? --hub`).Run()
-			fmt.Println("⚠️  AGY Hub force terminated.")
-		}
-
-		// Auto-unpatch binary back to standard header once process has exited and lock is released
-		if m.AgyBinPath != "" {
-			patchTarget := ResolvePatchTarget(m.AgyBinPath)
-			if patchTarget != "" {
-				restored, elapsed, err := security.UnpatchAgyHeader(patchTarget)
-				if err == nil {
-					log.Printf("\033[1;32m[Security]\033[0m Auto-unpatched AGY binary (%s) back to '%s' in %v", patchTarget, restored, elapsed)
-				} else {
-					log.Printf("\033[1;33m[Security Warning]\033[0m Could not auto-unpatch AGY binary: %v", err)
-				}
-			}
+		select {
+		case <-doneChan:
+			return true
+		case <-time.After(d):
+			return false
 		}
 	}
 
-	m.setStatus(HubStatusStopped, "")
+	if waitDone(1000 * time.Millisecond) {
+		fmt.Println("✅ AGY Hub stopped cleanly.")
+		return
+	}
+
+	if pgid > 0 {
+		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+	}
+	_ = cmd.Process.Kill()
+	_ = exec.Command("pkill", "-9", "-P", fmt.Sprintf("%d", pid)).Run()
+	// agy.va39: agy behind the Android x86_64 launcher (agy_linux_build.go)
+	_ = exec.Command("pkill", "-9", "-f", `agy(\.va39)? --hub`).Run()
+	fmt.Println("⚠️  AGY Hub force terminated.")
+	// agy keeps the app's header after the hub stops (`--unpatch` restores agy's standard one by hand). Restoring
+	// it here broke the next start: the app often kills the bridge during shutdown, and a rewrite cut off half-way
+	// left agy with both headers, so the next hub accepted only agy's standard one ("missing CSRF token").
 }
 
 func (m *HubManager) handleHubLine(line string) {

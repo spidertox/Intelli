@@ -40,7 +40,9 @@ enum class AppViewMode {
     /** The Run screen: a folder's commands and their live output (runs keep going on other screens) */
     RUN,
     /** Private Space: passwords, API keys, 2FA and private notes, encrypted; composed only while shown */
-    PRIVATE_SPACE
+    PRIVATE_SPACE,
+    /** The Network Interceptor: capture apps' traffic, inspect, edit and resend (kept once opened, like Run) */
+    NETWORK
 } 
 
 class MainActivity : ComponentActivity() {
@@ -57,6 +59,54 @@ class MainActivity : ComponentActivity() {
     }
 
     private val chatViewModel: ChatViewModel by lazy { ChatViewModelHolder.get(application) }
+
+    /** A two-finger tap anywhere opens/closes the page overview (only while the overview is in use, see setContent). */
+    private val twoFingerTaps = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    @Volatile private var twoFingerTapEnabled = false
+    private val twoFingerTapDetector by lazy {
+        ai.intelli.ui.components.TwoFingerTapDetector(android.view.ViewConfiguration.get(this).scaledTouchSlop.toFloat())
+    }
+
+    // The first finger of a two-finger tap was lifted: the page got a cancel, the rest of this touch is kept from it
+    private var twoFingerTapSwallowing = false
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) twoFingerTapSwallowing = false
+        val tap = twoFingerTapDetector.onTouch(ev)
+        if (twoFingerTapSwallowing) {
+            if (tap) twoFingerTaps.tryEmit(Unit)
+            val action = ev.actionMasked
+            if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) {
+                twoFingerTapSwallowing = false
+            }
+            return true
+        }
+        // The first lift of a two-finger tap: the page gets a cancel instead, before any lift reaches it. Each finger
+        // can be on a different button or card, and the one under the first lifted finger would take it as its tap.
+        // Off in Settings; TalkBack owns multi-finger gestures (both checked only here, not on every touch).
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_POINTER_UP && twoFingerTapDetector.isTapCandidate(ev) &&
+            twoFingerTapEnabled && chatViewModel.authPreferences.getPageOverviewTwoFingerTapSync() &&
+            (getSystemService(ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)
+                ?.isTouchExplorationEnabled != true
+        ) {
+            val cancel = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+            twoFingerTapSwallowing = true
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** The app text size this activity started with (Settings → Appearance → App text size), and the saved one then. */
+    private var appFontScale = 1f
+    private var appFontScaleSaved = 1f
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        appFontScaleSaved = ai.intelli.theme.AppFontScale.read(newBase)
+        appFontScale = ai.intelli.theme.AppFontScale.applyTo(this, newBase)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,6 +125,8 @@ class MainActivity : ComponentActivity() {
             android.webkit.WebView.enableSlowWholeDocumentDraw()
         } catch (_: Exception) {
         }
+        // web data in a spare folder because an old Intelli process is stuck closing: says so once
+        ai.intelli.ui.browser.WebViewDataDir.noticeIfSpare(this)
 
         if (ai.intelli.ui.components.PermissionUtils.hasNotificationPermission(this)) {
             ai.intelli.data.service.IntelliService.start(this, fromForeground = true)
@@ -88,6 +140,8 @@ class MainActivity : ComponentActivity() {
         // temporary video / attachment / share copies left from earlier runs
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { ai.intelli.data.files.CacheJanitor.trimAll(applicationContext, force = true) }
         resetTerminalLauncherOnce()
+        // the Network Interceptor's on/off switch (its page, MCP presets and switcher item follow it)
+        ai.intelli.data.netcap.NetcapFeature.init(this)
         ai.intelli.data.remote.AndroidLocalBridgeServer.instance.start(this)
         ai.intelli.data.jarvis.JarvisController.attach(application, chatViewModel)
         // Jarvis over other apps (Settings → Jarvis → Screen & look → Float over other apps)
@@ -97,6 +151,8 @@ class MainActivity : ComponentActivity() {
         handleIncomingFileIntent(intent)
         handleJarvisIntent(intent)
         handleVoiceCallIntent(intent)
+        // the capture notification's tap: the Network page (also on a cold start, through the first page shown)
+        if (ai.intelli.ui.netcap.NetFloating.handleIntent(intent)) chatViewModel.requestViewMode("NETWORK")
         // Home-screen shortcuts and widgets: the chat / page / script they asked for (not again when recreated); the
         // chat list they show is kept up to date from here on
         if (savedInstanceState == null) ai.intelli.data.homescreen.HomeRouter.handle(this, chatViewModel, intent)
@@ -155,6 +211,7 @@ class MainActivity : ComponentActivity() {
                     "NOTES" -> AppViewMode.NOTES
                     "FILES" -> AppViewMode.FILES
                     "RUN" -> AppViewMode.RUN
+                    "NETWORK" -> if (ai.intelli.data.netcap.NetcapFeature.isActive(this@MainActivity)) AppViewMode.NETWORK else AppViewMode.CHAT
                     else -> AppViewMode.CHAT
                 }
             }
@@ -208,13 +265,31 @@ class MainActivity : ComponentActivity() {
                             previousViewMode = currentViewMode
                             currentViewMode = AppViewMode.RUN
                         }
+
+                        "NETWORK" -> if (ai.intelli.data.netcap.NetcapFeature.isActive(this@MainActivity)) {
+                            previousViewMode = currentViewMode
+                            currentViewMode = AppViewMode.NETWORK
+                        }
                     }
                     chatViewModel.consumeRequestedViewMode()
                 }
             }
 
             val floatingSwitcherOrientation by chatViewModel.floatingSwitcherOrientation.collectAsState()
-            val floatingSwitcherItems by chatViewModel.floatingSwitcherItems.collectAsState()
+            val savedSwitcherItems by chatViewModel.floatingSwitcherItems.collectAsState()
+            // the Network page shows in the switcher and the page overview only while the Network Interceptor is on
+            // (Settings → Network Interceptor) and its engine is on the phone
+            val networkActive by ai.intelli.data.netcap.NetcapFeature.active.collectAsState()
+            val floatingSwitcherItems = remember(savedSwitcherItems, networkActive) {
+                if (networkActive) savedSwitcherItems else savedSwitcherItems.filter { it != "network" }
+            }
+            LaunchedEffect(networkActive) {
+                // just turned on (and downloaded): the page joins the switcher once (the user can take it out again)
+                if (networkActive && ai.intelli.data.netcap.NetcapFeature.takeAddToSwitcher(this@MainActivity)) {
+                    val cur = chatViewModel.authPreferences.getFloatingSwitcherItemsSync()
+                    if ("network" !in cur) chatViewModel.setFloatingSwitcherItems(cur + "network")
+                }
+            }
             val floatingSwitcherAutoCollapseSec by chatViewModel.floatingSwitcherAutoCollapseSec.collectAsState()
             val floatingSwitcherPosX by chatViewModel.floatingSwitcherPosX.collectAsState()
             val floatingSwitcherPosY by chatViewModel.floatingSwitcherPosY.collectAsState()
@@ -293,6 +368,8 @@ class MainActivity : ComponentActivity() {
 
             // Any page change (a pill's icon panel, a notification, a screen's own button) closes the page overview
             LaunchedEffect(currentViewMode) { showPageOverview = false }
+            // A two-finger tap opens the overview only while it is in use (Settings: the switcher pill or its own pill)
+            SideEffect { twoFingerTapEnabled = switcherTapOpensOverview || overviewPillEnabled }
             // Overview turned off in Settings: free its page pictures
             LaunchedEffect(switcherTapOpensOverview, overviewPillEnabled) {
                 if (!switcherTapOpensOverview && !overviewPillEnabled) {
@@ -343,6 +420,8 @@ class MainActivity : ComponentActivity() {
             val showFullScreenInstaller = !isInstalledState && !hasSkippedInstaller &&
                 !ai.intelli.data.preferences.AuthPreferences.currentRemoteMode
 
+            // chat messages divide the app text size out again (Settings → Appearance; see AppFontScale)
+            androidx.compose.runtime.CompositionLocalProvider(ai.intelli.theme.LocalAppFontScale provides appFontScale) {
             GeminiTheme(darkTheme = useDarkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -649,6 +728,94 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
+                                // Network Interceptor page: composed once opened, then kept (the list, filters and scroll stay); the
+                                // capture bubble and the capture notification open it
+                                var hasEverOpenedNetwork by remember { mutableStateOf(false) }
+                                // switched off: the page goes away (back to the chat if it was showing)
+                                LaunchedEffect(networkActive) {
+                                    if (!networkActive) {
+                                        if (currentViewMode == AppViewMode.NETWORK) {
+                                            currentViewMode = if (previousViewMode == AppViewMode.NETWORK) AppViewMode.CHAT else previousViewMode
+                                        }
+                                        hasEverOpenedNetwork = false
+                                    }
+                                }
+                                if (currentViewMode == AppViewMode.NETWORK && networkActive) hasEverOpenedNetwork = true
+                                val networkPageWanted by ai.intelli.ui.netcap.NetFloating.pageWanted.collectAsState()
+                                LaunchedEffect(networkPageWanted) {
+                                    if (networkPageWanted) {
+                                        if (currentViewMode != AppViewMode.NETWORK && networkActive) {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.NETWORK
+                                        }
+                                        ai.intelli.ui.netcap.NetFloating.pageShown()
+                                    }
+                                }
+                                val networkScope = rememberCoroutineScope()
+                                val openNetworkFileInIde: (String) -> Unit = { path ->
+                                    networkScope.launch {
+                                        val f = java.io.File(path)
+                                        val textual = f.extension.lowercase() in setOf("json", "txt", "html", "xml", "js", "css", "http", "md", "csv", "svg")
+                                        when (val r = ai.intelli.data.files.IdeFileLauncher.openLocal(path, f.name, f.length(), textual)) {
+                                            is ai.intelli.data.files.IdeFileLauncher.Outcome.Opened -> {
+                                                previousViewMode = currentViewMode
+                                                currentViewMode = AppViewMode.IDE
+                                            }
+                                            is ai.intelli.data.files.IdeFileLauncher.Outcome.Failed -> showToast(r.message)
+                                            is ai.intelli.data.files.IdeFileLauncher.Outcome.NeedsConfirm -> showToast(ai.intelli.i18n.L.netcap.ui.notTextFile)
+                                        }
+                                    }
+                                }
+                                val askAiFromNetwork: (String) -> Unit = { text ->
+                                    ai.intelli.data.run.RunPanel.chatHandoff.value = text
+                                    previousViewMode = currentViewMode
+                                    currentViewMode = AppViewMode.CHAT
+                                }
+                                // Settings lives on the chat screen: show the chat first (else it opens behind this page)
+                                val openNetworkSettings: (Boolean) -> Unit = { cert ->
+                                    if (cert) ai.intelli.ui.netcap.NetSettingsJump.toCert()
+                                    previousViewMode = currentViewMode
+                                    currentViewMode = AppViewMode.CHAT
+                                    chatViewModel.requestSettingsSection("NETWORK_INTERCEPTOR")
+                                }
+                                // the separate Interceptor window asks for the IDE, the chat or Settings here
+                                val handoff by ai.intelli.ui.netcap.NetHandoff.req.collectAsState()
+                                LaunchedEffect(handoff) {
+                                    when (val h = handoff ?: return@LaunchedEffect) {
+                                        is ai.intelli.ui.netcap.NetHandoff.Req.Ide -> openNetworkFileInIde(h.path)
+                                        is ai.intelli.ui.netcap.NetHandoff.Req.AskAi -> askAiFromNetwork(h.text)
+                                        is ai.intelli.ui.netcap.NetHandoff.Req.Settings -> openNetworkSettings(h.cert)
+                                    }
+                                    ai.intelli.ui.netcap.NetHandoff.consume()
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val isVisible = currentViewMode == AppViewMode.NETWORK
+                                            alpha = if (isVisible) 1f else 0f
+                                            translationX = if (isVisible) 0f else 20000f
+                                        }
+                                        .pageSnapshotSource(AppViewMode.NETWORK, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.NETWORK)
+                                ) {
+                                    if (hasEverOpenedNetwork) {
+                                        ai.intelli.ui.netcap.NetworkScreen(
+                                            isVisible = currentViewMode == AppViewMode.NETWORK,
+                                            onClose = {
+                                                currentViewMode =
+                                                    if (previousViewMode == AppViewMode.NETWORK) AppViewMode.CHAT else previousViewMode
+                                            },
+                                            onOpenInIde = openNetworkFileInIde,
+                                            onAskAi = askAiFromNetwork,
+                                            onOpenSettings = openNetworkSettings,
+                                            onMinimize = { explicit ->
+                                                ai.intelli.ui.netcap.NetFloating.minimize(this@MainActivity, ai.intelli.ui.netcap.NetHostKind.MAIN, explicit)
+                                            }
+                                        )
+                                    }
+                                }
+
                                 // Private Space (passwords, keys, private notes): composed only while it is the page shown, so nothing of
                                 // it exists off screen, and never pictured for the page overview (PageSnapshots skips it)
                                 if (currentViewMode == AppViewMode.PRIVATE_SPACE) {
@@ -720,6 +887,9 @@ class MainActivity : ComponentActivity() {
                                         showPageOverview = true
                                     }
                                 }
+                                // A two-finger tap anywhere (see dispatchTouchEvent): same as a tap on the pill
+                                val currentTogglePageOverview by rememberUpdatedState(togglePageOverview)
+                                LaunchedEffect(Unit) { twoFingerTaps.collect { currentTogglePageOverview() } }
                                 val openPageFromOverview: (String) -> Unit = { id ->
                                     val mode = when (id) {
                                         "chat" -> AppViewMode.CHAT
@@ -729,6 +899,7 @@ class MainActivity : ComponentActivity() {
                                         "files" -> AppViewMode.FILES
                                         "run" -> AppViewMode.RUN
                                         "private" -> AppViewMode.PRIVATE_SPACE
+                                        "network" -> AppViewMode.NETWORK
                                         else -> null
                                     }
                                     when {
@@ -800,6 +971,10 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToPrivateSpace = {
                                         previousViewMode = currentViewMode
                                         currentViewMode = AppViewMode.PRIVATE_SPACE
+                                    },
+                                    onNavigateToNetwork = {
+                                        previousViewMode = currentViewMode
+                                        currentViewMode = AppViewMode.NETWORK
                                     },
                                     onNavigateBack = switcherNavigateBack,
                                     onPositionSaved = { x, y ->
@@ -954,12 +1129,23 @@ class MainActivity : ComponentActivity() {
                                         onDone = { ai.intelli.i18n.LanguageUpdateCheck.clear() }
                                     )
                                 }
+
+                                // Themes with a wallpaper are new: told once, the last of the start-up notices, only when no other
+                                // dialog is open (it waits a moment, then shows the wallpaper themes of the side on screen)
+                                ai.intelli.ui.settings.WallpaperThemesIntro(
+                                    free = appUpdateCheckDone && pendingUpdateInfo == null && !showBetaOffNotice &&
+                                        languageUpdateOffer == null && !showNetworkInspectorDialog && !showSwitcherToolsInstall &&
+                                        incomingFiles == null
+                                )
                             }
                         }
                     }
                 }
             }
+            }
         }
+        // Guards Android's copy/paste bar bug (crash in LocalFloatingToolbarPopup), see SafeActionModeLayout
+        ai.intelli.ui.components.SafeActionModeLayout.wrapContent(this)
     }
 
 
@@ -977,6 +1163,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         instanceRef = java.lang.ref.WeakReference(this)
+        // the app text size was changed in the floating chat's Settings: start again with it
+        if (ai.intelli.theme.AppFontScale.read(this) != appFontScaleSaved) {
+            recreate()
+            return
+        }
         if (ai.intelli.ui.components.PermissionUtils.hasNotificationPermission(this)) {
             ai.intelli.data.service.IntelliService.start(this, fromForeground = true)
             ai.intelli.data.local.LocalServerManager.autoStartOnAppLaunch(this)
@@ -988,6 +1179,8 @@ class MainActivity : ComponentActivity() {
         handleIncomingFileIntent(intent)
         handleJarvisIntent(intent)
         handleVoiceCallIntent(intent)
+        // the capture notification's tap: the Network page (also on a cold start, through the first page shown)
+        if (ai.intelli.ui.netcap.NetFloating.handleIntent(intent)) chatViewModel.requestViewMode("NETWORK")
         ai.intelli.data.homescreen.HomeRouter.handle(this, chatViewModel, intent)
     }
 
