@@ -41,18 +41,6 @@
 
 ---
 
-## See it in action
-
-<div align="center">
-
-A full tour on a real phone: launch, chats, settings and themes, then Claude Code builds an animated solar system from one prompt, and it runs in the app's own terminal and browser. Real recording, sped up.
-
-<video src="https://github.com/user-attachments/assets/821731b9-9713-4988-b358-09dc62aef006" width="360" controls autoplay loop muted playsinline></video>
-
-</div>
-
----
-
 ## Screenshots
 
 <table>
