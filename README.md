@@ -70,7 +70,7 @@ A full tour on a real phone: launch, chats, settings and themes, then Claude Cod
   </tr>
   <tr>
     <td align="center"><img src="docs/readme/screens/code_editor.webp" alt="Code editor with tabs and syntax highlighting" width="200"><br><sub>Code editor</sub></td>
-    <td align="center"><img src="docs/readme/screens/terminal_fastfetch.webp" alt="Linux terminal running fastfetch and a web server" width="200"><br><sub>Real Linux terminal</sub></td>
+    <td align="center"><img src="docs/readme/screens/terminal_ls.jpg" alt="Intelli Linux terminal showing a project directory listing" width="200"><br><sub>Real Linux terminal</sub></td>
     <td align="center"><img src="docs/readme/screens/browser_live_preview.webp" alt="Built-in browser previewing the app the agent built" width="200"><br><sub>Live preview in the browser</sub></td>
     <td align="center"><img src="docs/readme/screens/solar_system.webp" alt="Animated solar system the agent built from one prompt" width="200"><br><sub>Built from one prompt</sub></td>
   </tr>
