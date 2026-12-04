@@ -421,7 +421,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /* ==================== 7. Release Variant Picker & Live version.json ==================== */
-  let currentReleaseVersion = '2.0.6';
+  let currentReleaseVersion = '2.0.7';
   let currentVariant = 'standard';
 
   const VARIANT_SUFFIX = {
@@ -495,7 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
     })
-    .catch(() => { /* static v2.0.6 fallback remains intact */ });
+    .catch(() => { /* static v2.0.7 fallback remains intact */ });
 
   /* ==================== 8. Build Terminal Tabs & Copy ==================== */
   const BUILD_SNIPPETS = {

@@ -1327,6 +1327,16 @@ section {
   background: var(--bg-card-hover);
 }
 
+.guide-card-featured {
+  grid-column: 1 / -1;
+  border-color: var(--border-strong);
+  background: linear-gradient(135deg, var(--brand-soft), var(--bg-card));
+}
+
+.guide-card-featured:hover {
+  border-color: var(--brand);
+}
+
 .guide-card-top {
   display: flex;
   align-items: center;

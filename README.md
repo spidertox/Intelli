@@ -13,7 +13,7 @@
 [![License](https://img.shields.io/badge/License-GPLv3-blue?style=flat-square)](LICENSE)
 [![Releases](https://img.shields.io/github/v/release/spidertox/Intelli?style=flat-square&label=Download)](https://github.com/spidertox/Intelli/releases)
 
-[Download](https://github.com/spidertox/Intelli/releases) · [Website](https://spidertox.github.io/Intelli/) · [Watch Promo](https://spidertox.github.io/Intelli/promo.html) · [Docs & guides](https://spidertox.github.io/Intelli/) · [VS Code extension](https://github.com/spidertox/Intelli-vscode-extension) · [Plugin SDK](extension_docs/README.md) · [User Guide](user_docs/README.md)
+[Download](https://github.com/spidertox/Intelli/releases) · [Website](https://spidertox.github.io/Intelli/) · [Watch Promo](https://spidertox.github.io/Intelli/promo.html) · [Dev.to Story](https://dev.to/spidertox/how-i-built-a-mobile-workspace-to-run-claude-code-and-ai-agents-on-android-4p14) · [Docs & guides](https://spidertox.github.io/Intelli/) · [VS Code extension](https://github.com/spidertox/Intelli-vscode-extension) · [Plugin SDK](extension_docs/README.md) · [User Guide](user_docs/README.md)
 
 <br>
 
