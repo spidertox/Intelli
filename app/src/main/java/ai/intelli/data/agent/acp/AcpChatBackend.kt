@@ -7,6 +7,7 @@ import ai.intelli.data.agent.claude.isBridgeUnreachable
 import ai.intelli.data.agent.opencode.bool
 import ai.intelli.data.agent.opencode.long
 import ai.intelli.data.agent.opencode.o
+import ai.intelli.data.agent.opencode.obj
 import ai.intelli.data.agent.opencode.str
 import ai.intelli.data.checkpoint.ProjectCheckpoints
 import ai.intelli.data.remote.PromptExpansion
@@ -172,7 +173,7 @@ class AcpChatBackend(
         }
     }
 
-    fun retryConnections() {
+    override fun retryConnections() {
         backendScope.launch {
             refreshStatus()
             refreshSessions()
@@ -180,7 +181,7 @@ class AcpChatBackend(
         }
     }
 
-    fun onAppForegrounded() {
+    override fun onAppForegrounded() {
         backendScope.launch {
             refreshStatus()
             refreshSessions()

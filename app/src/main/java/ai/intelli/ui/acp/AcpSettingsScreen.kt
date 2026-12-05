@@ -65,6 +65,7 @@ import ai.intelli.data.agent.acp.AcpChatBackend
 import ai.intelli.data.agent.acp.AcpProfile
 import ai.intelli.data.agent.acp.AcpRegistryAgent
 import ai.intelli.data.agent.opencode.o
+import ai.intelli.data.agent.opencode.obj
 import ai.intelli.data.agent.opencode.str
 import ai.intelli.i18n.L
 import ai.intelli.theme.QuotaGreen
@@ -252,7 +253,7 @@ fun AcpSettingsScreen() {
                                     val msg = res.fold(
                                         onSuccess = { p ->
                                             if (p.success) {
-                                                val info = p.init_info?.o()?.o("agentInfo")
+                                                val info = p.init_info?.obj()?.o("agentInfo")
                                                 val name = info?.str("title") ?: info?.str("name") ?: profile.name
                                                 true to L.acp.settings.handshakeSuccess(name, p.protocol_version)
                                             } else {
@@ -443,7 +444,7 @@ private fun AcpProfileEditDialog(
                             statusMsg = res.fold(
                                 onSuccess = { p ->
                                     if (p.success) {
-                                        val info = p.init_info?.o()?.o("agentInfo")
+                                        val info = p.init_info?.obj()?.o("agentInfo")
                                         val title = info?.str("title") ?: info?.str("name") ?: name.ifBlank { command }
                                         true to L.acp.settings.handshakeSuccess(title, p.protocol_version)
                                     } else {

@@ -57,8 +57,10 @@ import ai.intelli.data.agent.acp.AcpPendingRequest
 import ai.intelli.data.agent.acp.AcpState
 import ai.intelli.data.agent.opencode.a
 import ai.intelli.data.agent.opencode.o
+import ai.intelli.data.agent.opencode.obj
 import ai.intelli.data.agent.opencode.str
 import ai.intelli.data.local.LocalServerManager
+import ai.intelli.data.local.LocalServerStatus
 import ai.intelli.domain.model.AgentKind
 import ai.intelli.i18n.L
 import ai.intelli.ui.agents.AgentSetupPrompt
@@ -402,7 +404,8 @@ fun acpStatusEntryOnScreen(onShowLogs: () -> Unit = {}): AgentStatusEntry? {
     val status by backend.status.collectAsState()
     val profiles by backend.profiles.collectAsState()
     val selectedProfileId by backend.selectedProfileId.collectAsState()
-    val restarting by LocalServerManager.isRestarting.collectAsState()
+    val serverStatus by LocalServerManager.status.collectAsState()
+    val restarting = serverStatus is LocalServerStatus.Starting
     val context = androidx.compose.ui.platform.LocalContext.current
     val selected = profiles.firstOrNull { it.id == selectedProfileId }
         ?: profiles.firstOrNull { it.installed && it.enabled }
