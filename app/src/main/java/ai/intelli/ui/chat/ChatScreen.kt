@@ -405,7 +405,7 @@ fun ChatScreen(
     /** An on-device chat (the app runs the model itself: no server, tools or app context). */
     val isLocalChat = currentConv?.agent == ai.intelli.domain.model.AgentKind.LOCAL
     /** The chat on screen is Antigravity's (its hub, bridge banners and sign-in apply). */
-    val isAgyChat = !isClaudeChat && !isOpenCodeChat && !isCodexChat && !isLocalChat
+    val isAgyChat = !isClaudeChat && !isOpenCodeChat && !isCodexChat && !isLocalChat && currentConv?.agent != ai.intelli.domain.model.AgentKind.ACP
     val openCodeBackend = viewModel.openCodeBackend
     val openCodePending by openCodeBackend.pendingPermissions.collectAsState()
     val openCodeState by openCodeBackend.state.collectAsState()
@@ -416,6 +416,11 @@ fun ChatScreen(
     var openCodeSettingsPage by remember { mutableStateOf<ai.intelli.ui.opencode.OpenCodeSettingsPage?>(null) }
     LaunchedEffect(Unit) {
         openCodeBackend.toasts.collect {
+            ai.intelli.ui.components.AppToastHelper.showToast(it, ai.intelli.ui.components.ChatToastType.INFO)
+        }
+    }
+    LaunchedEffect(Unit) {
+        viewModel.acpBackend.toasts.collect {
             ai.intelli.ui.components.AppToastHelper.showToast(it, ai.intelli.ui.components.ChatToastType.INFO)
         }
     }
@@ -890,7 +895,13 @@ fun ChatScreen(
             onRetry = { codexBackend.retryConnections() }
         )
     } else null
-    val agentEntries = listOfNotNull(agyEntry, claudeEntry, openCodeEntry, codexEntry)
+    val agentEntries = listOfNotNull(
+        agyEntry,
+        claudeEntry,
+        openCodeEntry,
+        codexEntry,
+        if (ai.intelli.domain.model.AgentKind.ACP in enabledAgents) ai.intelli.ui.acp.acpStatusEntryOnScreen { showLocalServerOutputDialog = true } else null
+    )
 
     // Codex's "/" commands that open a screen of the app instead of going to Codex
     val handleCodexCommand: (ai.intelli.data.agent.codex.CodexChatBackend.AppCommand) -> Unit = { cmd ->
@@ -1139,7 +1150,9 @@ fun ChatScreen(
     val codexSlashCommands by codexBackend.slashCommands.collectAsState()
     val openCodeSlashCommands by openCodeBackend.slashCommands.collectAsState()
     // each agent's own list (what it really loads: the user's, the plugins' and the project's skills, its commands)
-    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat) emptyList() else allSlashCommands
+    val effectiveSlashCommands = ai.intelli.ui.acp.acpEffectiveSlashCommands(
+        if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat) emptyList() else allSlashCommands
+    )
 
     // the "/" menu follows the open chat's project
     LaunchedEffect(currentConv?.id, currentConv?.workspaceUri, currentConv?.agent) {
@@ -1147,7 +1160,7 @@ fun ChatScreen(
             isClaudeChat -> claudeBackend.refreshInfoForChat()
             isCodexChat -> codexBackend.refreshSkills(force = false)
             isOpenCodeChat -> openCodeBackend.refreshSlashCommands()
-            isLocalChat -> {}
+            isLocalChat || currentConv?.agent == ai.intelli.domain.model.AgentKind.ACP -> {}
             // Antigravity's list is the chat's own (read again only when the chat, its folder or model changed)
             systemConnectionState.isHubOnline -> ai.intelli.data.remote.SlashCommandsCache.getCommands(agyHubUrl)
         }
@@ -1533,6 +1546,7 @@ fun ChatScreen(
     // The Claude Code-style working row: under the reply for as long as the agent works, but not while it waits for
     // the user (an approval or a question)
     val waitingForUser = (isClaudeChat && claudePending.isNotEmpty()) || (isOpenCodeChat && openCodePending.isNotEmpty()) || (isCodexChat && codexPending.isNotEmpty()) ||
+        (ai.intelli.ui.acp.isAcpChatOnScreen() && ai.intelli.ui.acp.acpHasPendingApprovalsOnScreen()) ||
         lastToolCalls.any { it.status == "PENDING_APPROVAL" || it.status == "AWAITING_CHOICE" }
     val showWorkingRow = (isRunningOrStreaming || holdingTail) && !waitingForUser && !footerShown
 
@@ -1565,6 +1579,12 @@ fun ChatScreen(
                 selectedModelId.isNotBlank() -> selectedModelId
                 else -> L.chat.screen.chooseModel
             },
+            family = ai.intelli.domain.model.ModelFamily.OTHER
+        )
+    } else if (ai.intelli.ui.acp.isAcpChatOnScreen()) {
+        enabledModels.find { it.id == selectedModelId } ?: AiModel(
+            id = selectedModelId.ifBlank { "default" },
+            displayName = selectedModelId.ifBlank { L.acp.chatUi.autoModelLabel },
             family = ai.intelli.domain.model.ModelFamily.OTHER
         )
     } else AiModel.findInList(enabledModels, selectedModelId, preferredModelName)
@@ -1882,6 +1902,7 @@ fun ChatScreen(
                             if (viewModel.openCodeBackend.conversations.value.any { it.id == id }) viewModel.loadOpenCodeMessages(id)
                             else if (viewModel.codexBackend.conversations.value.any { it.id == id }) viewModel.loadCodexMessages(id)
                             else if (viewModel.localBackend.conversations.value.any { it.id == id }) viewModel.loadLocalMessages(id)
+                            else if (viewModel.acpBackend.conversations.value.any { it.id == id }) viewModel.loadAcpMessages(id)
                             else viewModel.loadClaudeMessages(id)
                         },
                         rename = { id, title -> viewModel.renameConversation(id, title) },
@@ -2690,6 +2711,8 @@ fun ChatScreen(
                                         actionLabel = if (localState == ai.intelli.data.agent.local.LocalState.CHECKING) null else L.chat.screen.openOnDeviceSettings,
                                         onAction = { ai.intelli.ui.local.openLocalSettings() }
                                     )
+                                } else if (ai.intelli.ui.acp.isAcpChatOnScreen() && ai.intelli.ui.acp.acpStateOnScreen() != ai.intelli.data.agent.acp.AcpState.READY) {
+                                    ai.intelli.ui.acp.AcpEmptyPromptOnScreen(onShowLogs = { showLocalServerOutputDialog = true })
                                 } else if (isAgyChat && agyNotInstalled) {
                                     ai.intelli.ui.agents.AgentSetupPrompt(
                                         agent = ai.intelli.domain.model.AgentKind.AGY,
@@ -2701,7 +2724,7 @@ fun ChatScreen(
                                         secondaryLabel = L.common.serverLogs,
                                         onSecondary = { showLocalServerOutputDialog = true }
                                     )
-                                } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat || ai.intelli.ui.local.isLocalChatOnScreen()) null else systemConnectionState.status) {
+                                } else when (if (isClaudeChat || isOpenCodeChat || isCodexChat || ai.intelli.ui.local.isLocalChatOnScreen() || ai.intelli.ui.acp.isAcpChatOnScreen()) null else systemConnectionState.status) {
                                     ai.intelli.data.remote.SystemStatus.CHECKING_AUTH -> {
                                         ai.intelli.ui.components.NewChatCheckingAuthPromptCard()
                                     }
@@ -2959,7 +2982,7 @@ fun ChatScreen(
                                     if (showWorkingRow) {
                                         item(key = "working_spinner", contentType = "working_spinner") {
                                             ai.intelli.ui.components.AgentWorkingSpinner(
-                                                color = if (isClaudeChat) ai.intelli.ui.components.ClaudeAccent else if (isOpenCodeChat) ai.intelli.ui.components.OpenCodeAccent else if (isCodexChat) ai.intelli.ui.components.CodexAccent else if (ai.intelli.ui.local.isLocalChatOnScreen()) ai.intelli.ui.components.LocalAccent else ai.intelli.ui.components.AgyAccent,
+                                                color = if (isClaudeChat) ai.intelli.ui.components.ClaudeAccent else if (isOpenCodeChat) ai.intelli.ui.components.OpenCodeAccent else if (isCodexChat) ai.intelli.ui.components.CodexAccent else if (ai.intelli.ui.local.isLocalChatOnScreen()) ai.intelli.ui.components.LocalAccent else if (ai.intelli.ui.acp.isAcpChatOnScreen()) ai.intelli.ui.components.AcpAccent else ai.intelli.ui.components.AgyAccent,
                                                 compacting = (isClaudeChat && claudeCompacting) || (isAgyChat && agyCompacting),
                                                 // "Clauding" only in Claude chats
                                                 claude = isClaudeChat,
@@ -3314,7 +3337,9 @@ fun ChatScreen(
                 }
 
                 // Agent prompts docked above the input (both agents): permission requests, then questions
-                val approvalItems = remember(pendingApprovals, claudePending, openCodePending, codexPending, isClaudeChat, isOpenCodeChat, isCodexChat) {
+                val approvalItems = if (ai.intelli.ui.acp.isAcpChatOnScreen()) {
+                    ai.intelli.ui.acp.acpApprovalItemsOnScreen()
+                } else remember(pendingApprovals, claudePending, openCodePending, codexPending, isClaudeChat, isOpenCodeChat, isCodexChat) {
                     if (isCodexChat) {
                         ai.intelli.ui.codex.codexApprovalItems(codexPending, viewModel.codexBackend, messages)
                     } else if (isOpenCodeChat) {
@@ -3339,7 +3364,9 @@ fun ChatScreen(
                 ) {
                     ai.intelli.ui.agents.AgentApprovalPanel(
                         items = approvalItems.ifEmpty { lastApprovalItems[0] },
-                        onAllowAll = if (isCodexChat) {
+                        onAllowAll = if (ai.intelli.ui.acp.isAcpChatOnScreen()) {
+                            { ai.intelli.ui.acp.approveAllAcpOnScreen() }
+                        } else if (isCodexChat) {
                             { codexPending.forEach { viewModel.codexBackend.approve(it.key) } }
                         } else if (isOpenCodeChat) {
                             { openCodePending.forEach { viewModel.openCodeBackend.replyPermission(it.id, "once") } }
@@ -3348,7 +3375,9 @@ fun ChatScreen(
                         } else {
                             { viewModel.approveAllPendingTools(pendingApprovals) }
                         },
-                        onDenyAll = if (isCodexChat) {
+                        onDenyAll = if (ai.intelli.ui.acp.isAcpChatOnScreen()) {
+                            { ai.intelli.ui.acp.rejectAllAcpOnScreen() }
+                        } else if (isCodexChat) {
                             { codexPending.forEach { viewModel.codexBackend.deny(it.key) } }
                         } else if (isOpenCodeChat) {
                             { openCodePending.forEach { viewModel.openCodeBackend.replyPermission(it.id, "reject") } }
@@ -3425,6 +3454,9 @@ fun ChatScreen(
                 if (ai.intelli.ui.local.isLocalChatOnScreen()) {
                     ai.intelli.ui.local.LocalControlsStripOnScreen()
                 }
+                if (ai.intelli.ui.acp.isAcpChatOnScreen()) {
+                    ai.intelli.ui.acp.AcpControlsStripOnScreen()
+                }
                 // Antigravity chat: permission preset, thinking level, context window
                 if (isAgyChat && !isReadOnlyChat) {
                     AgyControlsStrip(
@@ -3477,10 +3509,12 @@ fun ChatScreen(
                 // Chat Input Bar with Bottom Model & Thinking Selector Pills (Claude Android Style)
                 if (!isReadOnlyChat) ChatInputBar(
                     isOnline = if (ai.intelli.ui.local.isLocalChatOnScreen()) ai.intelli.ui.local.localStateOnScreen() == ai.intelli.data.agent.local.LocalState.READY
+                        else if (ai.intelli.ui.acp.isAcpChatOnScreen()) ai.intelli.ui.acp.acpCanSendOnScreen()
                         else if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.OFFLINE && codexState != ai.intelli.data.agent.codex.CodexState.NOT_INSTALLED && codexState != ai.intelli.data.agent.codex.CodexState.DISABLED && codexState != ai.intelli.data.agent.codex.CodexState.OUTDATED
                         else if (isOpenCodeChat) !openCodeState.isBlocking else if (isClaudeChat) !claudeState.isBlocking else systemConnectionState.canSend,
-                    isAuth = if (ai.intelli.ui.local.isLocalChatOnScreen()) true else if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.SIGNED_OUT else if (isOpenCodeChat) true else if (isClaudeChat) claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNED_OUT && claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNING_IN else systemConnectionState.isAuth,
+                    isAuth = if (ai.intelli.ui.local.isLocalChatOnScreen() || ai.intelli.ui.acp.isAcpChatOnScreen()) true else if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.SIGNED_OUT else if (isOpenCodeChat) true else if (isClaudeChat) claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNED_OUT && claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNING_IN else systemConnectionState.isAuth,
                     offlineMessage = if (ai.intelli.ui.local.isLocalChatOnScreen()) L.chat.screen.downloadTheRuntimeAndAModel2
+                    else if (ai.intelli.ui.acp.isAcpChatOnScreen()) ai.intelli.ui.acp.acpOfflineMessageOnScreen()
                     else if (isCodexChat) when (codexState) {
                         ai.intelli.data.agent.codex.CodexState.NOT_INSTALLED -> L.chat.screen.codexIsNotInstalledOnThe
                         ai.intelli.data.agent.codex.CodexState.DISABLED, ai.intelli.data.agent.codex.CodexState.OUTDATED -> L.chat.screen.restartTheServerToUseCodex
@@ -3560,9 +3594,9 @@ fun ChatScreen(
                     onAddAttachment = { viewModel.addAttachment(it) },
                     onAttachClick = { showAttachmentSelector = true },
                     isTranscribingAudio = isTranscribingAudio,
-                    speechManager = if (isClaudeChat) viewModel.claudeVoice else if (isCodexChat || isOpenCodeChat || ai.intelli.ui.local.isLocalChatOnScreen()) viewModel.codexVoice else viewModel.speechManager,
-                    // Claude, Codex and the on-device chat cannot take audio: a voice note becomes text
-                    voiceNotesAsText = isClaudeChat || isCodexChat || ai.intelli.ui.local.isLocalChatOnScreen(),
+                    speechManager = if (isClaudeChat) viewModel.claudeVoice else if (isCodexChat || isOpenCodeChat || ai.intelli.ui.local.isLocalChatOnScreen() || ai.intelli.ui.acp.isAcpChatOnScreen()) viewModel.codexVoice else viewModel.speechManager,
+                    // Claude, Codex, ACP and the on-device chat cannot take audio: a voice note becomes text
+                    voiceNotesAsText = isClaudeChat || isCodexChat || ai.intelli.ui.local.isLocalChatOnScreen() || ai.intelli.ui.acp.isAcpChatOnScreen(),
                     // dictation everywhere (the phone or Claude turns speech into text); voice notes (audio the model
                     // hears) only for Antigravity: Claude, Codex, OpenCode and the on-device chat take no audio
                     voiceEnabled = true,
@@ -3654,6 +3688,11 @@ fun ChatScreen(
         ai.intelli.ui.local.LocalModelSheet(
             viewModel.localBackend,
             onOpenSettings = { ai.intelli.ui.local.openLocalSettings() }
+        ) { showModelSelector = false }
+    } else if (showModelSelector && ai.intelli.ui.acp.isAcpChatOnScreen()) {
+        ai.intelli.ui.acp.AcpModelSheet(
+            viewModel.acpBackend,
+            onOpenSettings = { ai.intelli.ui.acp.openAcpSettings() }
         ) { showModelSelector = false }
     } else if (showModelSelector && isOpenCodeChat) {
         ai.intelli.ui.opencode.OpenCodeModelSheet(

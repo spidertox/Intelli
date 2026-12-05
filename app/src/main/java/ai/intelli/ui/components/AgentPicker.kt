@@ -54,12 +54,16 @@ val CodexAccent = Color(0xFF8B5CF6)
 /** The Local agent's (on-device models) color across the app. */
 val LocalAccent = Color(0xFF0EA5E9)
 
+/** Universal ACP agents' color across the app. */
+val AcpAccent = Color(0xFF06B6D4)
+
 fun AgentKind.label(): String = when (this) {
     AgentKind.AGY -> L.common.antigravity
     AgentKind.CLAUDE -> L.common.claudeCode
     AgentKind.OPENCODE -> "OpenCode"
     AgentKind.CODEX -> L.common.codex
     AgentKind.LOCAL -> L.common.onDevice
+    AgentKind.ACP -> L.common.acpAgents
 }
 
 fun AgentKind.accent(): Color = when (this) {
@@ -68,6 +72,7 @@ fun AgentKind.accent(): Color = when (this) {
     AgentKind.OPENCODE -> OpenCodeAccent
     AgentKind.CODEX -> CodexAccent
     AgentKind.LOCAL -> LocalAccent
+    AgentKind.ACP -> AcpAccent
 }
 
 /**
@@ -135,6 +140,7 @@ fun AgentKind.badgeLetters(): String? = when (this) {
     AgentKind.OPENCODE -> "OC"
     AgentKind.CODEX -> "CX"
     AgentKind.LOCAL -> null
+    AgentKind.ACP -> "ACP"
 }
 
 @Composable

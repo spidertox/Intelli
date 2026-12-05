@@ -141,6 +141,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     /** One Codex page (which one: the dialog's codexPage). */
     CODEX_PAGE({ L.common.codex }, { L.settings.dialog.accountCliUsageLimitsPermissionsMcp }),
     LOCAL({ L.common.onDevice }, { L.settings.dialog.modelsOnThisPhonesGpuChat }),
+    ACP({ L.settings.dialog.acpAgents }, { L.settings.dialog.acpAgentsSubtitle }),
     AGENTS({ L.settings.dialog.agents }, { L.settings.dialog.runAntigravityClaudeCodeOpencodeCodex }),
     GLOBAL_CONTEXT({ L.settings.dialog.globalContext }, { L.settings.dialog.whatEveryChatIsToldAbout }),
     AGENT_MEMORY({ L.settings.dialog.agentMemoryHistory }, { L.settings.dialog.memoriesEveryAgentKeepsAcrossChats }),
@@ -665,6 +666,8 @@ fun SettingsDialog(
 
                     SettingsSection.LOCAL -> ai.intelli.ui.local.LocalAgentSettingsScreen()
 
+                    SettingsSection.ACP -> ai.intelli.ui.acp.AcpSettingsScreen()
+
                     SettingsSection.PROJECT_CHECKPOINTS -> ai.intelli.ui.checkpoint.ProjectCheckpointsScreen()
 
                     SettingsSection.MCP -> McpSubScreen(
@@ -1011,6 +1014,7 @@ private fun MainSettingsMenu(
     val openCodeState = openCode?.state?.collectAsState()?.value
     val codexOn = ai.intelli.domain.model.AgentKind.CODEX in enabledAgents
     val localOn = ai.intelli.domain.model.AgentKind.LOCAL in enabledAgents
+    val acpOn = ai.intelli.domain.model.AgentKind.ACP in enabledAgents
     val codexState = codex?.state?.collectAsState()?.value
     val c = ai.intelli.theme.AppColors
     val appContext = LocalContext.current
@@ -1116,11 +1120,14 @@ private fun MainSettingsMenu(
                                 ai.intelli.domain.model.AgentKind.OPENCODE -> "OpenCode"
                                 ai.intelli.domain.model.AgentKind.CODEX -> L.common.codex
                                 ai.intelli.domain.model.AgentKind.LOCAL -> L.common.onDevice
+                                ai.intelli.domain.model.AgentKind.ACP -> "ACP"
                             }
                         }
                     claudeOn -> L.common.claudeCode
                     openCodeOn -> "OpenCode"
                     codexOn -> L.common.codex
+                    acpOn -> L.common.acpAgents
+                    localOn -> L.common.onDevice
                     else -> L.common.antigravity
                 }),
                 if (agyOn) row(SettingsSection.ANTIGRAVITY, Icons.Outlined.RocketLaunch, GeminiBlue,
@@ -1130,6 +1137,7 @@ private fun MainSettingsMenu(
                     if (openCodeState == ai.intelli.data.agent.opencode.OpenCodeState.READY) QuotaGreen else c.warning) else null,
                 if (codex != null && codexOn) row(SettingsSection.CODEX, Icons.Outlined.Terminal, ai.intelli.ui.components.CodexAccent, codexState?.label,
                     if (codexState == ai.intelli.data.agent.codex.CodexState.READY) QuotaGreen else c.warning) else null,
+                if (acpOn) row(SettingsSection.ACP, androidx.compose.material.icons.Icons.Outlined.Hub, ai.intelli.ui.components.AcpAccent) else null,
                 if (localOn) row(SettingsSection.LOCAL, Icons.Outlined.Memory, ai.intelli.ui.components.LocalAccent) else null,
                 row(SettingsSection.JARVIS, Icons.Outlined.RecordVoiceOver, c.accentTeal, if (jarvisOn) L.common.on else L.common.off,
                     if (jarvisOn) QuotaGreen else null)

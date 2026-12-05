@@ -944,6 +944,7 @@ fun ChatHistoryDrawer(
                                 ai.intelli.domain.model.AgentKind.OPENCODE -> L.drawer.chatHistoryDrawer.opencode
                                 ai.intelli.domain.model.AgentKind.CODEX -> L.common.codex
                                 ai.intelli.domain.model.AgentKind.LOCAL -> L.common.onDevice
+                                ai.intelli.domain.model.AgentKind.ACP -> L.common.acpAgents
                             }
                             add(agent to label)
                         }
@@ -1796,6 +1797,7 @@ private fun ChatHistoryItemRow(
                         ai.intelli.domain.model.AgentKind.OPENCODE -> ai.intelli.ui.components.OpenCodeAccent
                         ai.intelli.domain.model.AgentKind.CODEX -> ai.intelli.ui.components.CodexAccent
                         ai.intelli.domain.model.AgentKind.LOCAL -> ai.intelli.ui.components.LocalAccent
+                        ai.intelli.domain.model.AgentKind.ACP -> ai.intelli.ui.components.AcpAccent
                         else -> MaterialTheme.colorScheme.onSurface
                     },
                     modifier = Modifier.size(15.dp)
@@ -1818,18 +1820,20 @@ private fun ChatHistoryItemRow(
                 val isOpenCodeChat = conv.agent == ai.intelli.domain.model.AgentKind.OPENCODE
                 val isCodexChat = conv.agent == ai.intelli.domain.model.AgentKind.CODEX
                 val isLocalChat = conv.agent == ai.intelli.domain.model.AgentKind.LOCAL
+                val isAcpChat = conv.agent == ai.intelli.domain.model.AgentKind.ACP
                 if (isJarvis) {
                     ai.intelli.ui.jarvis.JarvisBotIcon(19.dp, ai.intelli.ui.jarvis.Cyan.copy(alpha = if (isSelected) 1f else 0.85f))
                 } else Icon(
                     // an Antigravity cloud chat (Remote Agents) shows a cloud
                     imageVector = if (conv.isCloud) Icons.Outlined.Cloud else Icons.Outlined.ChatBubbleOutline,
-                    contentDescription = if (conv.isCloud) L.drawer.chatHistoryDrawer.cloudChat else if (isClaudeChat) L.drawer.chatHistoryDrawer.claudeCodeChat else if (isOpenCodeChat) L.drawer.chatHistoryDrawer.opencodeChat else if (isCodexChat) L.drawer.chatHistoryDrawer.codexChat else null,
+                    contentDescription = if (conv.isCloud) L.drawer.chatHistoryDrawer.cloudChat else if (isClaudeChat) L.drawer.chatHistoryDrawer.claudeCodeChat else if (isOpenCodeChat) L.drawer.chatHistoryDrawer.opencodeChat else if (isCodexChat) L.drawer.chatHistoryDrawer.codexChat else if (isAcpChat) L.drawer.chatHistoryDrawer.acpChat else null,
                     tint = when {
                         conv.isCloud -> ai.intelli.theme.GeminiBlue.copy(alpha = if (isSelected) 1f else 0.85f)
                         isClaudeChat -> ai.intelli.ui.components.ClaudeAccent.copy(alpha = if (isSelected) 1f else 0.85f)
                         isOpenCodeChat -> ai.intelli.ui.components.OpenCodeAccent.copy(alpha = if (isSelected) 1f else 0.85f)
                         isCodexChat -> ai.intelli.ui.components.CodexAccent.copy(alpha = if (isSelected) 1f else 0.85f)
                         isLocalChat -> ai.intelli.ui.components.LocalAccent.copy(alpha = if (isSelected) 1f else 0.85f)
+                        isAcpChat -> ai.intelli.ui.components.AcpAccent.copy(alpha = if (isSelected) 1f else 0.85f)
                         // an Antigravity chat stays white when selected (the theme accent read as another agent's colour)
                         isSelected -> MaterialTheme.colorScheme.onSurface
                         else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)

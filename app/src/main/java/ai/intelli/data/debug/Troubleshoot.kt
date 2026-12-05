@@ -291,6 +291,7 @@ object Troubleshoot {
         AgentKind.OPENCODE -> "OpenCode"
         AgentKind.CODEX -> L.common.codex
         AgentKind.LOCAL -> "On-device"
+        AgentKind.ACP -> L.common.acpAgents
     }
 
     // ---- network --------------------------------------------------------------------------------------------------
@@ -654,7 +655,8 @@ object Troubleshoot {
         val client = AgyBridgeService.instance.client.newBuilder()
             .readTimeout(30, TimeUnit.SECONDS).callTimeout(35, TimeUnit.SECONDS).build()
         val kinds = listOf(AgentKind.AGY to "/api/agy/cli", AgentKind.CLAUDE to "/api/claude/status",
-            AgentKind.OPENCODE to "/api/opencode/status", AgentKind.CODEX to "/api/codex/status")
+            AgentKind.OPENCODE to "/api/opencode/status", AgentKind.CODEX to "/api/codex/status",
+            AgentKind.ACP to "/api/acp/status")
         kinds.filter { it.first in f.agentsOn }.map { (kind, path) ->
             async {
                 val on = kind in f.agentsOn
@@ -692,7 +694,7 @@ object Troubleshoot {
                 AgentKind.OPENCODE -> Kind.OPENCODE
                 AgentKind.CODEX -> Kind.CODEX
                 // (not a server agent: never in the list above)
-                AgentKind.LOCAL -> Kind.AGY
+                AgentKind.LOCAL, AgentKind.ACP -> Kind.AGY
             }
             Section(kindOf, agentName(kind), rows, if (logLines.isNotEmpty()) listOf(Lines(T.recentOutput, maskLines(logLines, 60))) else emptyList())
         }
@@ -874,7 +876,7 @@ object Troubleshoot {
         rep?.optJSONArray("net")?.objects()?.filter { !it.optBoolean("ok") }?.forEach { n ->
             out += Finding(Level.WARN, T.fNetTitle(n.str("name")), n.str("error"), T.fNetFix)
         }
-        for (kind in listOf(AgentKind.CLAUDE, AgentKind.OPENCODE, AgentKind.CODEX, AgentKind.AGY)) {
+        for (kind in listOf(AgentKind.CLAUDE, AgentKind.OPENCODE, AgentKind.CODEX, AgentKind.ACP, AgentKind.AGY)) {
             if (kind !in f.agentsOn) continue
             val json = f.agents[kind] ?: continue
             val installed = json.optBoolean("installed", json.has("version"))

@@ -1,0 +1,920 @@
+package ai.intelli.data.agent.acp
+
+import android.app.Application
+import ai.intelli.data.agent.AgentChatBackend
+import ai.intelli.data.agent.ChatSessionStore
+import ai.intelli.data.agent.claude.isBridgeUnreachable
+import ai.intelli.data.agent.opencode.bool
+import ai.intelli.data.agent.opencode.long
+import ai.intelli.data.agent.opencode.o
+import ai.intelli.data.agent.opencode.str
+import ai.intelli.data.checkpoint.ProjectCheckpoints
+import ai.intelli.data.remote.PromptExpansion
+import ai.intelli.data.remote.SlashCommandItem
+import ai.intelli.domain.model.AgentKind
+import ai.intelli.domain.model.AiModel
+import ai.intelli.domain.model.ChatAttachment
+import ai.intelli.domain.model.ChatMessage
+import ai.intelli.domain.model.Conversation
+import ai.intelli.domain.model.MessageRole
+import ai.intelli.domain.model.TokenUsage
+import ai.intelli.i18n.L
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.util.UUID
+
+/** Bridge/runtime health state for the universal ACP adapter. */
+enum class AcpState(private val labelText: () -> String) {
+    CHECKING({ L.agent.acpChatBackend.checking }),
+    READY({ L.agent.acpChatBackend.ready }),
+    NOT_INSTALLED({ L.agent.acpChatBackend.notInstalled }),
+    DISABLED({ L.agent.acpChatBackend.turnedOffOnTheServer }),
+    OUTDATED({ L.agent.acpChatBackend.serverUpdateNeeded }),
+    OFFLINE({ L.agent.acpChatBackend.serverOffline }),
+    ERROR({ L.agent.acpChatBackend.error });
+
+    val label: String get() = labelText()
+    val isBlocking: Boolean
+        get() = this == NOT_INSTALLED || this == DISABLED || this == OUTDATED || this == OFFLINE
+}
+
+/**
+ * Universal Agent Client Protocol (ACP) backend implementing [AgentChatBackend].
+ * Connects via [AcpBridgeClient] to `/api/acp/*` on the Go bridge so any ACP stdio CLI
+ * (Gemini CLI, Qwen Code, Kimi CLI, Goose, Copilot, Factory Droid, custom commands) works natively.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AcpChatBackend(
+    private val application: Application,
+    private val backendScope: CoroutineScope,
+    private val store: ChatSessionStore,
+    val prefs: AcpPreferences,
+    val client: AcpBridgeClient = AcpBridgeClient()
+) : AgentChatBackend {
+
+    override val kind = AgentKind.ACP
+
+    private val _conversations = MutableStateFlow<List<Conversation>>(emptyList())
+    override val conversations: StateFlow<List<Conversation>> = _conversations.asStateFlow()
+    override val currentConversation: StateFlow<Conversation?> = store.currentConversation.asStateFlow()
+
+    private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
+    override val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
+
+    private val _isStreaming = MutableStateFlow(false)
+    override val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
+
+    private val _isLoadingConversation = MutableStateFlow(false)
+    override val isLoadingConversation: StateFlow<Boolean> = _isLoadingConversation.asStateFlow()
+
+    private val _conversationError = MutableStateFlow<String?>(null)
+    override val conversationError: StateFlow<String?> = _conversationError.asStateFlow()
+
+    val isCurrentChatActivelyRunning: StateFlow<Boolean> = _isStreaming.asStateFlow()
+
+    private val _state = MutableStateFlow(AcpState.CHECKING)
+    val state: StateFlow<AcpState> = _state.asStateFlow()
+
+    private val _status = MutableStateFlow<AcpStatus?>(null)
+    val status: StateFlow<AcpStatus?> = _status.asStateFlow()
+
+    private val _profiles = MutableStateFlow<List<AcpProfile>>(emptyList())
+    val profiles: StateFlow<List<AcpProfile>> = _profiles.asStateFlow()
+
+    private val _selectedProfileId = MutableStateFlow(prefs.selectedProfileId.value)
+    val selectedProfileId: StateFlow<String> = _selectedProfileId.asStateFlow()
+
+    private val _availableModels = MutableStateFlow<List<AiModel>>(emptyList())
+    val availableModels: StateFlow<List<AiModel>> = _availableModels.asStateFlow()
+
+    private val _selectedModelId = MutableStateFlow("")
+    val selectedModelId: StateFlow<String> = _selectedModelId.asStateFlow()
+
+    private val _isRefreshingModels = MutableStateFlow(false)
+    val isRefreshingModels: StateFlow<Boolean> = _isRefreshingModels.asStateFlow()
+
+    private val _modes = MutableStateFlow<List<AcpModeOption>>(emptyList())
+    val modes: StateFlow<List<AcpModeOption>> = _modes.asStateFlow()
+
+    private val _selectedModeId = MutableStateFlow("")
+    val selectedModeId: StateFlow<String> = _selectedModeId.asStateFlow()
+
+    private val _slashCommands = MutableStateFlow<List<SlashCommandItem>>(emptyList())
+    val slashCommands: StateFlow<List<SlashCommandItem>> = _slashCommands.asStateFlow()
+
+    private val _pendingApprovals = MutableStateFlow<List<AcpPendingRequest>>(emptyList())
+    val pendingApprovals: StateFlow<List<AcpPendingRequest>> = _pendingApprovals.asStateFlow()
+
+    private val _toasts = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val toasts: SharedFlow<String> = _toasts
+
+    var onTurnFinished: () -> Unit = {}
+
+    private val worker = Dispatchers.Default.limitedParallelism(1)
+    private var transcript = AcpTranscript()
+    private val shadows = HashMap<String, AcpTranscript>()
+    private val loadedInRuntime = HashSet<String>()
+    private val runningSessions = HashSet<String>()
+    private val localSessions = LinkedHashMap<String, Conversation>()
+    private var lastServerList: List<Conversation> = emptyList()
+    private val pendingAll = LinkedHashMap<String, AcpPendingRequest>()
+    private var attachedId: String? = null
+    @Volatile private var wantedId: String? = null
+    private var lastSeq = -1L
+    private var loopJob: Job? = null
+    private var eventsJob: Job? = null
+    private var emitJob: Job? = null
+
+    // ------------------------------------------------------------------ lifecycle
+
+    fun start() {
+        if (loopJob?.isActive == true) return
+        loopJob = backendScope.launch {
+            refreshStatus()
+            while (isActive) {
+                if (_state.value == AcpState.READY || _state.value == AcpState.NOT_INSTALLED) {
+                    refreshSessions()
+                }
+                delay(if (_state.value == AcpState.READY) 20_000L else 5_000L)
+            }
+        }
+        startEvents()
+    }
+
+    fun stop() {
+        loopJob?.cancel()
+        loopJob = null
+        eventsJob?.cancel()
+        eventsJob = null
+    }
+
+    fun detach() {
+        backendScope.launch(worker) {
+            attachedId = null
+            _pendingApprovals.value = emptyList()
+            _isStreaming.value = false
+        }
+    }
+
+    fun retryConnections() {
+        backendScope.launch {
+            refreshStatus()
+            refreshSessions()
+            if (eventsJob?.isActive != true) startEvents()
+        }
+    }
+
+    fun onAppForegrounded() {
+        backendScope.launch {
+            refreshStatus()
+            refreshSessions()
+        }
+    }
+
+    suspend fun refreshStatus() {
+        client.status().onSuccess { s ->
+            _status.value = s
+            _profiles.value = s.profiles
+            val chosen = _selectedProfileId.value.takeIf { id ->
+                id.isNotBlank() && s.profiles.any { it.id == id && it.enabled }
+            } ?: s.profiles.firstOrNull { it.installed && it.enabled }?.id
+                ?: s.profiles.firstOrNull { it.enabled }?.id
+                ?: ""
+            if (chosen != _selectedProfileId.value) {
+                _selectedProfileId.value = chosen
+                if (chosen.isNotBlank()) prefs.setProfileId(chosen)
+            }
+            if (chosen.isNotBlank() && _selectedModelId.value.isBlank()) {
+                _selectedModelId.value = prefs.modelFor(chosen)
+            }
+            if (chosen.isNotBlank() && _selectedModeId.value.isBlank()) {
+                _selectedModeId.value = prefs.modeFor(chosen)
+            }
+            val anyReady = s.profiles.any { it.installed && it.enabled }
+            _state.value = if (anyReady) AcpState.READY else AcpState.NOT_INSTALLED
+        }.onFailure { err ->
+            _state.value = when {
+                err is AcpUnavailableException && err.outdated -> AcpState.OUTDATED
+                err is AcpUnavailableException && err.disabled -> AcpState.DISABLED
+                err.isBridgeUnreachable() -> AcpState.OFFLINE
+                else -> AcpState.ERROR
+            }
+        }
+    }
+
+    suspend fun refreshSessions() {
+        client.listSessions().onSuccess { list ->
+            val mapped = list.map { it.toConversation() }
+            backendScope.launch(worker) {
+                lastServerList = mapped
+                publishConversations()
+            }
+        }
+    }
+
+    private fun startEvents() {
+        eventsJob?.cancel()
+        eventsJob = backendScope.launch {
+            var backoff = 1_000L
+            while (isActive) {
+                var hadOpen = false
+                client.events(lastSeq + 1).collect { ev ->
+                    when (ev) {
+                        is AcpSocketEvent.Opened -> {
+                            hadOpen = true
+                            backoff = 1_000L
+                        }
+                        is AcpSocketEvent.Frame -> onFrame(ev.frame)
+                        is AcpSocketEvent.Closed -> {
+                            if (ev.disabled) _state.value = AcpState.DISABLED
+                            else if (ev.outdated) _state.value = AcpState.OUTDATED
+                        }
+                    }
+                }
+                delay(if (hadOpen) 1_000L else backoff)
+                backoff = (backoff * 2).coerceAtMost(15_000L)
+            }
+        }
+    }
+
+    private fun onFrame(frame: JsonObject) {
+        backendScope.launch(worker) {
+            when (frame.str("type")) {
+                "bridge_state" -> {
+                    val st = frame.o("state")
+                    pendingAll.clear()
+                    st?.get("pending")?.let { arr ->
+                        (arr as? JsonArray)?.forEach { el ->
+                            val o = el.obj() ?: return@forEach
+                            val key = o.str("key") ?: return@forEach
+                            pendingAll[key] = AcpPendingRequest(
+                                key = key,
+                                profileId = o.str("profile_id").orEmpty(),
+                                sessionId = o.str("session_id"),
+                                method = o.str("method").orEmpty(),
+                                params = o.o("params") ?: JsonObject(emptyMap())
+                            )
+                        }
+                    }
+                    val next = st?.long("next_seq") ?: 0L
+                    lastSeq = maxOf(lastSeq, next - 1)
+                    if (frame.str("event") == "exited") {
+                        val profileId = frame.str("profile_id").orEmpty()
+                        transcript.activeTurn?.let {
+                            transcript.finishActiveTurn(
+                                errorTitle = L.agent.acpChatBackend.error,
+                                errorMessage = L.agent.acpChatBackend.agentExitedUnexpectedly
+                            )
+                            persistTranscript(attachedId, profileId)
+                        }
+                    }
+                    emitNow()
+                }
+                "bridge_line" -> {
+                    frame.long("seq")?.let { if (it > lastSeq) lastSeq = it }
+                    val profileId = frame.str("profile_id").orEmpty()
+                    val msg = frame.o("message") ?: return@launch
+                    val method = msg.str("method") ?: return@launch
+                    val params = msg.o("params") ?: JsonObject(emptyMap())
+                    val key = frame.str("request_key")
+                    val sid = params.str("sessionId")
+
+                    if (key != null && msg.containsKey("id")) {
+                        val req = AcpPendingRequest(key, profileId, sid, method, params)
+                        if (prefs.autoApprove.value && req.isPermission) {
+                            val optId = pickApproveOptionId(params, preferAlways = false)
+                            if (optId != null) {
+                                backendScope.launch { approve(key, optId) }
+                                return@launch
+                            }
+                        }
+                        pendingAll[key] = req
+                        if (sid == attachedId || sid.isNullOrBlank()) emitNow()
+                    } else if (method == "session/update") {
+                        handleSessionUpdate(sid, params)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun handleSessionUpdate(sid: String?, params: JsonObject) {
+        if (sid != null && sid != attachedId) {
+            shadows[sid]?.applyUpdate(params)
+            return
+        }
+        val changed = transcript.applyUpdate(params)
+        if (changed) {
+            syncMetaFromTranscript()
+            emitSoon()
+        }
+    }
+
+    private fun syncMetaFromTranscript() {
+        val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.ACP }
+        val profileId = conv?.acpProfileId ?: _selectedProfileId.value
+        if (transcript.reportedModels.isNotEmpty()) {
+            _availableModels.value = transcript.reportedModels
+        }
+        transcript.currentModelId?.let { mid ->
+            if (_selectedModelId.value != mid) _selectedModelId.value = mid
+        }
+        if (transcript.reportedModes.isNotEmpty()) {
+            _modes.value = transcript.reportedModes
+        }
+        transcript.currentModeId?.let { mode ->
+            if (_selectedModeId.value != mode) _selectedModeId.value = mode
+        }
+        if (transcript.reportedCommands.isNotEmpty()) {
+            _slashCommands.value = transcript.reportedCommands
+        }
+        transcript.lastUpdatedTitle?.let { t ->
+            if (conv != null && conv.id == attachedId && t.isNotBlank() && conv.title != t) {
+                val updated = conv.copy(title = t)
+                store.currentConversation.value = updated
+                localSessions[updated.id] = updated
+                publishConversations()
+                if (profileId.isNotBlank()) backendScope.launch { client.renameSession(updated.id, t) }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ AgentChatBackend
+
+    override fun startNewChat() {
+        val id = NEW_PREFIX + UUID.randomUUID()
+        val profId = _selectedProfileId.value.ifBlank {
+            _profiles.value.firstOrNull { it.installed && it.enabled }?.id
+                ?: _profiles.value.firstOrNull { it.enabled }?.id
+                ?: ""
+        }
+        if (profId.isNotBlank() && _selectedProfileId.value != profId) {
+            _selectedProfileId.value = profId
+        }
+        val modelId = prefs.modelFor(profId).takeIf { it.isNotBlank() } ?: _selectedModelId.value
+        _selectedModelId.value = modelId
+        _selectedModeId.value = prefs.modeFor(profId)
+
+        val conv = Conversation(
+            id = id,
+            title = "New Chat",
+            modelId = modelId,
+            sessionId = id,
+            workspaceUri = defaultWorkspaceUri(),
+            agent = AgentKind.ACP,
+            acpProfileId = profId.ifBlank { null }
+        )
+        store.currentConversation.value = conv
+        wantedId = id
+        _conversationError.value = null
+        _isLoadingConversation.value = false
+        _isStreaming.value = false
+        _pendingApprovals.value = emptyList()
+        _messages.value = emptyList()
+        backendScope.launch(worker) {
+            attachedId = id
+            transcript.reset(id)
+            emitNow()
+        }
+    }
+
+    fun setWorkspaceOfNewChat(path: String) {
+        val conv = store.currentConversation.value ?: return
+        if (conv.agent != AgentKind.ACP || !conv.id.startsWith(NEW_PREFIX) || path.isBlank()) return
+        val uri = if (path.startsWith("file://")) path else "file://$path"
+        store.currentConversation.value = conv.copy(workspaceUri = uri)
+    }
+
+    override fun selectConversation(id: String) {
+        val conv = _conversations.value.find { it.id == id }
+            ?: Conversation(id = id, title = L.agent.acpChatBackend.acpChat, sessionId = id, agent = AgentKind.ACP)
+        store.currentConversation.value = conv
+        conv.acpProfileId?.takeIf { it.isNotBlank() }?.let { _selectedProfileId.value = it }
+        if (conv.modelId.isNotBlank()) _selectedModelId.value = conv.modelId
+        wantedId = id
+        _conversationError.value = null
+        _isLoadingConversation.value = true
+        _pendingApprovals.value = emptyList()
+        _messages.value = emptyList()
+
+        backendScope.launch(worker) {
+            if (wantedId != id) return@launch
+            attachedId = id
+            transcript.reset(id)
+            if (id.startsWith(NEW_PREFIX)) {
+                _isLoadingConversation.value = false
+                emitNow()
+                return@launch
+            }
+            val rec = client.getSession(id).getOrNull()
+            if (wantedId != id) return@launch
+            if (rec != null) {
+                val restored = rec.toConversation()
+                if (store.currentConversation.value?.id == id) {
+                    store.currentConversation.value = restored
+                }
+                if (rec.profile_id.isNotBlank()) _selectedProfileId.value = rec.profile_id
+                if (rec.model_id.isNotBlank()) _selectedModelId.value = rec.model_id
+                if (rec.mode_id.isNotBlank()) _selectedModeId.value = rec.mode_id
+                val msgs = rec.messages.mapNotNull { el ->
+                    runCatching { AcpJson.decodeFromJsonElement(ChatMessage.serializer(), el) }.getOrNull()
+                }
+                transcript.loadStoredMessages(msgs)
+            }
+            _isLoadingConversation.value = false
+            emitNow()
+        }
+    }
+
+    override fun sendMessage(content: String) {
+        val atts = store.attachments.value
+        if (content.isBlank() && atts.isEmpty()) return
+        val conv = store.currentConversation.value ?: return
+        if (conv.agent != AgentKind.ACP) return
+
+        val profileId = (conv.acpProfileId ?: _selectedProfileId.value).ifBlank {
+            _profiles.value.firstOrNull { it.installed && it.enabled }?.id.orEmpty()
+        }
+        val profile = _profiles.value.find { it.id == profileId }
+        if (profileId.isBlank() || profile == null || !profile.installed) {
+            val hint = L.agent.acpChatBackend.noInstalledProfileHint
+            _conversationError.value = hint
+            _toasts.tryEmit(hint)
+            return
+        }
+        store.attachments.value = emptyList()
+        val text = content.trim()
+        val cleanTitle = if (conv.title == "New Chat" || conv.title.isBlank()) {
+            val first = PromptExpansion.collapse(text.ifBlank { L.agent.acpChatBackend.attachment })
+                .lines().firstOrNull { it.isNotBlank() } ?: L.agent.acpChatBackend.chat
+            first.take(44) + if (first.length > 44) "..." else ""
+        } else conv.title
+
+        _conversationError.value = null
+        _isStreaming.value = true
+
+        backendScope.launch(worker) {
+            val wsPath = workspacePath(conv) ?: defaultWorkspaceDir()
+            var workingConv = conv.copy(
+                title = cleanTitle,
+                updatedAt = System.currentTimeMillis(),
+                modelId = _selectedModelId.value,
+                acpProfileId = profileId
+            )
+
+            // Create ACP session on the first message of a new chat.
+            if (workingConv.id.startsWith(NEW_PREFIX)) {
+                val initRes = client.rpc(
+                    profileId,
+                    "session/new",
+                    buildJsonObject {
+                        put("cwd", wsPath)
+                        put("mcpServers", JsonArray(emptyList()))
+                    }
+                )
+                if (initRes.isFailure) {
+                    _isStreaming.value = false
+                    val err = initRes.exceptionOrNull()?.message ?: L.agent.acpChatBackend.failedToStartSession
+                    _conversationError.value = err
+                    _toasts.tryEmit(err)
+                    return@launch
+                }
+                val newObj = initRes.getOrNull()?.obj() ?: JsonObject(emptyMap())
+                val realId = newObj.str("sessionId")?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+                workingConv = workingConv.copy(id = realId, sessionId = realId)
+                attachedId = realId
+                wantedId = realId
+                transcript.reset(realId)
+                transcript.applySessionSetup(newObj)
+                loadedInRuntime.add(realId)
+                syncMetaFromTranscript()
+
+                applyPendingSessionChoices(profileId, realId)
+                if (store.currentConversation.value?.id == conv.id) {
+                    store.currentConversation.value = workingConv
+                }
+            } else if (workingConv.id !in loadedInRuntime) {
+                if (attachedId != workingConv.id) {
+                    attachedId = workingConv.id
+                }
+                // Warm up native session state in case the process restarted.
+                client.rpc(
+                    profileId,
+                    "session/load",
+                    buildJsonObject {
+                        put("sessionId", workingConv.id)
+                        put("cwd", wsPath)
+                        put("mcpServers", JsonArray(emptyList()))
+                    }
+                ).onSuccess { res ->
+                    res.obj()?.let { transcript.applySessionSetup(it) }
+                    syncMetaFromTranscript()
+                }
+                loadedInRuntime.add(workingConv.id)
+            }
+
+            localSessions[workingConv.id] = workingConv
+            runningSessions.add(workingConv.id)
+            publishConversations()
+
+            val displayText = text.ifBlank { L.agent.acpChatBackend.attachment }
+            val turn = transcript.beginUserTurn(displayText, atts, _selectedModelId.value.ifBlank { null })
+            emitNow()
+
+            ProjectCheckpoints.beforeTurn(AgentKind.ACP, workingConv.id, workingConv.workspaceUri, turn.id, cleanTitle)
+
+            val promptBlocks = buildJsonArray {
+                add(buildJsonObject {
+                    put("type", "text")
+                    put("text", text.ifBlank { "See attached media." })
+                })
+                atts.filter { it.isImage && !it.base64.isNullOrBlank() }.forEach { img ->
+                    val b64 = img.base64!!.substringAfter("base64,", img.base64!!)
+                    add(buildJsonObject {
+                        put("type", "image")
+                        put("mimeType", img.mimeType ?: "image/png")
+                        put("data", b64)
+                    })
+                }
+            }
+
+            val promptRes = client.rpc(
+                profileId = profileId,
+                method = "session/prompt",
+                params = buildJsonObject {
+                    put("sessionId", workingConv.id)
+                    put("prompt", promptBlocks)
+                },
+                timeoutMs = 15 * 60_000L
+            )
+
+            runningSessions.remove(workingConv.id)
+            if (promptRes.isSuccess) {
+                val resObj = promptRes.getOrNull()?.obj()
+                val usageObj = resObj?.o("usage")
+                val usage = usageObj?.let { u ->
+                    TokenUsage(
+                        promptTokens = (u.long("inputTokens") ?: u.long("input_tokens") ?: 0L).toInt(),
+                        outputTokens = (u.long("outputTokens") ?: u.long("output_tokens") ?: 0L).toInt(),
+                        totalTokens = (u.long("totalTokens") ?: u.long("total_tokens") ?: 0L).toInt(),
+                        durationMs = System.currentTimeMillis() - turn.startedAt,
+                        model = _selectedModelId.value.ifBlank { null }
+                    )
+                }
+                transcript.finishActiveTurn(usageOverride = usage)
+            } else {
+                val errMsg = promptRes.exceptionOrNull()?.message ?: "ACP prompt failed"
+                transcript.finishActiveTurn(errorTitle = profile.name, errorMessage = errMsg)
+            }
+
+            persistTranscript(workingConv.id, profileId)
+            if (attachedId == workingConv.id) {
+                _isStreaming.value = false
+                emitNow()
+            }
+            publishConversations()
+            onTurnFinished()
+        }
+    }
+
+    private suspend fun applyPendingSessionChoices(profileId: String, sessionId: String) {
+        val wantedModel = _selectedModelId.value.takeIf { it.isNotBlank() && it != transcript.currentModelId }
+        if (wantedModel != null) {
+            val cfgId = transcript.modelConfigId
+            if (cfgId != null) {
+                client.rpc(profileId, "session/set_config_option", buildJsonObject {
+                    put("sessionId", sessionId); put("configId", cfgId); put("value", wantedModel)
+                })
+            } else {
+                client.rpc(profileId, "session/set_model", buildJsonObject {
+                    put("sessionId", sessionId); put("modelId", wantedModel)
+                })
+            }
+        }
+        val wantedMode = _selectedModeId.value.takeIf { it.isNotBlank() && it != transcript.currentModeId }
+        if (wantedMode != null) {
+            val cfgId = transcript.modeConfigId
+            if (cfgId != null) {
+                client.rpc(profileId, "session/set_config_option", buildJsonObject {
+                    put("sessionId", sessionId); put("configId", cfgId); put("value", wantedMode)
+                })
+            } else {
+                client.rpc(profileId, "session/set_mode", buildJsonObject {
+                    put("sessionId", sessionId); put("modeId", wantedMode)
+                })
+            }
+        }
+    }
+
+    private suspend fun persistTranscript(sessionId: String?, profileId: String) {
+        if (sessionId.isNullOrBlank() || sessionId.startsWith(NEW_PREFIX)) return
+        val conv = localSessions[sessionId] ?: store.currentConversation.value?.takeIf { it.id == sessionId } ?: return
+        val msgs = if (sessionId == attachedId) transcript.toChatMessages() else return
+        val serialized = msgs.map { AcpJson.encodeToJsonElement(ChatMessage.serializer(), it) }
+        val rec = AcpSessionRecord(
+            id = conv.id,
+            profile_id = profileId.ifBlank { conv.acpProfileId.orEmpty() },
+            title = conv.title,
+            workspace_dir = workspacePath(conv).orEmpty(),
+            model_id = conv.modelId,
+            mode_id = _selectedModeId.value,
+            archived = conv.archived,
+            created_at = conv.createdAt,
+            updated_at = System.currentTimeMillis(),
+            messages = serialized
+        )
+        client.saveSession(rec)
+    }
+
+    override fun stopStreaming() {
+        val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.ACP } ?: return
+        val profileId = conv.acpProfileId ?: _selectedProfileId.value
+        if (profileId.isBlank() || conv.id.startsWith(NEW_PREFIX)) return
+        backendScope.launch {
+            client.rpc(profileId, "session/cancel", buildJsonObject { put("sessionId", conv.id) })
+        }
+    }
+
+    override fun deleteConversation(id: String) {
+        backendScope.launch(worker) {
+            localSessions.remove(id)
+            lastServerList = lastServerList.filter { it.id != id }
+            runningSessions.remove(id)
+            loadedInRuntime.remove(id)
+            publishConversations()
+        }
+        backendScope.launch { client.deleteSession(id) }
+        if (store.currentConversation.value?.id == id) startNewChat()
+    }
+
+    override fun forkConversation(id: String) {
+        backendScope.launch {
+            val rec = client.getSession(id).getOrNull() ?: return@launch
+            val forkedId = "acp-fork-" + UUID.randomUUID()
+            val copy = rec.copy(
+                id = forkedId,
+                title = rec.title + " (fork)",
+                created_at = System.currentTimeMillis(),
+                updated_at = System.currentTimeMillis()
+            )
+            client.saveSession(copy).onSuccess {
+                refreshSessions()
+                selectConversation(forkedId)
+            }
+        }
+    }
+
+    fun renameConversation(id: String, title: String) {
+        backendScope.launch {
+            if (!id.startsWith(NEW_PREFIX)) client.renameSession(id, title)
+            backendScope.launch(worker) {
+                localSessions[id]?.let { localSessions[id] = it.copy(title = title) }
+                lastServerList = lastServerList.map { if (it.id == id) it.copy(title = title) else it }
+                publishConversations()
+            }
+            store.currentConversation.value?.takeIf { it.id == id }?.let {
+                store.currentConversation.value = it.copy(title = title)
+            }
+        }
+    }
+
+    fun setArchived(id: String, archived: Boolean) {
+        backendScope.launch {
+            if (!id.startsWith(NEW_PREFIX)) {
+                client.archiveSession(id, archived).onSuccess { refreshSessions() }
+            }
+        }
+    }
+
+    suspend fun loadMessages(id: String): List<ChatMessage> {
+        if (id == attachedId && transcript.toChatMessages().isNotEmpty()) return transcript.toChatMessages()
+        val rec = client.getSession(id).getOrNull() ?: return emptyList()
+        return rec.messages.mapNotNull { el ->
+            runCatching { AcpJson.decodeFromJsonElement(ChatMessage.serializer(), el) }.getOrNull()
+        }
+    }
+
+    // ------------------------------------------------------------------ approvals & controls
+
+    fun approve(key: String, optionId: String? = null) {
+        backendScope.launch(worker) {
+            val req = pendingAll.remove(key)
+            val chosen = optionId ?: req?.let { pickApproveOptionId(it.params, preferAlways = false) } ?: "allow_once"
+            emitNow()
+            client.reply(
+                key,
+                buildJsonObject {
+                    put("outcome", buildJsonObject {
+                        put("outcome", "selected")
+                        put("optionId", chosen)
+                    })
+                }
+            )
+        }
+    }
+
+    fun reject(key: String, optionId: String? = null) {
+        backendScope.launch(worker) {
+            pendingAll.remove(key)
+            emitNow()
+            val payload = if (!optionId.isNullOrBlank()) {
+                buildJsonObject {
+                    put("outcome", buildJsonObject {
+                        put("outcome", "selected")
+                        put("optionId", optionId)
+                    })
+                }
+            } else {
+                buildJsonObject { put("outcome", buildJsonObject { put("outcome", "cancelled") }) }
+            }
+            client.reply(key, payload)
+        }
+    }
+
+    fun pickApproveOptionId(params: JsonObject, preferAlways: Boolean): String? {
+        val opts = params["options"] as? JsonArray ?: return null
+        val parsed = opts.mapNotNull { it.obj() }
+        val preferred = if (preferAlways) {
+            parsed.firstOrNull { it.str("kind") == "allow_always" } ?: parsed.firstOrNull { it.str("kind") == "allow_once" }
+        } else {
+            parsed.firstOrNull { it.str("kind") == "allow_once" } ?: parsed.firstOrNull { it.str("kind") == "allow_always" }
+        }
+        return (preferred ?: parsed.firstOrNull())?.str("optionId")
+    }
+
+    fun selectProfile(profileId: String) {
+        _selectedProfileId.value = profileId
+        prefs.setProfileId(profileId)
+        _availableModels.value = emptyList()
+        _modes.value = emptyList()
+        _selectedModelId.value = prefs.modelFor(profileId)
+        _selectedModeId.value = prefs.modeFor(profileId)
+        val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.ACP } ?: return
+        if (conv.id.startsWith(NEW_PREFIX)) {
+            store.currentConversation.value = conv.copy(acpProfileId = profileId, modelId = _selectedModelId.value)
+            backendScope.launch {
+                // Best-effort warm up so advertised models/modes appear before sending.
+                client.startProfile(profileId)
+            }
+        }
+    }
+
+    fun selectModel(modelId: String) {
+        _selectedModelId.value = modelId
+        val profId = _selectedProfileId.value
+        if (profId.isNotBlank()) prefs.setModelFor(profId, modelId)
+        val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.ACP } ?: return
+        store.currentConversation.value = conv.copy(modelId = modelId)
+        if (!conv.id.startsWith(NEW_PREFIX) && profId.isNotBlank()) {
+            backendScope.launch {
+                val cfgId = transcript.modelConfigId
+                if (cfgId != null) {
+                    client.rpc(profId, "session/set_config_option", buildJsonObject {
+                        put("sessionId", conv.id); put("configId", cfgId); put("value", modelId)
+                    })
+                } else {
+                    client.rpc(profId, "session/set_model", buildJsonObject {
+                        put("sessionId", conv.id); put("modelId", modelId)
+                    })
+                }
+            }
+        }
+    }
+
+    fun selectMode(modeId: String) {
+        _selectedModeId.value = modeId
+        val profId = _selectedProfileId.value
+        if (profId.isNotBlank()) prefs.setModeFor(profId, modeId)
+        val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.ACP } ?: return
+        if (!conv.id.startsWith(NEW_PREFIX) && profId.isNotBlank()) {
+            backendScope.launch {
+                val cfgId = transcript.modeConfigId
+                if (cfgId != null) {
+                    client.rpc(profId, "session/set_config_option", buildJsonObject {
+                        put("sessionId", conv.id); put("configId", cfgId); put("value", modeId)
+                    })
+                } else {
+                    client.rpc(profId, "session/set_mode", buildJsonObject {
+                        put("sessionId", conv.id); put("modeId", modeId)
+                    })
+                }
+            }
+        }
+    }
+
+    fun refreshModels() {
+        val profId = _selectedProfileId.value
+        backendScope.launch {
+            refreshStatus()
+            if (profId.isNotBlank()) client.startProfile(profId)
+        }
+    }
+
+    fun regenerate(messageId: String) {
+        val list = _messages.value
+        val idx = list.indexOfFirst { it.id == messageId }
+        val userMsg = if (idx >= 0) {
+            list.subList(0, idx + 1).lastOrNull { it.role == MessageRole.USER }
+        } else {
+            list.lastOrNull { it.role == MessageRole.USER }
+        } ?: return
+        if (userMsg.content.isNotBlank()) sendMessage(userMsg.content)
+    }
+
+    suspend fun saveProfile(profile: AcpProfile): Result<List<AcpProfile>> {
+        val res = client.saveProfile(profile)
+        if (res.isSuccess) {
+            refreshStatus()
+        }
+        return res
+    }
+
+    suspend fun deleteProfile(profileId: String): Result<List<AcpProfile>> {
+        val res = client.deleteProfile(profileId)
+        if (res.isSuccess) {
+            refreshStatus()
+        }
+        return res
+    }
+
+    // ------------------------------------------------------------------ internals
+
+    private fun emitSoon() {
+        if (emitJob?.isActive == true) return
+        emitJob = backendScope.launch(worker) {
+            delay(45)
+            emitNow()
+        }
+    }
+
+    private fun emitNow() {
+        val id = attachedId ?: return
+        if (id != store.currentConversation.value?.id && id != wantedId) return
+        _messages.value = transcript.toChatMessages()
+        _pendingApprovals.value = pendingAll.values.filter { it.sessionId == null || it.sessionId == id }
+        val active = transcript.isTurnActive || id in runningSessions
+        if (_isStreaming.value != active) _isStreaming.value = active
+    }
+
+    private fun publishConversations() {
+        val byId = LinkedHashMap<String, Conversation>()
+        lastServerList.forEach { byId[it.id] = it }
+        localSessions.values.forEach { lc ->
+            if (!lc.id.startsWith(NEW_PREFIX)) byId[lc.id] = lc
+        }
+        _conversations.value = byId.values
+            .map { c -> c.copy(isRunning = c.id in runningSessions) }
+            .sortedByDescending { it.updatedAt }
+    }
+
+    private fun AcpSessionRecord.toConversation(): Conversation = Conversation(
+        id = id,
+        title = title.ifBlank { L.agent.acpChatBackend.acpChat },
+        modelId = model_id,
+        sessionId = id,
+        createdAt = created_at,
+        updatedAt = updated_at,
+        isRunning = id in runningSessions,
+        workspaceUri = workspace_dir.takeIf { it.isNotBlank() }?.let { "file://$it" }.orEmpty(),
+        agent = AgentKind.ACP,
+        archived = archived,
+        acpProfileId = profile_id.ifBlank { null }
+    )
+
+    private fun defaultWorkspaceDir(): String =
+        ai.intelli.data.daemon.IdeDaemonManager.activeProject.value?.path
+            ?.removePrefix("file://")?.takeIf { it.isNotBlank() }
+            ?: application.filesDir.parentFile?.resolve("home")?.absolutePath
+            ?: System.getenv("HOME")
+            ?: application.filesDir.absolutePath
+
+    private fun defaultWorkspaceUri(): String =
+        ai.intelli.data.daemon.IdeDaemonManager.activeProject.value?.path
+            ?.let { if (it.startsWith("file://")) it else "file://$it" }.orEmpty()
+
+    private fun workspacePath(conv: Conversation): String? {
+        val raw = conv.workspaceUri.trim()
+        if (raw.isBlank()) return null
+        return raw.removePrefix("file://").ifBlank { null }
+    }
+
+    companion object {
+        const val NEW_PREFIX = "acp-new-"
+    }
+}

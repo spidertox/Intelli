@@ -1,21 +1,11 @@
 {
-  "version_code": 152,
-  "version_name": "2.0.7",
+  "version_code": 153,
+  "version_name": "2.0.8",
   "min_supported_version_code": 2,
   "changelog": [
-    "Added OAuth sign-in, code completion, and disconnect support for Antigravity remote MCP servers in Settings → MCP Servers",
-    "Added themes with a wallpaper, drawn behind the chat, the sidebar and the terminal (11 dark worlds and 7 light ones, plus your own Chat wallpaper with Fade and Soften controls in Settings → Themes)",
-    "AI agents can create wallpaper themes through the Theme MCP (drawn worlds or custom images)",
-    "Added On-device models: chat offline with models running on your phone's GPU (Termux mode) in Settings → On-device, including image-capable models",
-    "Added the Network Interceptor (Settings → Network Interceptor, off by default): inspect app traffic via VPN or Root mode, edit and replay requests, run API calls, generate a privacy report, and inspect traffic with AI agents",
-    "Antigravity: /compact now compacts the chat with a Context Memory row, /context shows context breakdown, new chips show permissions, thinking level and context usage, slash menu lists hub commands/skills, and Settings → Antigravity → Account & CLI adds WebSocket connection mode",
-    "Added unified chat backups for all agents (Antigravity, Claude Code, Codex, and OpenCode)",
-    "Added Prompts quick-jump chip above the chat input box (tap for list, long-press for prev/next)",
-    "Upgraded tool and reply cards: real tool names/exit codes, inline images, colored line-number diffs, full file paths with Open file, foldable long commands, code/preview eye toggle, per-call API costs (Settings → Appearance → Show cost), subagent result links & state restore, and system notices",
-    "Paste images from keyboard clipboard/insert into chat, plus multi-image selection on Android 9 and older",
-    "Jarvis: set your own custom avatars per state (idle, listening, thinking, speaking, needs you) with crop, zoom, rotate and size in Settings → Jarvis → Screen & look",
-    "Added App Text Size in Settings → Appearance, Two-finger tap page overview toggle, persistent code editor zoom, and Close all button in terminal sessions drawer",
-    "Improved relative @ file mentions, smooth WebView scrolling/crash isolation, floating pill clamping, cloud account switching, Antigravity CSRF handling, Windows PC file paths, and smart selection stability"
+    "Added ACP Universal Agent Adapter: run Gemini CLI, Qwen Code, Kimi CLI, Goose, GitHub Copilot CLI, Factory Droid, OpenHands, ACP Registry agents, or any custom ACP stdio CLI from one unified interface (Settings → ACP Agents)",
+    "Added Cross-Agent Handoff: continue chats across Antigravity, Claude Code, Codex, OpenCode, ACP Agents, and On-device models with budgeted transcript summaries and preserved workspace on quota limits or manually from the chat drawer",
+    "Includes all v2.0.7 updates: MCP OAuth sign-in, wallpaper themes & Theme MCP, On-device GPU models, Network Interceptor, unified agent backups, and improved tool & diff cards"
   ],
   "is_critical": false
 }

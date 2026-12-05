@@ -28,6 +28,7 @@ object HomeIcons {
         AgentKind.OPENCODE -> 0xFF10B981.toInt()
         AgentKind.CODEX -> 0xFF8B5CF6.toInt()
         AgentKind.LOCAL -> 0xFF0EA5E9.toInt()
+        AgentKind.ACP -> 0xFF06B6D4.toInt()
     }
 
     fun agentLabel(agent: AgentKind): String = when (agent) {
@@ -36,6 +37,7 @@ object HomeIcons {
         AgentKind.OPENCODE -> "OpenCode"
         AgentKind.CODEX -> "Codex"
         AgentKind.LOCAL -> "On-device"
+        AgentKind.ACP -> "ACP Agents"
     }
 
     /** One or two letters for a chat: the first letters of its first two words ("Fix login bug" → "FL"). */

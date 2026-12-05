@@ -65,6 +65,7 @@ private fun agentName(agent: AgentKind) = when (agent) {
     AgentKind.AGY -> L.settings.setupWithAi.antigravityAgy
     AgentKind.OPENCODE -> "OpenCode"
     AgentKind.LOCAL -> L.common.onDevice
+    AgentKind.ACP -> L.common.acpAgents
 }
 
 private fun agentAccent(agent: AgentKind) = when (agent) {
@@ -73,6 +74,7 @@ private fun agentAccent(agent: AgentKind) = when (agent) {
     AgentKind.AGY -> AgyAccent
     AgentKind.OPENCODE -> OpenCodeAccent
     AgentKind.LOCAL -> ai.intelli.ui.components.LocalAccent
+    AgentKind.ACP -> ai.intelli.ui.components.AcpAccent
 }
 
 /** owner/repo, owner/repo@branch or a GitHub link → a link any agent can open. */
@@ -104,6 +106,7 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
         AgentKind.CODEX -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.codex/skills/<skill-name>/"
         AgentKind.AGY -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.gemini/antigravity/skills/<skill-name>/"
         AgentKind.OPENCODE -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.config/opencode/skills/<skill-name>/"
+        AgentKind.ACP -> "follow the CLI agent's own skills directory if supported, or ~/.agents/skills/<skill-name>/"
         AgentKind.LOCAL -> "skip skills: the on-device chat has none"
     }
     val plugins = when (agent) {
@@ -125,6 +128,7 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
             "OpenCode plugins are JavaScript packages: `opencode plugin add <npm package or git link>`.",
             "OpenCode can't load Claude Code, Codex or Antigravity plugin bundles: install their skills (their skills/ folders) and MCP servers separately instead."
         )
+        AgentKind.ACP -> listOf("Check the ACP agent's documentation for plugin or extension support.")
         AgentKind.LOCAL -> listOf("Skip plugins: the on-device chat has none.")
     }
     val mcp = when (agent) {
@@ -132,6 +136,7 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
         AgentKind.CODEX -> "`codex mcp add <name> -- <command> [args]`, or `codex mcp add <name> --url <url>`; check with `codex mcp list`"
         AgentKind.AGY -> "`agy mcp add <name> <command> [args]` (flags go before the name), or `agy mcp add <name> <url>`; check with `agy mcp list`"
         AgentKind.OPENCODE -> "`opencode mcp add --global <name> -- <command> [args]`, or `opencode mcp add --global <name> --url <url>`; check with `opencode mcp list`"
+        AgentKind.ACP -> "configure MCP servers according to the ACP CLI profile's settings"
         AgentKind.LOCAL -> "skip MCP servers: the on-device chat has no tools"
     }
     return buildString {

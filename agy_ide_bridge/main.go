@@ -23,6 +23,7 @@ import (
 	_ "gemini-server/pkg/androiddns"
 	// Let's Encrypt roots for Android 7.0 (its system store has none); see pkg/androidcerts
 	_ "gemini-server/pkg/androidcerts"
+	"gemini-server/pkg/acp"
 	"gemini-server/pkg/checkpoint"
 	"gemini-server/pkg/claude"
 	"gemini-server/pkg/codex"
@@ -65,6 +66,7 @@ Flags:
   --no-claude               Disable Claude Code (no /api/claude endpoints, never runs the claude CLI)
   --no-opencode             Disable OpenCode (no /api/opencode endpoints, never runs the opencode CLI)
   --no-codex                Disable Codex (no /api/codex endpoints, never runs the codex CLI)
+  --no-acp                  Disable universal ACP agent adapter (no /api/acp endpoints)
   -d, --dir <path>          Custom workspace directory
   -h, --help                Show help documentation`)
 }
@@ -163,6 +165,7 @@ func main() {
 	var noOpenCode bool
 	var customCodexBin string
 	var noCodex bool
+	var noACP bool
 	var forceStart bool
 	var skipHub bool
 	var cliToken string
@@ -226,6 +229,8 @@ func main() {
 			}
 		case arg == "--no-codex":
 			noCodex = true
+		case arg == "--no-acp":
+			noACP = true
 		case strings.HasPrefix(arg, "--port="):
 			cfg.Port = strings.TrimPrefix(arg, "--port=")
 		case arg == "-p" || arg == "--port":
@@ -369,7 +374,7 @@ func main() {
 	if runLogFile != nil {
 		h.RunLogPath = runLogFile.Path
 	}
-	for name, off := range map[string]bool{"antigravity": skipHub, "claude": noClaude, "opencode": noOpenCode, "codex": noCodex} {
+	for name, off := range map[string]bool{"antigravity": skipHub, "claude": noClaude, "opencode": noOpenCode, "codex": noCodex, "acp": noACP} {
 		if off {
 			h.AgentsOff = append(h.AgentsOff, name)
 		}
@@ -414,6 +419,19 @@ func main() {
 	} else {
 		codexMgr = codex.NewManager(cfg.HomeDir, cfg.WorkspaceDir, customCodexBin)
 		mux.Handle("/api/codex/", codexMgr)
+	}
+
+	// Universal ACP adapter (any Agent Client Protocol stdio CLI agent); off with --no-acp
+	var acpMgr *acp.Manager
+	if noACP {
+		mux.HandleFunc("/api/acp/", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"success":false,"disabled":true,"error":"ACP agents are turned off in the app"}`))
+		})
+	} else {
+		acpMgr = acp.NewManager(cfg.HomeDir, cfg.WorkspaceDir)
+		mux.Handle("/api/acp/", acpMgr)
 	}
 
 	// Project checkpoints: a hidden copy of the project before each chat message (any agent), restore with preview
@@ -793,6 +811,9 @@ func main() {
 	}
 	if codexMgr != nil {
 		codexMgr.StopAll()
+	}
+	if acpMgr != nil {
+		acpMgr.StopAll()
 	}
 	if hubMgr != nil {
 		hubMgr.Stop()

@@ -480,6 +480,7 @@ object CrossAgentHandoff {
         AgentKind.OPENCODE -> "OpenCode"
         AgentKind.CODEX -> "Codex"
         AgentKind.LOCAL -> "On-device"
+        AgentKind.ACP -> "ACP Agents"
     }
 }
 // i18n: on

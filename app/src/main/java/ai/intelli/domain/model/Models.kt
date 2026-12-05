@@ -199,7 +199,9 @@ data class Conversation(
     /** An Antigravity cloud chat (Remote Agents): the cloud project it runs in; null = runs on the hub's machine. */
     val cloudProjectId: String? = null,
     /** Can only be read: no sending, fork or rewind (a Claude Code subagent's transcript; the sidebar can still rename, export, share and delete it). */
-    val readOnly: Boolean = false
+    val readOnly: Boolean = false,
+    /** Selected ACP agent profile id when [agent] == [AgentKind.ACP] (e.g. "gemini", "qwen", "kimi"). */
+    val acpProfileId: String? = null
 ) {
     val isCloud: Boolean get() = cloudProjectId != null
 }

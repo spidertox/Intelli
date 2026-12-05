@@ -157,6 +157,7 @@ fun JarvisSettingsSectionPage(page: JarvisSettingsPage, cardBg: Color, cardBorde
         AgentKind.OPENCODE -> "OpenCode"
         AgentKind.CODEX -> L.common.codex
         AgentKind.LOCAL -> L.common.onDevice
+        AgentKind.ACP -> L.common.acpAgents
         null -> L.jarvis.settings.theAgent
     }
 

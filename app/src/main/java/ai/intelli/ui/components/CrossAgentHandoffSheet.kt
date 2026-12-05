@@ -69,6 +69,7 @@ import ai.intelli.domain.model.AgentKind
 import ai.intelli.domain.model.Conversation
 import ai.intelli.domain.model.ModelQuota
 import ai.intelli.i18n.L
+import ai.intelli.ui.agents.acpStatusEntry
 import ai.intelli.ui.agents.agyNotInstalled
 import ai.intelli.ui.agents.agyStatusEntry
 import ai.intelli.ui.agents.claudeStatusEntry
@@ -113,6 +114,13 @@ fun CrossAgentHandoffSheetHost(viewModel: ChatViewModel) {
     val codexAccount by viewModel.codexBackend.account.collectAsState()
     val codexQuotas by viewModel.codexQuotas.collectAsState()
     val localState by viewModel.localBackend.state.collectAsState()
+    val acpState by viewModel.acpBackend.state.collectAsState()
+    val acpStatus by viewModel.acpBackend.status.collectAsState()
+    val acpProfiles by viewModel.acpBackend.profiles.collectAsState()
+    val acpProfileId by viewModel.acpBackend.selectedProfileId.collectAsState()
+    val acpSelectedProfile = remember(acpProfiles, acpProfileId) {
+        acpProfiles.firstOrNull { it.id == acpProfileId } ?: acpProfiles.firstOrNull { it.installed && it.enabled }
+    }
 
     val targets = remember(
         currentRequest.sourceConversation.agent,
@@ -132,7 +140,10 @@ fun CrossAgentHandoffSheetHost(viewModel: ChatViewModel) {
         codexStatus,
         codexAccount,
         codexQuotas,
-        localState
+        localState,
+        acpState,
+        acpStatus,
+        acpSelectedProfile
     ) {
         buildTargetOptions(
             sourceAgent = currentRequest.sourceConversation.agent,
@@ -180,7 +191,16 @@ fun CrossAgentHandoffSheetHost(viewModel: ChatViewModel) {
                 onRetry = {}
             ),
             codexQuota = codexQuotas.firstOrNull(),
-            localState = localState
+            localState = localState,
+            acpEntry = acpStatusEntry(
+                state = acpState,
+                status = acpStatus,
+                selectedProfile = acpSelectedProfile,
+                serverRestarting = false,
+                onSetup = {},
+                onRestartServer = {},
+                onRetry = {}
+            )
         )
     }
 
@@ -728,7 +748,8 @@ private fun buildTargetOptions(
     openCodeEntry: ai.intelli.ui.agents.AgentStatusEntry,
     codexEntry: ai.intelli.ui.agents.AgentStatusEntry,
     codexQuota: ModelQuota?,
-    localState: LocalState
+    localState: LocalState,
+    acpEntry: ai.intelli.ui.agents.AgentStatusEntry
 ): List<HandoffTargetOption> {
     val localColor = when (localState) {
         LocalState.READY -> SystemStatus.READY.dotColor
@@ -745,6 +766,7 @@ private fun buildTargetOptions(
                 AgentKind.OPENCODE -> HandoffTargetOption(agent, openCodeEntry.label, openCodeEntry.color, openCodeEntry.isReady, null)
                 AgentKind.CODEX -> HandoffTargetOption(agent, codexEntry.label, codexEntry.color, codexEntry.isReady, codexQuota)
                 AgentKind.LOCAL -> HandoffTargetOption(agent, localState.label, localColor, localState == LocalState.READY, null)
+                AgentKind.ACP -> HandoffTargetOption(agent, acpEntry.label, acpEntry.color, acpEntry.isReady, null)
             }
         }
         .sortedWith(

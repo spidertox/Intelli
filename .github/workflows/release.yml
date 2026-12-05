@@ -98,7 +98,9 @@ jobs:
             --tests "ai.intelli.data.remote.*" \
             --tests "ai.intelli.data.agent.claude.*" \
             --tests "ai.intelli.data.agent.opencode.*" \
+            --tests "ai.intelli.data.agent.acp.*" \
             --tests "ai.intelli.domain.chat.*" \
+            --tests "ai.intelli.domain.handoff.*" \
             --tests "ai.intelli.ui.browser.*" \
             --tests "ai.intelli.ui.components.*"
 

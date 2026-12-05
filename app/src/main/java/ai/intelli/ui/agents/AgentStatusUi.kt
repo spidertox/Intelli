@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.RocketLaunch
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.DropdownMenu
@@ -262,6 +263,46 @@ fun codexStatusEntry(
     }
 }
 
+fun acpStatusEntry(
+    state: ai.intelli.data.agent.acp.AcpState,
+    status: ai.intelli.data.agent.acp.AcpStatus?,
+    selectedProfile: ai.intelli.data.agent.acp.AcpProfile?,
+    serverRestarting: Boolean,
+    onSetup: () -> Unit,
+    onRestartServer: () -> Unit,
+    onRetry: () -> Unit
+): AgentStatusEntry {
+    val color = when (state) {
+        ai.intelli.data.agent.acp.AcpState.READY -> SystemStatus.READY.dotColor
+        ai.intelli.data.agent.acp.AcpState.CHECKING -> SystemStatus.STARTING.dotColor
+        ai.intelli.data.agent.acp.AcpState.OFFLINE,
+        ai.intelli.data.agent.acp.AcpState.DISABLED,
+        ai.intelli.data.agent.acp.AcpState.OUTDATED -> SystemStatus.OFFLINE.dotColor
+        else -> ClaudeStatus.ERROR.dotColor
+    }
+    if (serverRestarting) {
+        return AgentStatusEntry(AgentKind.ACP, L.common.restarting, SystemStatus.STARTING.dotColor, L.agents.agentStatusUi.theLocalServerIsRestarting, pending = true)
+    }
+    fun entry(detail: String? = null, action: AgentStatusAction? = null) = AgentStatusEntry(
+        AgentKind.ACP, state.label, color, detail, action,
+        pending = state == ai.intelli.data.agent.acp.AcpState.CHECKING,
+        isReady = state == ai.intelli.data.agent.acp.AcpState.READY
+    )
+    return when (state) {
+        ai.intelli.data.agent.acp.AcpState.CHECKING -> entry(L.agents.agentStatusUi.startingWaitingForTheServer)
+        ai.intelli.data.agent.acp.AcpState.READY -> entry(
+            selectedProfile?.name?.takeIf { it.isNotBlank() }?.let {
+                L.agents.agentStatusUi.acpReadyDetail(it, status?.installed_count ?: 1)
+            }
+        )
+        ai.intelli.data.agent.acp.AcpState.NOT_INSTALLED -> entry(L.agent.acpChatBackend.noInstalledProfileHint, AgentStatusAction(L.common.setUp, onSetup))
+        ai.intelli.data.agent.acp.AcpState.DISABLED -> entry(L.agents.agentStatusUi.acpTurnedOff, AgentStatusAction(L.common.restart, onRestartServer))
+        ai.intelli.data.agent.acp.AcpState.OUTDATED -> entry(L.agents.agentStatusUi.acpOutdated, AgentStatusAction(L.common.restart, onRestartServer))
+        ai.intelli.data.agent.acp.AcpState.OFFLINE -> entry(L.agents.agentStatusUi.theServerIsNotRunning, AgentStatusAction(L.common.start, onRestartServer))
+        ai.intelli.data.agent.acp.AcpState.ERROR -> entry(status?.error, AgentStatusAction(L.common.retry, onRetry))
+    }
+}
+
 fun claudePlanLabel(raw: String): String = when (raw.lowercase()) {
     "pro" -> L.agents.agentStatusUi.pro
     "max" -> L.agents.agentStatusUi.max
@@ -321,6 +362,7 @@ fun AgentMark(agent: AgentKind, modifier: Modifier = Modifier, size: Dp = 32.dp,
                 AgentKind.OPENCODE -> Text("</>", color = accent, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.3f).sp, maxLines = 1)
                 AgentKind.CODEX -> Text(">_", color = accent, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.36f).sp, maxLines = 1)
                 AgentKind.LOCAL -> Icon(androidx.compose.material.icons.Icons.Outlined.Memory, null, tint = accent, modifier = Modifier.size(size * 0.52f))
+                AgentKind.ACP -> Icon(Icons.Outlined.Hub, null, tint = accent, modifier = Modifier.size(size * 0.52f))
             }
         }
         if (statusColor != null) {
