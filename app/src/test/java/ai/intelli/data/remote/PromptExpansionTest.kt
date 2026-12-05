@@ -75,4 +75,13 @@ class PromptExpansionTest {
         CustomSlashCommands.save(CustomSlashCommand("usr", expansion = "x"))
         listOf("/compact", "see /usr/bin", "/plu:missing:skill do it", "a/usr").forEach { assertEquals(it, PromptExpansion.expand(it)) }
     }
+
+    @Test fun unwrapBodyAndSkipExistingBlocksOnReExpand() {
+        CustomSlashCommands.save(CustomSlashCommand("review", expansion = "Review the diff carefully."))
+        val wrapped = PromptExpansion.labeled("Handoff from AGY: continue", "History saw /review earlier.\n\n<current_user_request>\nContinue\n</current_user_request>")
+        assertEquals("Handoff from AGY: continue", PromptExpansion.collapse(wrapped))
+        assertEquals("History saw /review earlier.\n\n<current_user_request>\nContinue\n</current_user_request>", PromptExpansion.unwrapBody(wrapped))
+        // Expanding text that already contains an expansion block must not rewrite /review inside that block
+        assertEquals(wrapped, PromptExpansion.expand(wrapped))
+    }
 }

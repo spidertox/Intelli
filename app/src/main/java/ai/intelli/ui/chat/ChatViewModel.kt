@@ -236,7 +236,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * Claude's plan limits as the model pill's quota: the 5-hour limit, or the weekly one (the user's choice in the
      * model sheet). A model with its own weekly share (Fable) shows the tighter of its share and the all-models limit.
      */
-    private val claudeQuotas: StateFlow<List<ModelQuota>> =
+    val claudeQuotas: StateFlow<List<ModelQuota>> =
         combine(
             claudeBackend.selectedModelId,
             claudeBackend.rateLimits,
@@ -251,7 +251,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             listOfNotNull(group?.toModelQuota(modelId, pill))
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     /** Codex's plan limits as the model pill's quota (the account's limits apply to every model). */
-    private val codexQuotas: StateFlow<List<ModelQuota>> = combine(codexBackend.selectedModelId, codexBackend.rateLimits) { modelId, limits ->
+    val codexQuotas: StateFlow<List<ModelQuota>> = combine(codexBackend.selectedModelId, codexBackend.rateLimits) { modelId, limits ->
         val primary = limits?.primary ?: return@combine emptyList()
         fun countdown(resetsAt: Long?): String? = resetsAt?.let { s ->
             val left = s * 1000 - System.currentTimeMillis()
@@ -401,6 +401,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** New chat with [agent] (e.g. `/clear` in a Claude chat), without changing the new-chat default. */
     fun startNewChat(agent: AgentKind) {
         flushMemoryWait()
+        _pendingHandoff.value = null
         when (agent) {
             AgentKind.CLAUDE -> {
                 agyBackend.detach()
@@ -442,6 +443,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** [agent]: the chat's agent when the caller knows it (a home-screen link: the chat list may not be loaded yet). */
     fun selectConversation(id: String, agent: AgentKind = agentOf(id)) {
         flushMemoryWait()
+        _pendingHandoff.value = null
         when (agent) {
             AgentKind.CLAUDE -> {
                 agyBackend.detach()
@@ -645,9 +647,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun sendNow(content: String) {
+        val pendingHandoff = _pendingHandoff.value?.takeIf { it.targetConversationId == currentConversation.value?.id }
+        if (pendingHandoff != null) _pendingHandoff.value = null
+
+        fun wrapHandoff(visibleFollowUp: String, modelFollowUp: String): String =
+            ai.intelli.domain.handoff.CrossAgentHandoff.combineWithFollowUp(
+                visibleLabel = buildHandoffDisplayLabel(pendingHandoff!!.sourceAgent, visibleFollowUp),
+                handoffBody = pendingHandoff.handoffBody,
+                followUpPrompt = modelFollowUp
+            )
+
         // Local: only what the user typed reaches the model (no app context, memory, commands or files)
         if (isLocalActive) {
-            localBackend.sendMessage(content)
+            val toSend = if (pendingHandoff != null) wrapHandoff(content, content) else content
+            localBackend.sendMessage(toSend)
             return
         }
         val refs = ai.intelli.data.files.AttachedFiles.refsOf(_attachments.value)
@@ -657,7 +670,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val jarvis = ai.intelli.data.jarvis.JarvisController
         val chatId = currentConversation.value?.id
         // (EGM's commands tell a Jarvis chat to run the reviewers as task chats)
-        val typed = PromptExpansion.expand(content, jarvis = jarvis.isAttached && jarvis.isJarvisTarget(chatId))
+        val expandedTyped = PromptExpansion.expand(content, jarvis = jarvis.isAttached && jarvis.isJarvisTarget(chatId))
+        val typed = if (pendingHandoff != null) {
+            wrapHandoff(PromptExpansion.collapse(content), expandedTyped)
+        } else expandedTyped
         val expanded = if (listed.isEmpty()) typed
             else listOf(typed, ai.intelli.data.files.AttachedFiles.block(listed)).filter { it.isNotBlank() }.joinToString("\n\n")
         // a Jarvis chat on screen: its message carries Jarvis' hidden note (or goes to the voice Jarvis chat as a typed turn)
@@ -900,6 +916,197 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Sidebar export / share of a Local chat that is not open. */
     suspend fun loadLocalMessages(conversationId: String): List<ChatMessage> = localBackend.loadMessages(conversationId)
+
+    // ==================== CROSS-AGENT HANDOFF ====================
+
+    private val _handoffRequest = MutableStateFlow<HandoffRequestState?>(null)
+    val handoffRequest: StateFlow<HandoffRequestState?> = _handoffRequest.asStateFlow()
+
+    private val _pendingHandoff = MutableStateFlow<PendingHandoff?>(null)
+    val pendingHandoff: StateFlow<PendingHandoff?> = _pendingHandoff.asStateFlow()
+
+    private var handoffLoadJob: Job? = null
+
+    fun clearPendingHandoff() {
+        _pendingHandoff.value = null
+    }
+
+    fun dismissHandoff() {
+        handoffLoadJob?.cancel()
+        handoffLoadJob = null
+        _handoffRequest.value = null
+    }
+
+    /** Opens the Cross-Agent Handoff sheet for [source] (defaulting to the open chat). */
+    fun requestHandoff(source: Conversation? = currentConversation.value) {
+        val conv = source ?: return
+        val hasAlternate = enabledAgents.value.any { it != conv.agent }
+        if (!hasAlternate) {
+            ai.intelli.ui.components.AppToastHelper.showToast(
+                L.components.crossAgentHandoff.noOtherEnabledAgents,
+                ai.intelli.ui.components.ChatToastType.INFO
+            )
+            return
+        }
+        val initialDraft = getDraft(conv.id).text.trim()
+        val isOpen = conv.id == currentConversation.value?.id
+        val currentMsgs = if (isOpen) messages.value else emptyList()
+        handoffLoadJob?.cancel()
+
+        if (isOpen && currentMsgs.isNotEmpty()) {
+            _handoffRequest.value = HandoffRequestState(
+                sourceConversation = conv,
+                messages = currentMsgs,
+                isLoadingMessages = false,
+                initialFollowUp = initialDraft
+            )
+            return
+        }
+
+        _handoffRequest.value = HandoffRequestState(
+            sourceConversation = conv,
+            messages = emptyList(),
+            isLoadingMessages = true,
+            initialFollowUp = initialDraft
+        )
+        handoffLoadJob = viewModelScope.launch(Dispatchers.IO) {
+            val loaded = runCatching { loadMessagesForHandoff(conv) }
+            val msgs = loaded.getOrNull().orEmpty()
+            val errMsg = loaded.exceptionOrNull()?.let {
+                L.components.crossAgentHandoff.couldNotReadMessages(
+                    ai.intelli.data.homescreen.HomeIcons.agentLabel(conv.agent),
+                    it.message ?: ""
+                )
+            }
+            _handoffRequest.value = HandoffRequestState(
+                sourceConversation = conv,
+                messages = msgs,
+                isLoadingMessages = false,
+                loadError = errMsg,
+                initialFollowUp = initialDraft
+            )
+        }
+    }
+
+    private suspend fun loadMessagesForHandoff(conv: Conversation): List<ChatMessage> {
+        if (conv.id == currentConversation.value?.id && messages.value.isNotEmpty()) return messages.value
+        return when (conv.agent) {
+            AgentKind.CLAUDE -> claudeBackend.loadMessages(conv.id)
+            AgentKind.OPENCODE -> openCodeBackend.loadMessages(conv.id)
+            AgentKind.CODEX -> codexBackend.loadMessages(conv.id)
+            AgentKind.LOCAL -> localBackend.loadMessages(conv.id)
+            AgentKind.AGY -> {
+                val steps = agyHubClient.getCascadeTrajectorySteps(conv.id).getOrThrow()
+                ai.intelli.domain.chat.TrajectoryEngine().ingestStepsDirect(steps, conv.id)
+            }
+        }
+    }
+
+    fun previewHandoff(
+        source: Conversation,
+        targetAgent: AgentKind,
+        history: List<ChatMessage>,
+        followUpPrompt: String
+    ): ai.intelli.domain.handoff.CrossAgentHandoff.HandoffResult {
+        val workspacePath = resolveWorkspaceForHandoff(source)
+        val localCtx = if (targetAgent == AgentKind.LOCAL) localBackend.selectedModel()?.context else null
+        val budget = ai.intelli.domain.handoff.CrossAgentHandoff.budgetForTarget(targetAgent, localCtx, followUpPrompt)
+        return ai.intelli.domain.handoff.CrossAgentHandoff.buildHandoff(
+            sourceAgent = source.agent,
+            targetAgent = targetAgent,
+            conversationId = source.id,
+            conversationTitle = source.title,
+            sourceModelId = source.modelId.takeIf { it.isNotBlank() },
+            workspacePath = workspacePath,
+            messages = history,
+            followUpPrompt = followUpPrompt,
+            continuedPrefix = L.chat.viewModel.continuedFromAgent(ai.intelli.data.homescreen.HomeIcons.agentLabel(source.agent)),
+            budget = budget
+        )
+    }
+
+    fun resolveWorkspaceForHandoff(source: Conversation): String? =
+        ai.intelli.domain.handoff.CrossAgentHandoff.resolveLocalWorkspacePath(
+            workspaceUri = source.workspaceUri,
+            isCloud = source.isCloud,
+            activeProjectPath = ai.intelli.data.daemon.IdeDaemonManager.activeProject.value?.path
+        )
+
+    /**
+     * Switches to [targetAgent] in a new chat with the same workspace preserved, attaches the budgeted
+     * handoff context, and either dispatches immediately or prepares the composer for review.
+     */
+    fun executeHandoff(targetAgent: AgentKind, followUpPrompt: String, sendImmediately: Boolean) {
+        val req = _handoffRequest.value ?: return
+        val source = req.sourceConversation
+        if (targetAgent == source.agent) {
+            ai.intelli.ui.components.AppToastHelper.showToast(
+                L.chat.viewModel.pickAnotherAgent,
+                ai.intelli.ui.components.ChatToastType.INFO
+            )
+            return
+        }
+
+        val workspacePath = resolveWorkspaceForHandoff(source)
+        val effectiveFollowUp = followUpPrompt.trim().ifBlank { L.components.crossAgentHandoff.defaultFollowUp }
+        val result = previewHandoff(source, targetAgent, req.messages, effectiveFollowUp)
+
+        if (source.id != currentConversation.value?.id || targetAgent == AgentKind.LOCAL) {
+            // Avoid leaking an old chat's incompatible attachments into a Local or different-chat handoff.
+            clearAttachments()
+        }
+
+        startNewChat(targetAgent)
+        if (!workspacePath.isNullOrBlank()) {
+            when (targetAgent) {
+                AgentKind.AGY -> agyBackend.setWorkspaceOfNewChat(workspacePath)
+                AgentKind.CLAUDE -> claudeBackend.setWorkspaceOfNewChat(workspacePath)
+                AgentKind.OPENCODE -> openCodeBackend.setWorkspaceOfNewChat(workspacePath)
+                AgentKind.CODEX -> codexBackend.setWorkspaceOfNewChat(workspacePath)
+                AgentKind.LOCAL -> localBackend.setWorkspaceOfNewChat(workspacePath)
+            }
+        }
+
+        val targetConvId = currentConversation.value?.id ?: return
+        _pendingHandoff.value = PendingHandoff(
+            targetConversationId = targetConvId,
+            sourceAgent = source.agent,
+            sourceTitle = source.title,
+            targetAgent = targetAgent,
+            workspacePath = workspacePath,
+            handoffBody = result.handoffBody,
+            selectedTurns = result.selectedTurns,
+            totalTurns = result.totalTurns,
+            omittedTurns = result.omittedTurns,
+            estimatedTokens = result.estimatedTokens
+        )
+        _handoffRequest.value = null
+
+        if (sendImmediately) {
+            if (req.initialFollowUp.isNotBlank() && effectiveFollowUp == req.initialFollowUp.trim()) {
+                clearDraft(source.id)
+            }
+            sendMessage(effectiveFollowUp)
+        } else {
+            setDraft(
+                targetConvId,
+                androidx.compose.ui.text.input.TextFieldValue(
+                    effectiveFollowUp,
+                    androidx.compose.ui.text.TextRange(effectiveFollowUp.length)
+                )
+            )
+            ai.intelli.ui.components.AppToastHelper.showToast(
+                L.chat.viewModel.handoffReadyInComposer(ai.intelli.data.homescreen.HomeIcons.agentLabel(targetAgent)),
+                ai.intelli.ui.components.ChatToastType.INFO
+            )
+        }
+    }
+
+    private fun buildHandoffDisplayLabel(sourceAgent: AgentKind, visibleFollowUp: String): String {
+        val prefix = L.chat.viewModel.continuedFromAgent(ai.intelli.data.homescreen.HomeIcons.agentLabel(sourceAgent))
+        val clean = visibleFollowUp.trim()
+        return if (clean.isNotBlank()) "$prefix: $clean" else prefix
+    }
 
     fun renameConversation(id: String, title: String) {
         when (agentOf(id)) {
@@ -2248,4 +2455,25 @@ private data class ExecutedToolResult(
     val exitCode: Int,
     val durationMs: Long,
     val status: String
+)
+
+data class HandoffRequestState(
+    val sourceConversation: Conversation,
+    val messages: List<ChatMessage>,
+    val isLoadingMessages: Boolean,
+    val loadError: String? = null,
+    val initialFollowUp: String = ""
+)
+
+data class PendingHandoff(
+    val targetConversationId: String,
+    val sourceAgent: AgentKind,
+    val sourceTitle: String,
+    val targetAgent: AgentKind,
+    val workspacePath: String?,
+    val handoffBody: String,
+    val selectedTurns: Int,
+    val totalTurns: Int,
+    val omittedTurns: Int,
+    val estimatedTokens: Int
 )

@@ -51,6 +51,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -1831,6 +1832,10 @@ fun ChatScreen(
                     viewModel.forkConversation(id)
                     scope.launch { drawerState.close() }
                 },
+                onHandoffConversation = { conv ->
+                    scope.launch { drawerState.close() }
+                    viewModel.requestHandoff(conv)
+                },
                 onTerminateInstance = { id ->
                     viewModel.terminateInstance(id)
                 },
@@ -2121,10 +2126,16 @@ fun ChatScreen(
                                 animationSpec = tween(250),
                                 label = "chat_title",
                                 modifier = Modifier.pointerInput(currentConv?.id, isChatStarted) {
-                                    detectTapGestures(onLongPress = {
-                                        val conv = currentConv
-                                        if (conv != null && isChatStarted && !conv.readOnly && !isInFloatingWindow) titleMenuOpen = true
-                                    })
+                                    detectTapGestures(
+                                        onTap = {
+                                            val conv = currentConv
+                                            if (conv != null && isChatStarted && !conv.readOnly && !isInFloatingWindow) titleMenuOpen = true
+                                        },
+                                        onLongPress = {
+                                            val conv = currentConv
+                                            if (conv != null && isChatStarted && !conv.readOnly && !isInFloatingWindow) titleMenuOpen = true
+                                        }
+                                    )
                                 }.semantics(mergeDescendants = true) {
                                     heading()
                                     if (canPinTitle) onLongClick(label = L.common.addToHomeScreen) { titleMenuOpen = true; true }
@@ -2140,6 +2151,16 @@ fun ChatScreen(
                                 )
                             }
                             DropdownMenu(expanded = titleMenuOpen, onDismissRequest = { titleMenuOpen = false }) {
+                                if (enabledAgents.size > 1 && messages.isNotEmpty() && currentConv != null && !currentConv.readOnly) {
+                                    DropdownMenuItem(
+                                        text = { Text(L.common.continueInAnotherAgent) },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(18.dp)) },
+                                        onClick = {
+                                            titleMenuOpen = false
+                                            viewModel.requestHandoff(currentConv)
+                                        }
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(L.common.addToHomeScreen) },
                                     leadingIcon = { Icon(Icons.Outlined.AppShortcut, null, modifier = Modifier.size(18.dp)) },
@@ -2282,7 +2303,10 @@ fun ChatScreen(
                                     expanded = statusMenuOpen,
                                     onDismiss = { statusMenuOpen = false },
                                     onOpenServerLogs = { showLocalServerOutputDialog = true },
-                                    onRestartServer = { ai.intelli.data.local.LocalServerManager.restartServer(context) }
+                                    onRestartServer = { ai.intelli.data.local.LocalServerManager.restartServer(context) },
+                                    onContinueInAnotherAgent = if (enabledAgents.size > 1 && isChatStarted && currentConv != null && !currentConv.readOnly) {
+                                        { viewModel.requestHandoff(currentConv) }
+                                    } else null
                                 )
                             }
                             // shortcut icons chosen in Settings > Appearance > Chat Header Icons (default: just New chat)
@@ -2576,6 +2600,11 @@ fun ChatScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(L.common.retry, fontSize = 13.5.sp)
                             }
+                            ai.intelli.ui.components.QuotaErrorHandoffButton(
+                                viewModel = viewModel,
+                                errorMessage = conversationError,
+                                currentConv = currentConv
+                            )
                         }
                     } else if (isExistingChat) {
                         ai.intelli.ui.components.ConversationLoadingSkeleton()
@@ -2739,7 +2768,10 @@ fun ChatScreen(
                         CompositionLocalProvider(
                             androidx.compose.ui.platform.LocalDensity provides customDensity,
                             ai.intelli.ui.components.LocalQuestionPanelActive provides true,
-                            ai.intelli.ui.components.LocalChatWebViewCache provides chatWebViewCache
+                            ai.intelli.ui.components.LocalChatWebViewCache provides chatWebViewCache,
+                            ai.intelli.ui.components.LocalOnContinueInAnotherAgent provides (
+                                if (enabledAgents.size > 1 && !isReadOnlyChat) ({ viewModel.requestHandoff() }) else null
+                            )
                         ) {
                                 // iOS-style vertical bounce at the top and bottom (also for a short chat that cannot scroll);
                                 // only this list: code blocks and other sideways scrollers keep Android's own edge effect
@@ -3438,6 +3470,8 @@ fun ChatScreen(
                 // a subagent's chat can only be read: a note instead of the input
                 if (isReadOnlyChat) {
                     ai.intelli.ui.claude.ReadOnlySubagentNote(currentConv?.subagentTypeName)
+                } else {
+                    ai.intelli.ui.components.PendingHandoffChip(viewModel = viewModel)
                 }
 
                 // Chat Input Bar with Bottom Model & Thinking Selector Pills (Claude Android Style)
@@ -3863,6 +3897,7 @@ fun ChatScreen(
     if (isApplyingAgents) {
         ai.intelli.ui.agents.AgentsApplyingDialog()
     }
+    ai.intelli.ui.components.CrossAgentHandoffSheetHost(viewModel = viewModel)
     if (showClaudeUsage) {
         ai.intelli.ui.claude.ClaudeUsageDialog(viewModel.claudeAccount, viewModel.claudeBackend) { showClaudeUsage = false }
     }

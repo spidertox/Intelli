@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.RocketLaunch
@@ -447,7 +448,8 @@ fun AgentStatusMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     onOpenServerLogs: () -> Unit,
-    onRestartServer: (() -> Unit)? = null
+    onRestartServer: (() -> Unit)? = null,
+    onContinueInAnotherAgent: (() -> Unit)? = null
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -475,6 +477,23 @@ fun AgentStatusMenu(
             Modifier.padding(top = 12.dp),
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
         )
+        if (onContinueInAnotherAgent != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) {
+                        onDismiss()
+                        onContinueInAnotherAgent()
+                    }
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.AutoMirrored.Filled.CallSplit, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(L.common.continueInAnotherAgent, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+            }
+        }
         Row(
             Modifier
                 .fillMaxWidth()

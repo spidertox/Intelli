@@ -142,7 +142,7 @@ class LocalChatBackend(
 
     private fun LocalChat.toConversation() = Conversation(
         id = id, title = title, modelId = modelId, sessionId = id, createdAt = createdAt, updatedAt = updatedAt,
-        agent = AgentKind.LOCAL, archived = archived
+        workspaceUri = workspaceUri, agent = AgentKind.LOCAL, archived = archived
     )
 
     /** Asks the bridge which models are downloaded. */
@@ -196,6 +196,14 @@ class LocalChatBackend(
         _conversationError.value = null
         _notice.value = null
         if (_status.value == null) refreshModels()
+    }
+
+    /** Keeps workspace association on a fresh unsent chat so chained handoffs can carry the folder onward. */
+    fun setWorkspaceOfNewChat(path: String) {
+        val conv = store.currentConversation.value ?: return
+        if (conv.agent != AgentKind.LOCAL || chat != null || path.isBlank()) return
+        val uri = if (path.startsWith("file://")) path else "file://$path"
+        store.currentConversation.value = conv.copy(workspaceUri = uri)
     }
 
     override fun selectConversation(id: String) {
@@ -332,10 +340,13 @@ class LocalChatBackend(
         }
         val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.LOCAL } ?: return
         store.attachments.value = emptyList()
+        val cleanTitleLine = ai.intelli.data.remote.PromptExpansion.collapse(text)
+            .lineSequence().firstOrNull { it.isNotBlank() }?.take(48)
         val base = chat ?: LocalChat(
             id = if (conv.id.startsWith(NEW_PREFIX)) CHAT_PREFIX + conv.id.removePrefix(NEW_PREFIX) else conv.id,
-            title = text.lineSequence().firstOrNull()?.take(48)?.takeIf { it.isNotBlank() } ?: L.agent.localChatBackend.image,
-            modelId = _selectedModelId.value
+            title = cleanTitleLine ?: L.agent.localChatBackend.image,
+            modelId = _selectedModelId.value,
+            workspaceUri = conv.workspaceUri
         )
         val withUser = base.copy(
             messages = base.messages + LocalMessage(id = UUID.randomUUID().toString(), role = "user", content = text),
@@ -631,7 +642,8 @@ class LocalChatBackend(
             synchronized(imageCache) { imageCache[p] } ?: runCatching { java.io.File(p).readBytes() }.getOrNull()
                 ?.let { LocalLlmEngine.encodeImage(it) }?.also { synchronized(imageCache) { imageCache[p] = it } }
         }
-        LocalLlmEngine.ChatMessage(m.role, m.content, images)
+        val content = if (m.role == "user") ai.intelli.data.remote.PromptExpansion.unwrapBody(m.content) else m.content
+        LocalLlmEngine.ChatMessage(m.role, content, images)
     }
 
     private fun systemPrompt(settings: LocalChatSettings, summary: String?): String =

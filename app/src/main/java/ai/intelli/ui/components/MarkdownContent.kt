@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
@@ -1536,6 +1537,32 @@ fun AgentErrorCard(
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) { Text(L.components.markdown.reconnectInSettings, fontSize = 12.5.sp) }
+            }
+
+            // Quota / rate-limit recovery: let the user hand off this chat to another enabled agent
+            val onHandoff = LocalOnContinueInAnotherAgent.current
+            if (onHandoff != null &&
+                ai.intelli.domain.handoff.CrossAgentHandoff.isQuotaOrRateLimitError(
+                    title = error.title,
+                    userMessage = error.userMessage,
+                    shortError = error.shortError,
+                    errorCode = error.errorCode
+                )
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onHandoff,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(L.common.continueInAnotherAgent, fontSize = 12.5.sp)
+                }
             }
 
             // Full Error / Stack Trace / JSON Accordion if present

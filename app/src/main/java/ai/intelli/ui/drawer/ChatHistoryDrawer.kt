@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.Add
@@ -125,6 +126,7 @@ fun ChatHistoryDrawer(
     onNewChat: () -> Unit,
     onDeleteConversation: (String) -> Unit,
     onForkConversation: (String) -> Unit = {},
+    onHandoffConversation: ((Conversation) -> Unit)? = null,
     onTerminateInstance: (String) -> Unit = {},
     onSearchQueryChange: (String) -> Unit = {},
     onOpenSettings: () -> Unit,
@@ -1155,6 +1157,7 @@ fun ChatHistoryDrawer(
                                             onSelectConversation(conv.id)
                                         },
                                         onForkConversation = onForkConversation,
+                                        onHandoffConversation = if (enabledAgents.size > 1) onHandoffConversation else null,
                                         onRequestDelete = { conversationToDelete = it },
                                         isPinned = item.depth == 0 && conv.id in pinnedIds,
                                         onTogglePin = if (item.depth == 0) {
@@ -1274,6 +1277,7 @@ fun ChatHistoryDrawer(
                                                 onSelectConversation(conv.id)
                                             },
                                             onForkConversation = onForkConversation,
+                                            onHandoffConversation = if (enabledAgents.size > 1) onHandoffConversation else null,
                                             onRequestDelete = { conversationToDelete = it },
                                             isPinned = item.depth == 0 && conv.id in pinnedIds,
                                             onTogglePin = if (item.depth == 0) {
@@ -1723,6 +1727,7 @@ private fun ChatHistoryItemRow(
     onToggleSubagents: (() -> Unit)? = null,
     onSelectConversation: (String) -> Unit,
     onForkConversation: (String) -> Unit,
+    onHandoffConversation: ((Conversation) -> Unit)? = null,
     onRequestDelete: (Conversation) -> Unit,
     onTerminateInstance: (ai.intelli.data.remote.AgyActiveInstance, String) -> Unit,
     /** Pinned to the top of the list: a small pin shows next to the time. */
@@ -2050,6 +2055,9 @@ private fun ChatHistoryItemRow(
             })
         }
         val more = buildList {
+            if (!conv.readOnly && onHandoffConversation != null) add(action(Icons.AutoMirrored.Filled.ArrowForward, L.common.continueInAnotherAgent, MaterialTheme.colorScheme.primary) {
+                onHandoffConversation(conv)
+            })
             if (!conv.readOnly) add(action(Icons.AutoMirrored.Filled.CallSplit, L.drawer.chatHistoryDrawer.forkConversation, ClaudeTerracotta) {
                 onForkConversation(conv.id)
             })

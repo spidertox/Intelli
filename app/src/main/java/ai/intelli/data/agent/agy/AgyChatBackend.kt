@@ -1268,6 +1268,24 @@ class AgyChatBackend(
         _conversationError.value = null
     }
 
+    /** Sets the workspace folder of the fresh chat (before the first prompt) without altering the global project. */
+    fun setWorkspaceOfNewChat(path: String) {
+        val conv = _currentConversation.value ?: return
+        if (conv.agent != AgentKind.AGY || _messages.value.isNotEmpty() || path.isBlank()) return
+        val uri = ai.intelli.data.remote.HostFileUri.of(path)
+        _currentConversation.value = conv.copy(workspaceUri = uri, cloudProjectId = null)
+        backendScope.launch {
+            val httpUrl = AuthPreferences.currentBridgeHttpUrl
+            val model = _selectedModelId.value.ifBlank { _availableModels.value.firstOrNull()?.id ?: "" }
+            agyBridgeService.prewarm(
+                conversationId = conv.id,
+                model = model,
+                workspaceDir = path,
+                httpBaseUrl = httpUrl
+            )
+        }
+    }
+
     override fun selectConversation(id: String) {
         Log.d("CHAT_OPEN_DEBUG", "👉 [ChatViewModel.selectConversation] id=$id, activeStreamId=$activeStreamConversationId, isLoading=${_isLoadingConversation.value}, msgCount=${_messages.value.size}")
         if (id == activeStreamConversationId && !_isLoadingConversation.value && _messages.value.isNotEmpty()) {

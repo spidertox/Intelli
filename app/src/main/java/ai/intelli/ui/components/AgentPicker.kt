@@ -129,7 +129,7 @@ val CenteredAbovePinnedLast: Arrangement.Vertical = object : Arrangement.Vertica
 }
 
 /** The letters on an agent's badge; On-device has a phone instead (no brand name to shorten). */
-private fun AgentKind.badgeLetters(): String? = when (this) {
+fun AgentKind.badgeLetters(): String? = when (this) {
     AgentKind.AGY -> "AGY"
     AgentKind.CLAUDE -> "CC"
     AgentKind.OPENCODE -> "OC"

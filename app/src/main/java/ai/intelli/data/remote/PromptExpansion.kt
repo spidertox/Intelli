@@ -17,10 +17,12 @@ object PromptExpansion {
     /** [jarvis]: the message goes to a Jarvis chat (the EGM commands then tell Jarvis to run the reviewers as task chats). */
     fun expand(text: String, jarvis: Boolean = false): String {
         if (!text.contains('/')) return text
+        val existingBlocks = if (text.contains("<$TAG ")) BLOCK.findAll(text).map { it.range }.toList() else emptyList()
         val out = StringBuilder()
         var last = 0
         for (match in TOKEN.findAll(text)) {
             if (match.range.first < last) continue
+            if (existingBlocks.any { match.range.first in it }) continue
             val token = match.groupValues[1]
             if (token.startsWith("plu:")) {
                 val parts = token.removePrefix("plu:").split(':')
@@ -91,6 +93,19 @@ object PromptExpansion {
 
     /** [body] goes to the model, the chat shows only [label] in its place (e.g. a one-line summary of Jarvis' events). */
     fun labeled(label: String, body: String) = block(label, body.replace("</$TAG>", "</$TAG\u2060>"))
+
+    /** Unwraps the model-facing body inside `<intelli-expansion>` blocks for backends that do not consume the wrapper tag. */
+    fun unwrapBody(text: String): String =
+        if (!text.contains("<$TAG ")) text else BLOCK.replace(text) { match ->
+            val raw = match.value
+            val startEnd = raw.indexOf('>')
+            val closeStart = raw.lastIndexOf("</$TAG>")
+            if (startEnd >= 0 && closeStart > startEnd) {
+                raw.substring(startEnd + 1, closeStart).replace("</$TAG\u2060>", "</$TAG>").trim()
+            } else {
+                ""
+            }
+        }
 
     private fun enabledPlugin(id: String): BrowserExtension? =
         BrowserExtensionManager.instance.extensions.firstOrNull { it.isEnabled && it.id.equals(id, ignoreCase = true) }

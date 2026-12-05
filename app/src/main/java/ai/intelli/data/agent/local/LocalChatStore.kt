@@ -36,6 +36,7 @@ data class LocalChat(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val archived: Boolean = false,
+    val workspaceUri: String = "",
     val messages: List<LocalMessage> = emptyList(),
     /** Tokens the model's conversation held after the last answer (0 = not known yet). */
     val lastTokens: Int = 0
