@@ -56,7 +56,7 @@ enum class AcpState(private val labelText: () -> String) {
 
 /**
  * Universal Agent Client Protocol (ACP) backend implementing [AgentChatBackend].
- * Connects via [AcpBridgeClient] to `/api/acp/*` on the Go bridge so any ACP stdio CLI
+ * Connects via [AcpBridgeClient] to `/api/acp/` endpoints on the Go bridge so any ACP stdio CLI
  * (Gemini CLI, Qwen Code, Kimi CLI, Goose, Copilot, Factory Droid, custom commands) works natively.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

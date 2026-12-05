@@ -108,7 +108,7 @@ sealed class AcpSocketEvent {
     data class Closed(val error: String?, val disabled: Boolean = false, val outdated: Boolean = false) : AcpSocketEvent()
 }
 
-/** HTTP + WebSocket client talking to `/api/acp/*` on Intelli's Go bridge. */
+/** HTTP + WebSocket client talking to `/api/acp/` endpoints on Intelli's Go bridge. */
 class AcpBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.instance) {
     private val jsonType = "application/json".toMediaType()
     private val client by lazy { bridge.client.newBuilder().readTimeout(180, TimeUnit.SECONDS).build() }

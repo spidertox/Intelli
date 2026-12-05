@@ -2172,13 +2172,13 @@ fun ChatScreen(
                                 )
                             }
                             DropdownMenu(expanded = titleMenuOpen, onDismissRequest = { titleMenuOpen = false }) {
-                                if (enabledAgents.size > 1 && messages.isNotEmpty() && currentConv != null && !currentConv.readOnly) {
+                                if (enabledAgents.size > 1 && messages.isNotEmpty() && currentConv?.readOnly == false) {
                                     DropdownMenuItem(
                                         text = { Text(L.common.continueInAnotherAgent) },
                                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(18.dp)) },
                                         onClick = {
                                             titleMenuOpen = false
-                                            viewModel.requestHandoff(currentConv)
+                                            currentConv?.let { viewModel.requestHandoff(it) }
                                         }
                                     )
                                 }
@@ -2325,8 +2325,8 @@ fun ChatScreen(
                                     onDismiss = { statusMenuOpen = false },
                                     onOpenServerLogs = { showLocalServerOutputDialog = true },
                                     onRestartServer = { ai.intelli.data.local.LocalServerManager.restartServer(context) },
-                                    onContinueInAnotherAgent = if (enabledAgents.size > 1 && isChatStarted && currentConv != null && !currentConv.readOnly) {
-                                        { viewModel.requestHandoff(currentConv) }
+                                    onContinueInAnotherAgent = if (enabledAgents.size > 1 && isChatStarted && currentConv?.readOnly == false) {
+                                        { currentConv?.let { viewModel.requestHandoff(it) } }
                                     } else null
                                 )
                             }
