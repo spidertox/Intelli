@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.intelli.data.agent.acp.AcpChatBackend
 import ai.intelli.data.agent.acp.AcpPendingRequest
+import ai.intelli.data.agent.acp.AcpProfile
 import ai.intelli.data.agent.acp.AcpState
 import ai.intelli.data.agent.opencode.a
 import ai.intelli.data.agent.opencode.o
@@ -61,6 +62,7 @@ import ai.intelli.data.agent.opencode.obj
 import ai.intelli.data.agent.opencode.str
 import ai.intelli.data.local.LocalServerManager
 import ai.intelli.data.local.LocalServerStatus
+import ai.intelli.data.local.LocalTerminalManager
 import ai.intelli.domain.model.AgentKind
 import ai.intelli.i18n.L
 import ai.intelli.ui.agents.AgentSetupPrompt
@@ -196,15 +198,26 @@ fun AcpControlsStrip(backend: AcpChatBackend, onOpenSettings: () -> Unit) {
             agent = AgentKind.ACP
         ) {
             profiles.filter { it.enabled }.forEach { profile ->
+                val statusTag = when {
+                    profile.compat_status == "mcp_only" -> L.acp.settings.mcpOnlyBadge
+                    profile.isIncompatible -> L.acp.settings.unsupportedBadge
+                    profile.installed -> L.acp.settings.installedBadge
+                    profile.isInstallable -> L.acp.settings.installableBadge
+                    else -> L.acp.settings.missingBadge
+                }
                 val detail = buildString {
                     append(profile.command)
                     if (profile.args.isNotEmpty()) append(" ${profile.args.joinToString(" ")}")
-                    append(if (profile.installed) " · ${L.acp.settings.installedBadge}" else " · ${L.acp.settings.missingBadge}")
+                    append(" · $statusTag")
                 }
                 PickerOption(
                     title = profile.name,
                     description = detail,
-                    color = if (profile.installed) AcpAccent else MaterialTheme.colorScheme.outline,
+                    color = when {
+                        profile.isIncompatible -> MaterialTheme.colorScheme.error
+                        profile.installed -> AcpAccent
+                        else -> MaterialTheme.colorScheme.outline
+                    },
                     selected = profile.id == selectedProfileId,
                     icon = Icons.Outlined.Hub,
                     onClick = {
@@ -361,16 +374,59 @@ fun acpEffectiveSlashCommands(base: List<ai.intelli.data.remote.SlashCommandItem
 fun acpHasPendingApprovalsOnScreen(): Boolean =
     ChatViewModelHolder.peek()?.acpBackend?.pendingApprovals?.collectAsState()?.value?.isNotEmpty() == true
 
-/** True when ACP agent can send prompts immediately. */
+/** Currently active ACP profile on screen, matching [AcpChatBackend.selectedProfileId]. */
 @Composable
-fun acpCanSendOnScreen(): Boolean = !acpStateOnScreen().isBlocking
+fun acpSelectedProfileOnScreen(): AcpProfile? {
+    val backend = ChatViewModelHolder.peek()?.acpBackend ?: return null
+    val profiles by backend.profiles.collectAsState()
+    val selectedId by backend.selectedProfileId.collectAsState()
+    return profiles.firstOrNull { it.id == selectedId }
+        ?: profiles.firstOrNull { it.installed && it.enabled }
+        ?: profiles.firstOrNull { it.enabled }
+}
+
+/** True when ACP agent can send prompts immediately (bridge up and selected profile is installed and compatible). */
+@Composable
+fun acpCanSendOnScreen(): Boolean {
+    if (acpStateOnScreen().isBlocking) return false
+    val selected = acpSelectedProfileOnScreen() ?: return false
+    return selected.installed && !selected.isIncompatible
+}
+
+/** True when the empty ACP chat screen should show a setup, install, login, or compatibility prompt card. */
+@Composable
+fun acpNeedsEmptyPromptOnScreen(): Boolean {
+    val backend = ChatViewModelHolder.peek()?.acpBackend ?: return true
+    val state by backend.state.collectAsState()
+    if (state != AcpState.READY) return true
+    val selected = acpSelectedProfileOnScreen() ?: return true
+    if (!selected.installed || selected.isIncompatible) return true
+    val errors by backend.profileErrors.collectAsState()
+    return errors[selected.id] != null
+}
 
 /** Offline / blocked hint string for ACP in ChatInputBar. */
 @Composable
 fun acpOfflineMessageOnScreen(): String = when (acpStateOnScreen()) {
-    AcpState.NOT_INSTALLED -> L.agent.acpChatBackend.noInstalledProfileHint
+    AcpState.NOT_INSTALLED -> {
+        val selected = acpSelectedProfileOnScreen()
+        when {
+            selected != null && selected.isIncompatible -> selected.compat_reason.ifBlank { L.acp.chatUi.selectedUnsupported(selected.name, selected.compat_status) }
+            selected != null -> L.acp.chatUi.selectedNotInstalled(selected.name)
+            else -> L.agent.acpChatBackend.noInstalledProfileHint
+        }
+    }
     AcpState.DISABLED -> L.agent.acpChatBackend.turnedOffOnTheServer
     AcpState.OUTDATED -> L.agent.acpChatBackend.serverUpdateNeeded
+    AcpState.READY -> {
+        val selected = acpSelectedProfileOnScreen()
+        when {
+            selected == null -> L.agent.acpChatBackend.noInstalledProfileHint
+            selected.isIncompatible -> selected.compat_reason.ifBlank { L.acp.chatUi.selectedUnsupported(selected.name, selected.compat_status) }
+            !selected.installed -> L.acp.chatUi.selectedNotInstalled(selected.name)
+            else -> L.agent.acpChatBackend.serverOffline
+        }
+    }
     else -> L.agent.acpChatBackend.serverOffline
 }
 
@@ -420,19 +476,123 @@ fun acpStatusEntryOnScreen(onShowLogs: () -> Unit = {}): AgentStatusEntry? {
     )
 }
 
-/** Zero-capture empty-chat setup card when no ACP CLI is ready yet. */
+/** Zero-capture empty-chat setup, install, terminal sign-in, and error prompt for ACP sessions. */
 @Composable
-fun AcpEmptyPromptOnScreen(onShowLogs: () -> Unit) {
+fun AcpEmptyPromptOnScreen(onShowLogs: () -> Unit, onOpenTerminal: () -> Unit = {}) {
+    val vm = ChatViewModelHolder.peek() ?: return
+    val backend = vm.acpBackend
     val entry = acpStatusEntryOnScreen(onShowLogs) ?: return
     val state = acpStateOnScreen()
+    val selected = acpSelectedProfileOnScreen()
+    val profileErrors by backend.profileErrors.collectAsState()
+    val installJob by backend.installJob.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    if (state != AcpState.READY && state != AcpState.NOT_INSTALLED) {
+        AgentSetupPrompt(
+            agent = AgentKind.ACP,
+            title = entry.label,
+            message = entry.detail ?: L.agent.acpChatBackend.noInstalledProfileHint,
+            statusColor = entry.color,
+            actionLabel = entry.action?.label ?: L.common.setUp,
+            onAction = { entry.action?.onClick?.invoke() ?: openAcpSettings() },
+            secondaryLabel = if (state == AcpState.CHECKING) null else L.common.serverLogs,
+            onSecondary = onShowLogs
+        )
+        return
+    }
+
+    if (selected == null) {
+        AgentSetupPrompt(
+            agent = AgentKind.ACP,
+            title = entry.label,
+            message = entry.detail ?: L.agent.acpChatBackend.noInstalledProfileHint,
+            statusColor = entry.color,
+            actionLabel = L.acp.chatUi.openAcpSettings,
+            onAction = ::openAcpSettings,
+            secondaryLabel = L.common.serverLogs,
+            onSecondary = onShowLogs
+        )
+        return
+    }
+
+    val startErr = profileErrors[selected.id]
+    if (startErr != null) {
+        val needsAuth = startErr.contains("login", ignoreCase = true) ||
+            startErr.contains("auth", ignoreCase = true) ||
+            startErr.contains("-32000")
+        AgentSetupPrompt(
+            agent = AgentKind.ACP,
+            title = L.acp.chatUi.startupErrorTitle(selected.name),
+            message = startErr,
+            statusColor = MaterialTheme.colorScheme.error,
+            actionLabel = if (needsAuth && selected.login_command.isNotBlank()) L.acp.chatUi.loginRequiredAction else L.acp.chatUi.openAcpSettings,
+            onAction = {
+                if (needsAuth && selected.login_command.isNotBlank()) {
+                    backend.clearProfileError(selected.id)
+                    LocalTerminalManager.createNewSession(context, initialCommand = selected.login_command, sessionTitle = selected.name)
+                    onOpenTerminal()
+                } else {
+                    openAcpSettings()
+                }
+            },
+            secondaryLabel = if (needsAuth && selected.login_command.isNotBlank()) L.acp.chatUi.openAcpSettings else L.common.serverLogs,
+            onSecondary = {
+                if (needsAuth && selected.login_command.isNotBlank()) openAcpSettings() else onShowLogs()
+            }
+        )
+        return
+    }
+
+    if (installJob?.running == true && installJob?.profile_id == selected.id) {
+        val tail = installJob?.log.orEmpty().trim().lines().takeLast(4).joinToString("\n").ifBlank { L.common.installing }
+        AgentSetupPrompt(
+            agent = AgentKind.ACP,
+            title = L.acp.settings.installJobStatus(selected.name, L.common.installing),
+            message = tail,
+            statusColor = AcpAccent,
+            actionLabel = L.acp.chatUi.openAcpSettings,
+            onAction = ::openAcpSettings
+        )
+        return
+    }
+
+    if (selected.isIncompatible) {
+        AgentSetupPrompt(
+            agent = AgentKind.ACP,
+            title = L.acp.chatUi.selectedNotInstalled(selected.name),
+            message = L.acp.chatUi.selectedUnsupported(selected.name, selected.compat_reason.ifBlank { selected.compat_status }),
+            statusColor = MaterialTheme.colorScheme.error,
+            actionLabel = L.acp.chatUi.openAcpSettings,
+            onAction = ::openAcpSettings,
+            secondaryLabel = L.common.serverLogs,
+            onSecondary = onShowLogs
+        )
+        return
+    }
+
+    if (!selected.installed && selected.isInstallable) {
+        AgentSetupPrompt(
+            agent = AgentKind.ACP,
+            title = L.acp.chatUi.selectedNotInstalled(selected.name),
+            message = selected.compat_reason.ifBlank { L.acp.chatUi.switchOrConfigureHint },
+            statusColor = AcpAccent,
+            actionLabel = L.acp.chatUi.installNow(selected.name),
+            onAction = { backend.startInstall(selected) },
+            secondaryLabel = L.acp.chatUi.openAcpSettings,
+            onSecondary = ::openAcpSettings
+        )
+        return
+    }
+
     AgentSetupPrompt(
         agent = AgentKind.ACP,
-        title = entry.label,
-        message = entry.detail ?: L.agent.acpChatBackend.noInstalledProfileHint,
+        title = L.acp.chatUi.selectedNotInstalled(selected.name),
+        message = selected.compat_reason.ifBlank { L.agent.acpChatBackend.noInstalledProfileHint },
         statusColor = entry.color,
-        actionLabel = entry.action?.label ?: L.common.setUp,
-        onAction = { entry.action?.onClick?.invoke() ?: openAcpSettings() },
-        secondaryLabel = if (state == AcpState.CHECKING) null else L.common.serverLogs,
+        actionLabel = L.acp.chatUi.openAcpSettings,
+        onAction = ::openAcpSettings,
+        secondaryLabel = L.common.serverLogs,
         onSecondary = onShowLogs
     )
 }

@@ -122,6 +122,12 @@ class AcpChatBackend(
     private val _pendingApprovals = MutableStateFlow<List<AcpPendingRequest>>(emptyList())
     val pendingApprovals: StateFlow<List<AcpPendingRequest>> = _pendingApprovals.asStateFlow()
 
+    private val _profileErrors = MutableStateFlow<Map<String, String>>(emptyMap())
+    val profileErrors: StateFlow<Map<String, String>> = _profileErrors.asStateFlow()
+
+    private val _installJob = MutableStateFlow<AcpInstallJob?>(null)
+    val installJob: StateFlow<AcpInstallJob?> = _installJob.asStateFlow()
+
     private val _toasts = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toasts: SharedFlow<String> = _toasts
 
@@ -131,6 +137,7 @@ class AcpChatBackend(
     private var transcript = AcpTranscript()
     private val shadows = HashMap<String, AcpTranscript>()
     private val loadedInRuntime = HashSet<String>()
+    private val runtimeSessionIds = HashMap<String, String>()
     private val runningSessions = HashSet<String>()
     private val localSessions = LinkedHashMap<String, Conversation>()
     private var lastServerList: List<Conversation> = emptyList()
@@ -141,6 +148,7 @@ class AcpChatBackend(
     private var loopJob: Job? = null
     private var eventsJob: Job? = null
     private var emitJob: Job? = null
+    private var installPollJob: Job? = null
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -174,6 +182,7 @@ class AcpChatBackend(
     }
 
     override fun retryConnections() {
+        _profileErrors.value = emptyMap()
         backendScope.launch {
             refreshStatus()
             refreshSessions()
@@ -182,16 +191,24 @@ class AcpChatBackend(
     }
 
     override fun onAppForegrounded() {
+        _profileErrors.value = emptyMap()
         backendScope.launch {
             refreshStatus()
             refreshSessions()
         }
     }
 
+    fun clearProfileError(profileId: String) {
+        _profileErrors.value = _profileErrors.value - profileId
+    }
+
     suspend fun refreshStatus() {
         client.status().onSuccess { s ->
             _status.value = s
             _profiles.value = s.profiles
+            // Drop any stale profile error once that profile becomes healthy or disappears.
+            val byId = s.profiles.associateBy { it.id }
+            _profileErrors.value = _profileErrors.value.filterKeys { pid -> pid in byId }
             val chosen = _selectedProfileId.value.takeIf { id ->
                 id.isNotBlank() && s.profiles.any { it.id == id && it.enabled }
             } ?: s.profiles.firstOrNull { it.installed && it.enabled }?.id
@@ -215,6 +232,55 @@ class AcpChatBackend(
                 err is AcpUnavailableException && err.disabled -> AcpState.DISABLED
                 err.isBridgeUnreachable() -> AcpState.OFFLINE
                 else -> AcpState.ERROR
+            }
+        }
+    }
+
+    fun refreshInstallJob() {
+        backendScope.launch {
+            client.installJob().onSuccess { job ->
+                _installJob.value = job
+                if (job?.running == true && installPollJob?.isActive != true) {
+                    pollInstallJob()
+                }
+            }
+        }
+    }
+
+    fun startInstall(profile: AcpProfile) {
+        backendScope.launch {
+            _profileErrors.value = _profileErrors.value - profile.id
+            client.installProfile(profile).onSuccess { job ->
+                _installJob.value = job
+                pollInstallJob()
+            }.onFailure { err ->
+                val msg = err.message ?: "Could not start install"
+                _profileErrors.value = _profileErrors.value + (profile.id to msg)
+                _toasts.tryEmit(msg)
+            }
+        }
+    }
+
+    private fun pollInstallJob() {
+        installPollJob?.cancel()
+        installPollJob = backendScope.launch {
+            while (isActive) {
+                delay(900)
+                val job = client.installJob().getOrNull() ?: break
+                _installJob.value = job
+                if (!job.running) {
+                    refreshStatus()
+                    if (job.exit_code == 0 && job.profile_id.isNotBlank()) {
+                        _profileErrors.value = _profileErrors.value - job.profile_id
+                        _toasts.tryEmit("${job.profile_id} installed")
+                    } else if (job.exit_code != null && job.exit_code != 0) {
+                        val lastErr = job.log.lines().lastOrNull { it.isNotBlank() } ?: "Install failed"
+                        if (job.profile_id.isNotBlank()) {
+                            _profileErrors.value = _profileErrors.value + (job.profile_id to lastErr)
+                        }
+                    }
+                    break
+                }
             }
         }
     }
@@ -316,8 +382,13 @@ class AcpChatBackend(
     }
 
     private fun handleSessionUpdate(sid: String?, params: JsonObject) {
-        if (sid != null && sid != attachedId) {
-            shadows[sid]?.applyUpdate(params)
+        val canonicalSid = if (sid == null) {
+            null
+        } else {
+            runtimeSessionIds.entries.firstOrNull { it.value == sid }?.key ?: sid
+        }
+        if (canonicalSid != null && canonicalSid != attachedId) {
+            shadows[canonicalSid]?.applyUpdate(params)
             return
         }
         val changed = transcript.applyUpdate(params)
@@ -453,12 +524,19 @@ class AcpChatBackend(
             _profiles.value.firstOrNull { it.installed && it.enabled }?.id.orEmpty()
         }
         val profile = _profiles.value.find { it.id == profileId }
-        if (profileId.isBlank() || profile == null || !profile.installed) {
-            val hint = L.agent.acpChatBackend.noInstalledProfileHint
-            _conversationError.value = hint
+        if (profileId.isBlank() || profile == null || !profile.installed ||
+            profile.compat_status == "unsupported" || profile.compat_status == "mcp_only"
+        ) {
+            val hint = profile?.compat_reason?.takeIf { it.isNotBlank() }
+                ?: L.agent.acpChatBackend.noInstalledProfileHint
+            if (profileId.isNotBlank()) {
+                _profileErrors.value = _profileErrors.value + (profileId to hint)
+            }
+            if (!conv.id.startsWith(NEW_PREFIX)) _conversationError.value = hint
             _toasts.tryEmit(hint)
             return
         }
+        _profileErrors.value = _profileErrors.value - profileId
         store.attachments.value = emptyList()
         val text = content.trim()
         val cleanTitle = if (conv.title == "New Chat" || conv.title.isBlank()) {
@@ -480,6 +558,7 @@ class AcpChatBackend(
             )
 
             // Create ACP session on the first message of a new chat.
+            var rpcSessionId = runtimeSessionIds[workingConv.id] ?: workingConv.id
             if (workingConv.id.startsWith(NEW_PREFIX)) {
                 val initRes = client.rpc(
                     profileId,
@@ -492,12 +571,13 @@ class AcpChatBackend(
                 if (initRes.isFailure) {
                     _isStreaming.value = false
                     val err = initRes.exceptionOrNull()?.message ?: L.agent.acpChatBackend.failedToStartSession
-                    _conversationError.value = err
+                    _profileErrors.value = _profileErrors.value + (profileId to err)
                     _toasts.tryEmit(err)
                     return@launch
                 }
                 val newObj = initRes.getOrNull()?.obj() ?: JsonObject(emptyMap())
                 val realId = newObj.str("sessionId")?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+                rpcSessionId = realId
                 workingConv = workingConv.copy(id = realId, sessionId = realId)
                 attachedId = realId
                 wantedId = realId
@@ -514,20 +594,59 @@ class AcpChatBackend(
                 if (attachedId != workingConv.id) {
                     attachedId = workingConv.id
                 }
-                // Warm up native session state in case the process restarted.
-                client.rpc(
+                // Warm up native session state after process restart; fall back to a fresh runtime session if the agent
+                // doesn't support `session/load` or forgot its in-memory sessions.
+                val loadRes = client.rpc(
                     profileId,
                     "session/load",
                     buildJsonObject {
-                        put("sessionId", workingConv.id)
+                        put("sessionId", rpcSessionId)
                         put("cwd", wsPath)
                         put("mcpServers", JsonArray(emptyList()))
                     }
-                ).onSuccess { res ->
-                    res.obj()?.let { transcript.applySessionSetup(it) }
+                )
+                if (loadRes.isSuccess) {
+                    loadRes.getOrNull()?.obj()?.let { transcript.applySessionSetup(it) }
                     syncMetaFromTranscript()
+                    loadedInRuntime.add(workingConv.id)
+                } else {
+                    val loadErr = loadRes.exceptionOrNull()
+                    val code = (loadErr as? AcpRpcException)?.code
+                    val msgLow = (loadErr?.message ?: "").lowercase()
+                    val missingSession = code == -32601 || code == -32001 || code == -32004 ||
+                        msgLow.contains("method not found") || msgLow.contains("not found") || msgLow.contains("unknown session")
+                    if (missingSession) {
+                        val fallbackRes = client.rpc(
+                            profileId,
+                            "session/new",
+                            buildJsonObject {
+                                put("cwd", wsPath)
+                                put("mcpServers", JsonArray(emptyList()))
+                            }
+                        )
+                        if (fallbackRes.isFailure) {
+                            _isStreaming.value = false
+                            val err = fallbackRes.exceptionOrNull()?.message ?: L.agent.acpChatBackend.failedToStartSession
+                            _profileErrors.value = _profileErrors.value + (profileId to err)
+                            _toasts.tryEmit(err)
+                            return@launch
+                        }
+                        val newObj = fallbackRes.getOrNull()?.obj() ?: JsonObject(emptyMap())
+                        val freshSid = newObj.str("sessionId")?.takeIf { it.isNotBlank() } ?: workingConv.id
+                        runtimeSessionIds[workingConv.id] = freshSid
+                        rpcSessionId = freshSid
+                        transcript.applySessionSetup(newObj)
+                        syncMetaFromTranscript()
+                        applyPendingSessionChoices(profileId, freshSid)
+                        loadedInRuntime.add(workingConv.id)
+                    } else {
+                        _isStreaming.value = false
+                        val err = loadErr?.message ?: L.agent.acpChatBackend.failedToStartSession
+                        _profileErrors.value = _profileErrors.value + (profileId to err)
+                        _toasts.tryEmit(err)
+                        return@launch
+                    }
                 }
-                loadedInRuntime.add(workingConv.id)
             }
 
             localSessions[workingConv.id] = workingConv
@@ -559,7 +678,7 @@ class AcpChatBackend(
                 profileId = profileId,
                 method = "session/prompt",
                 params = buildJsonObject {
-                    put("sessionId", workingConv.id)
+                    put("sessionId", rpcSessionId)
                     put("prompt", promptBlocks)
                 },
                 timeoutMs = 15 * 60_000L
@@ -647,8 +766,9 @@ class AcpChatBackend(
         val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.ACP } ?: return
         val profileId = conv.acpProfileId ?: _selectedProfileId.value
         if (profileId.isBlank() || conv.id.startsWith(NEW_PREFIX)) return
+        val sid = runtimeSessionIds[conv.id] ?: conv.id
         backendScope.launch {
-            client.rpc(profileId, "session/cancel", buildJsonObject { put("sessionId", conv.id) })
+            client.rpc(profileId, "session/cancel", buildJsonObject { put("sessionId", sid) })
         }
     }
 
@@ -704,6 +824,7 @@ class AcpChatBackend(
     }
 
     suspend fun loadMessages(id: String): List<ChatMessage> {
+        if (id.startsWith(NEW_PREFIX)) return emptyList()
         if (id == attachedId && transcript.toChatMessages().isNotEmpty()) return transcript.toChatMessages()
         val rec = client.getSession(id).getOrNull() ?: return emptyList()
         return rec.messages.mapNotNull { el ->
@@ -762,6 +883,8 @@ class AcpChatBackend(
     fun selectProfile(profileId: String) {
         _selectedProfileId.value = profileId
         prefs.setProfileId(profileId)
+        _conversationError.value = null
+        _profileErrors.value = _profileErrors.value - profileId
         _availableModels.value = emptyList()
         _modes.value = emptyList()
         _selectedModelId.value = prefs.modelFor(profileId)
@@ -769,9 +892,14 @@ class AcpChatBackend(
         val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.ACP } ?: return
         if (conv.id.startsWith(NEW_PREFIX)) {
             store.currentConversation.value = conv.copy(acpProfileId = profileId, modelId = _selectedModelId.value)
-            backendScope.launch {
-                // Best-effort warm up so advertised models/modes appear before sending.
-                client.startProfile(profileId)
+            val prof = _profiles.value.find { it.id == profileId }
+            if (prof?.installed == true && prof.compat_status !in setOf("unsupported", "mcp_only")) {
+                backendScope.launch {
+                    client.startProfile(profileId).onFailure { err ->
+                        val msg = err.message ?: L.agent.acpChatBackend.failedToStartSession
+                        _profileErrors.value = _profileErrors.value + (profileId to msg)
+                    }
+                }
             }
         }
     }
@@ -783,15 +911,16 @@ class AcpChatBackend(
         val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.ACP } ?: return
         store.currentConversation.value = conv.copy(modelId = modelId)
         if (!conv.id.startsWith(NEW_PREFIX) && profId.isNotBlank()) {
+            val sid = runtimeSessionIds[conv.id] ?: conv.id
             backendScope.launch {
                 val cfgId = transcript.modelConfigId
                 if (cfgId != null) {
                     client.rpc(profId, "session/set_config_option", buildJsonObject {
-                        put("sessionId", conv.id); put("configId", cfgId); put("value", modelId)
+                        put("sessionId", sid); put("configId", cfgId); put("value", modelId)
                     })
                 } else {
                     client.rpc(profId, "session/set_model", buildJsonObject {
-                        put("sessionId", conv.id); put("modelId", modelId)
+                        put("sessionId", sid); put("modelId", modelId)
                     })
                 }
             }
@@ -804,15 +933,16 @@ class AcpChatBackend(
         if (profId.isNotBlank()) prefs.setModeFor(profId, modeId)
         val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.ACP } ?: return
         if (!conv.id.startsWith(NEW_PREFIX) && profId.isNotBlank()) {
+            val sid = runtimeSessionIds[conv.id] ?: conv.id
             backendScope.launch {
                 val cfgId = transcript.modeConfigId
                 if (cfgId != null) {
                     client.rpc(profId, "session/set_config_option", buildJsonObject {
-                        put("sessionId", conv.id); put("configId", cfgId); put("value", modeId)
+                        put("sessionId", sid); put("configId", cfgId); put("value", modeId)
                     })
                 } else {
                     client.rpc(profId, "session/set_mode", buildJsonObject {
-                        put("sessionId", conv.id); put("modeId", modeId)
+                        put("sessionId", sid); put("modeId", modeId)
                     })
                 }
             }
@@ -823,7 +953,13 @@ class AcpChatBackend(
         val profId = _selectedProfileId.value
         backendScope.launch {
             refreshStatus()
-            if (profId.isNotBlank()) client.startProfile(profId)
+            val prof = _profiles.value.find { it.id == profId }
+            if (profId.isNotBlank() && prof?.installed == true) {
+                client.startProfile(profId).onFailure { err ->
+                    val msg = err.message ?: L.agent.acpChatBackend.failedToStartSession
+                    _profileErrors.value = _profileErrors.value + (profId to msg)
+                }
+            }
         }
     }
 

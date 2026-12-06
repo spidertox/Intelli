@@ -100,12 +100,27 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "agents": items})
+	case path == "/install/job" && r.Method == http.MethodGet:
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "job": m.InstallJobSnapshot()})
+	case path == "/install" && r.Method == http.MethodPost:
+		var prof AgentProfile
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&prof); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]interface{}{"success": false, "error": err.Error()})
+			return
+		}
+		snap, err := m.StartInstall(prof)
+		if err != nil {
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "job": snap})
 	case path == "/probe" && r.Method == http.MethodPost:
 		var req struct {
-			ProfileID string            `json:"profile_id"`
-			Command   string            `json:"command"`
-			Args      []string          `json:"args"`
-			Env       map[string]string `json:"env"`
+			ProfileID   string            `json:"profile_id"`
+			Command     string            `json:"command"`
+			Args        []string          `json:"args"`
+			Env         map[string]string `json:"env"`
+			ArchiveCmd  string            `json:"archive_cmd"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]interface{}{"success": false, "error": err.Error()})
@@ -120,7 +135,11 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else {
-			prof = AgentProfile{ID: "probe", Name: req.Command, Command: req.Command, Args: req.Args, Env: req.Env}
+			id := req.ProfileID
+			if id == "" {
+				id = "probe"
+			}
+			prof = AgentProfile{ID: id, Name: req.Command, Command: req.Command, Args: req.Args, Env: req.Env, ArchiveCmd: req.ArchiveCmd}
 		}
 		res := m.Probe(r.Context(), prof)
 		writeJSON(w, http.StatusOK, res)

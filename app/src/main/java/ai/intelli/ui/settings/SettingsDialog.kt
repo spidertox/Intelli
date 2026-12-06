@@ -666,7 +666,12 @@ fun SettingsDialog(
 
                     SettingsSection.LOCAL -> ai.intelli.ui.local.LocalAgentSettingsScreen()
 
-                    SettingsSection.ACP -> ai.intelli.ui.acp.AcpSettingsScreen()
+                    SettingsSection.ACP -> ai.intelli.ui.acp.AcpSettingsScreen(
+                        onOpenTerminal = {
+                            onOpenLocalTerminal()
+                            onDismiss()
+                        }
+                    )
 
                     SettingsSection.PROJECT_CHECKPOINTS -> ai.intelli.ui.checkpoint.ProjectCheckpointsScreen()
 

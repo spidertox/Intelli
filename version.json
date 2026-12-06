@@ -1,11 +1,11 @@
 {
-  "version_code": 153,
-  "version_name": "2.0.8",
+  "version_code": 154,
+  "version_name": "2.0.9",
   "min_supported_version_code": 2,
   "changelog": [
-    "Added ACP Universal Agent Adapter: run Gemini CLI, Qwen Code, Kimi CLI, Goose, GitHub Copilot CLI, Factory Droid, OpenHands, ACP Registry agents, or any custom ACP stdio CLI from one unified interface (Settings → ACP Agents)",
-    "Added Cross-Agent Handoff: continue chats across Antigravity, Claude Code, Codex, OpenCode, ACP Agents, and On-device models with budgeted transcript summaries and preserved workspace on quota limits or manually from the chat drawer",
-    "Includes all v2.0.7 updates: MCP OAuth sign-in, wallpaper themes & Theme MCP, On-device GPU models, Network Interceptor, unified agent backups, and improved tool & diff cards"
+    "Fixed ACP Agents on Android: added bundled glibc loader wrapper in the ACP bridge, OpenCode (ACP) preset, updated Gemini CLI (--acp) & Qwen Code presets, and 1-tap npm/binary installers with terminal sign-in",
+    "Improved ACP Registry & diagnostics: removed 30-item cap, selected platform-matched Linux ARM64/x86_64 binaries instead of incompatible desktop npx wrappers, surfaced EBADPLATFORM / MCP-only warnings accurately, fixed slow probe hangs on crashed CLIs, and fixed unsaved acp-new-* 404s",
+    "Improved ACP empty-chat UX: replaced misleading 'Unable to load chat' errors on new ACP chats with actionable Install, Sign in in Terminal, and ACP Settings prompts"
   ],
   "is_critical": false
 }

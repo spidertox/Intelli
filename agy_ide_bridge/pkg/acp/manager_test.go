@@ -1,10 +1,17 @@
 package acp
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -164,4 +171,142 @@ func TestClientFSPathBoundary(t *testing.T) {
 func jsonStringLiteral(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
+}
+
+func TestProbeExitsFastOnProcessCrash(t *testing.T) {
+	home := t.TempDir()
+	ws := t.TempDir()
+	mgr := NewManager(home, ws)
+	defer mgr.StopAll()
+
+	start := time.Now()
+	res := mgr.Probe(context.Background(), AgentProfile{
+		ID:      "crash-fast",
+		Name:    "Crash Fast",
+		Command: "sh",
+		Args:    []string{"-c", "echo 'EBADPLATFORM boom' >&2; exit 1"},
+	})
+	elapsed := time.Since(start)
+	if res.Success {
+		t.Fatalf("expected Probe to fail on crashed process")
+	}
+	if elapsed > 5*time.Second {
+		t.Fatalf("Probe hung too long on process crash: %v", elapsed)
+	}
+	joined := strings.Join(res.Logs, "\n")
+	if !strings.Contains(joined, "EBADPLATFORM boom") {
+		t.Fatalf("expected stderr log in ProbeResult, got error=%q logs=%v", res.Error, res.Logs)
+	}
+}
+
+func TestCompatAndRegistryHelpers(t *testing.T) {
+	home := t.TempDir()
+	opencodeDir := filepath.Join(home, ".opencode", "bin")
+	if err := os.MkdirAll(opencodeDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	fakeOC := filepath.Join(opencodeDir, "opencode")
+	if err := os.WriteFile(fakeOC, []byte("#!/bin/sh\necho ok\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if got := ResolveExecutable("opencode", home); got != fakeOC {
+		t.Fatalf("expected %s, got %q", fakeOC, got)
+	}
+
+	bins := map[string]registryBinaryDist{
+		"darwin-aarch64": {Cmd: "./mac-bin", Archive: "https://example.com/mac.tar.gz"},
+		"linux-aarch64":  {Cmd: "./linux-arm", Archive: "https://example.com/arm64.tar.gz"},
+		"linux-x86_64":   {Cmd: "./linux-x64", Archive: "https://example.com/x64.tar.gz"},
+	}
+	if b, ok := selectPlatformBinary(bins, "android", "arm64"); !ok || b.Cmd != "./linux-arm" {
+		t.Fatalf("expected linux-aarch64 match on android/arm64, got %+v ok=%v", b, ok)
+	}
+	if _, ok := selectPlatformBinary(map[string]registryBinaryDist{"linux-x86_64": {Cmd: "./x64"}}, "android", "arm64"); ok {
+		t.Fatalf("expected x86_64-only binary to not match android/arm64")
+	}
+
+	st, _ := assessNpmCompatibility(home, "agoragentic-mcp@1.3.0", false)
+	if st != "mcp_only" {
+		t.Fatalf("expected agoragentic-mcp to be mcp_only, got %s", st)
+	}
+	st2, _ := assessNpmCompatibility(home, "@google/gemini-cli@0.72.0", false)
+	if st2 != "installable" {
+		t.Fatalf("expected gemini-cli to be installable, got %s", st2)
+	}
+	if runtime.GOOS == "android" {
+		st3, _ := assessNpmCompatibility(home, "@xai-official/grok@1.0.105", false)
+		if st3 != "unsupported" {
+			t.Fatalf("expected grok to be unsupported on android, got %s", st3)
+		}
+	}
+
+	stripped := stripNpxArgs([]string{"-y", "@kilocode/cli@7.8.32", "acp"}, "@kilocode/cli@7.8.32")
+	if len(stripped) != 1 || stripped[0] != "acp" {
+		t.Fatalf("unexpected stripNpxArgs result: %v", stripped)
+	}
+}
+
+func TestInstallBinaryArchiveTarGz(t *testing.T) {
+	scriptBody := []byte("#!/usr/bin/env python3\nimport json, sys\nfor l in sys.stdin:\n    m=json.loads(l)\n    if m.get('method')=='initialize':\n        print(json.dumps({'jsonrpc':'2.0','id':m['id'],'result':{'protocolVersion':1,'agentInfo':{'name':'tar-mock','version':'1.0'}}}), flush=True)\n")
+	var buf bytes.Buffer
+	gw := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gw)
+	if err := tw.WriteHeader(&tar.Header{Name: "mock-acp", Mode: 0755, Size: int64(len(scriptBody))}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write(scriptBody); err != nil {
+		t.Fatal(err)
+	}
+	_ = tw.Close()
+	_ = gw.Close()
+	tarBytes := buf.Bytes()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/gzip")
+		_, _ = w.Write(tarBytes)
+	}))
+	defer srv.Close()
+
+	home := t.TempDir()
+	ws := t.TempDir()
+	mgr := NewManager(home, ws)
+	defer mgr.StopAll()
+
+	_, err := mgr.StartInstall(AgentProfile{
+		ID:          "mock-tar",
+		Name:        "Mock Tar ACP",
+		Command:     "npx",
+		Args:        []string{"-y", "@example/mock-tar@1.0.0", "acp"},
+		InstallType: "binary",
+		ArchiveURL:  srv.URL + "/mock-tar-linux-arm64.tar.gz",
+		ArchiveCmd:  "./mock-acp",
+		Enabled:     true,
+	})
+	if err != nil {
+		t.Fatalf("StartInstall failed: %v", err)
+	}
+
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		snap, ok := mgr.InstallJobSnapshot().(map[string]interface{})
+		if ok && snap["running"] == false {
+			if ec, ok := snap["exit_code"].(*int); ok && ec != nil && *ec != 0 {
+				t.Fatalf("install failed: %v", snap["log"])
+			}
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	prof, ok := mgr.Profiles.Get("mock-tar")
+	if !ok || !prof.Installed {
+		t.Fatalf("expected mock-tar installed after StartInstall, got %+v", prof)
+	}
+	if len(prof.Args) != 1 || prof.Args[0] != "acp" {
+		t.Fatalf("expected stripped args [acp], got %v", prof.Args)
+	}
+	probe := mgr.Probe(context.Background(), prof)
+	if !probe.Success || probe.ProtocolVersion != 1 {
+		t.Fatalf("Probe on installed archive failed: %+v", probe)
+	}
 }

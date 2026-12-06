@@ -10,6 +10,7 @@ package acp
 import (
 	"bufio"
 	"context"
+	"debug/elf"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -24,12 +26,13 @@ import (
 )
 
 const (
-	startTimeout      = 45 * time.Second
+	startTimeout      = 60 * time.Second
+	probeTimeout      = 60 * time.Second
 	maxBufferedEvents = 20000
 	maxBufferedBytes  = 48 << 20
 	clientName        = "intelli"
 	clientTitle       = "Intelli"
-	clientVersion     = "2.0.8"
+	clientVersion     = "2.0.9"
 )
 
 var appHandledRequests = map[string]bool{
@@ -85,11 +88,31 @@ type profileProc struct {
 	writeMu   sync.Mutex
 	exited    chan struct{}
 
-	mu       sync.Mutex
-	nextID   int64
-	calls    map[int64]chan rpcResult
-	initInfo json.RawMessage
-	started  time.Time
+	mu         sync.Mutex
+	nextID     int64
+	calls      map[int64]chan rpcResult
+	initInfo   json.RawMessage
+	started    time.Time
+	stderrLogs []string
+}
+
+func (p *profileProc) appendStderr(line string) {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return
+	}
+	p.mu.Lock()
+	p.stderrLogs = append(p.stderrLogs, line)
+	if len(p.stderrLogs) > 20 {
+		p.stderrLogs = p.stderrLogs[len(p.stderrLogs)-20:]
+	}
+	p.mu.Unlock()
+}
+
+func (p *profileProc) getStderr() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]string(nil), p.stderrLogs...)
 }
 
 func (p *profileProc) alive() bool {
@@ -136,6 +159,9 @@ type Manager struct {
 
 	fs    *ClientFS
 	terms *TerminalHost
+
+	jobMu sync.Mutex
+	job   *InstallJob
 }
 
 func NewManager(homeDir, workspaceDir string) *Manager {
@@ -195,38 +221,126 @@ func (m *Manager) RunningProfiles() map[string]json.RawMessage {
 	return out
 }
 
+// glibcInterp reports whether bin is a dynamically-linked ELF executable requiring ld-linux.
+func glibcInterp(bin string) bool {
+	f, err := elf.Open(bin)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	for _, p := range f.Progs {
+		if p.Type == elf.PT_INTERP {
+			buf := make([]byte, p.Filesz)
+			if _, err := p.ReadAt(buf, 0); err == nil {
+				return strings.Contains(string(buf), "ld-linux")
+			}
+		}
+	}
+	return false
+}
+
+func buildChildEnv(homeDir string, extraEnv map[string]string, stripPreload bool, ldAudit string) []string {
+	prefix := termuxPrefix(homeDir)
+	env := make([]string, 0, len(os.Environ())+len(extraEnv)+4)
+	hasTmp := false
+	pathVal := ""
+	for _, e := range os.Environ() {
+		if stripPreload && prefix != "" && strings.HasPrefix(e, "LD_PRELOAD=") {
+			continue
+		}
+		if ldAudit != "" && strings.HasPrefix(e, "LD_AUDIT=") {
+			continue
+		}
+		if strings.HasPrefix(e, "TMPDIR=") && len(e) > len("TMPDIR=") {
+			hasTmp = true
+		}
+		if strings.HasPrefix(e, "PATH=") {
+			pathVal = strings.TrimPrefix(e, "PATH=")
+			continue
+		}
+		env = append(env, e)
+	}
+	for k, v := range extraEnv {
+		if strings.TrimSpace(k) == "" {
+			continue
+		}
+		if k == "PATH" {
+			pathVal = v + string(os.PathListSeparator) + pathVal
+			continue
+		}
+		env = append(env, k+"="+v)
+	}
+	extraPaths := []string{}
+	if homeDir != "" {
+		extraPaths = append(extraPaths,
+			filepath.Join(homeDir, ".opencode", "bin"),
+			filepath.Join(homeDir, ".local", "bin"),
+			filepath.Join(homeDir, ".npm-global", "bin"),
+			filepath.Join(homeDir, ".cargo", "bin"),
+			filepath.Join(homeDir, ".bun", "bin"),
+		)
+	}
+	if prefix != "" {
+		extraPaths = append(extraPaths, filepath.Join(prefix, "bin"))
+		if !hasTmp {
+			env = append(env, "TMPDIR="+filepath.Join(prefix, "tmp"))
+		}
+	}
+	if len(extraPaths) > 0 || pathVal != "" {
+		merged := pathVal
+		for i := len(extraPaths) - 1; i >= 0; i-- {
+			p := extraPaths[i]
+			if p != "" && !strings.Contains(merged, p) {
+				if merged != "" {
+					merged = p + string(os.PathListSeparator) + merged
+				} else {
+					merged = p
+				}
+			}
+		}
+		env = append(env, "PATH="+merged)
+	}
+	if ldAudit != "" {
+		env = append(env, "LD_AUDIT="+ldAudit)
+	}
+	return env
+}
+
 func (m *Manager) buildCommand(ctx context.Context, prof AgentProfile) (*exec.Cmd, string, error) {
-	bin := ResolveExecutable(prof.Command, m.HomeDir)
+	bin := ResolveProfileExecutable(prof, m.HomeDir)
 	if bin == "" {
 		return nil, "", fmt.Errorf("ACP executable %q not found on PATH", prof.Command)
 	}
-	cmd := exec.CommandContext(ctx, bin, prof.Args...)
+	var cmd *exec.Cmd
+	stripPreload := false
+	ldAudit := ""
+	prefix := termuxPrefix(m.HomeDir)
+	if prefix != "" && glibcInterp(bin) {
+		lib := filepath.Join(prefix, "glibc", "lib")
+		loader := filepath.Join(lib, "ld-linux-aarch64.so.1")
+		if runtime.GOARCH == "amd64" {
+			loader = filepath.Join(lib, "ld-linux-x86-64.so.2")
+			shim := filepath.Join(lib, "libantigem_sigsys.so")
+			if _, err := os.Stat(shim); err != nil {
+				return nil, bin, fmt.Errorf("%s needs the bundled x86_64 glibc shim (%s): reopen Intelli to restore it", prof.Name, shim)
+			}
+			ldAudit = shim
+		}
+		if _, err := os.Stat(loader); err != nil {
+			return nil, bin, fmt.Errorf("%s needs glibc, but the bundled runtime is missing (%s): reopen Intelli to restore it", prof.Name, loader)
+		}
+		stripPreload = true
+		cmd = exec.CommandContext(ctx, loader, append([]string{"--library-path", lib, bin}, prof.Args...)...)
+	} else {
+		cmd = exec.CommandContext(ctx, bin, prof.Args...)
+	}
 	dir := m.WorkspaceDir
 	if fi, err := os.Stat(dir); dir == "" || err != nil || !fi.IsDir() {
 		dir = m.HomeDir
 	}
 	cmd.Dir = dir
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-
-	env := os.Environ()
-	for k, v := range prof.Env {
-		if strings.TrimSpace(k) != "" {
-			env = append(env, k+"="+v)
-		}
-	}
-	if prefix := termuxPrefix(m.HomeDir); prefix != "" {
-		hasTmp := false
-		for _, e := range env {
-			if strings.HasPrefix(e, "TMPDIR=") && len(e) > len("TMPDIR=") {
-				hasTmp = true
-				break
-			}
-		}
-		if !hasTmp {
-			env = append(env, "TMPDIR="+filepath.Join(prefix, "tmp"))
-		}
-	}
-	cmd.Env = env
+	cmd.Env = buildChildEnv(m.HomeDir, prof.Env, stripPreload, ldAudit)
 	return cmd, bin, nil
 }
 
@@ -279,6 +393,47 @@ func (m *Manager) Ensure(ctx context.Context, profileID string) (*profileProc, e
 	}
 }
 
+func (m *Manager) failPendingCalls(p *profileProc, err error) {
+	p.mu.Lock()
+	calls := p.calls
+	p.calls = map[int64]chan rpcResult{}
+	p.mu.Unlock()
+	for _, ch := range calls {
+		ch <- rpcResult{err: err}
+	}
+}
+
+func (m *Manager) startProcessIO(p *profileProc, stdout, stderr io.ReadCloser, emitEvents bool, onDone func()) {
+	stderrDone := make(chan struct{})
+	go func() {
+		defer close(stderrDone)
+		sc := bufio.NewScanner(stderr)
+		sc.Buffer(make([]byte, 64<<10), 1<<20)
+		for sc.Scan() {
+			line := sc.Text()
+			p.appendStderr(line)
+			if emitEvents {
+				m.addLog("[" + p.profileID + "] " + line)
+			}
+		}
+	}()
+	readerDone := make(chan struct{})
+	go func() {
+		defer close(readerDone)
+		m.readLoop(p, stdout, emitEvents)
+	}()
+	go func() {
+		<-readerDone
+		<-stderrDone
+		_ = p.cmd.Wait()
+		m.failPendingCalls(p, fmt.Errorf("ACP process %q exited", p.profileID))
+		close(p.exited)
+		if onDone != nil {
+			onDone()
+		}
+	}()
+}
+
 func (m *Manager) startProfile(prof AgentProfile) (*profileProc, error) {
 	cmd, _, err := m.buildCommand(context.Background(), prof)
 	if err != nil {
@@ -314,31 +469,14 @@ func (m *Manager) startProfile(prof AgentProfile) (*profileProc, error) {
 	m.procs[prof.ID] = p
 	m.mu.Unlock()
 
-	go func() {
-		sc := bufio.NewScanner(stderr)
-		sc.Buffer(make([]byte, 64<<10), 1<<20)
-		for sc.Scan() {
-			m.addLog("[" + prof.ID + "] " + sc.Text())
-		}
-	}()
-	readerDone := make(chan struct{})
-	go func() {
-		defer close(readerDone)
-		m.readLoop(p, stdout, true)
-	}()
-	go func() {
-		<-readerDone
-		_ = cmd.Wait()
-		close(p.exited)
-		m.onExit(p)
-	}()
+	m.startProcessIO(p, stdout, stderr, true, func() { m.onExit(p) })
 
 	ctx, cancel := context.WithTimeout(context.Background(), startTimeout)
 	defer cancel()
 	initInfo, err := m.handshake(ctx, p)
 	if err != nil {
 		m.stopProcess(p)
-		if logs := m.recentLogs(6); len(logs) > 0 {
+		if logs := p.getStderr(); len(logs) > 0 {
 			return nil, fmt.Errorf("%s initialize failed: %v (%s)", prof.Name, err, strings.Join(logs, " | "))
 		}
 		return nil, fmt.Errorf("%s initialize failed: %w", prof.Name, err)
@@ -376,10 +514,14 @@ func (m *Manager) handshake(ctx context.Context, p *profileProc) (json.RawMessag
 	if err == nil {
 		return res, nil
 	}
-	// If v2 handshake was refused or timed out on a strict v1 peer (still alive), fall back to v1 cleanly.
-	if p.alive() {
-		if res1, err1 := m.call(ctx, p, "initialize", makePayload(1)); err1 == nil {
+	// If v2 handshake was refused cleanly (not timed out / exited), fall back to v1 cleanly.
+	if ctx.Err() == nil && p.alive() {
+		res1, err1 := m.call(ctx, p, "initialize", makePayload(1))
+		if err1 == nil {
 			return res1, nil
+		}
+		if ctx.Err() == nil {
+			err = err1
 		}
 	}
 	return nil, err
@@ -407,8 +549,6 @@ func (m *Manager) Probe(ctx context.Context, prof AgentProfile) ProbeResult {
 		return ProbeResult{Success: false, Binary: bin, Error: err.Error()}
 	}
 
-	probeLogs := make([]string, 0, 16)
-	var logMu sync.Mutex
 	p := &profileProc{
 		profileID: prof.ID,
 		gen:       -1,
@@ -418,36 +558,20 @@ func (m *Manager) Probe(ctx context.Context, prof AgentProfile) ProbeResult {
 		calls:     make(map[int64]chan rpcResult),
 		started:   time.Now(),
 	}
-	go func() {
-		sc := bufio.NewScanner(stderr)
-		for sc.Scan() {
-			logMu.Lock()
-			if len(probeLogs) < 20 {
-				probeLogs = append(probeLogs, sc.Text())
-			}
-			logMu.Unlock()
-		}
-	}()
-	readerDone := make(chan struct{})
-	go func() {
-		defer close(readerDone)
-		m.readLoop(p, stdout, false)
-	}()
-	go func() {
-		<-readerDone
-		_ = cmd.Wait()
-		close(p.exited)
-	}()
-	defer m.stopProcess(p)
+	m.startProcessIO(p, stdout, stderr, false, nil)
 
-	hCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	hCtx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	info, err := m.handshake(hCtx, p)
-	logMu.Lock()
-	logsCopy := append([]string(nil), probeLogs...)
-	logMu.Unlock()
+	// Stop child process before reading final stderr so logs are guaranteed flushed even on hang/exit.
+	m.stopProcess(p)
+	logsCopy := p.getStderr()
 	if err != nil {
-		return ProbeResult{Success: false, Binary: bin, Error: err.Error(), Logs: logsCopy}
+		errMsg := err.Error()
+		if len(logsCopy) > 0 && !strings.Contains(errMsg, logsCopy[0]) {
+			errMsg = fmt.Sprintf("%s (%s)", errMsg, strings.Join(logsCopy, " | "))
+		}
+		return ProbeResult{Success: false, Binary: bin, Error: errMsg, Logs: logsCopy}
 	}
 	var head struct {
 		ProtocolVersion int `json:"protocolVersion"`
@@ -463,13 +587,7 @@ func (m *Manager) Probe(ctx context.Context, prof AgentProfile) ProbeResult {
 }
 
 func (m *Manager) onExit(p *profileProc) {
-	p.mu.Lock()
-	calls := p.calls
-	p.calls = map[int64]chan rpcResult{}
-	p.mu.Unlock()
-	for _, ch := range calls {
-		ch <- rpcResult{err: fmt.Errorf("ACP process %q exited", p.profileID)}
-	}
+	m.failPendingCalls(p, fmt.Errorf("ACP process %q exited", p.profileID))
 
 	m.mu.Lock()
 	if m.procs[p.profileID] == p {
@@ -521,6 +639,7 @@ func (m *Manager) stopProcess(p *profileProc) {
 func (m *Manager) StopProfile(profileID string) {
 	m.mu.Lock()
 	p := m.procs[profileID]
+	delete(m.startErrs, profileID)
 	m.mu.Unlock()
 	m.stopProcess(p)
 }

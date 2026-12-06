@@ -2569,7 +2569,7 @@ fun ChatScreen(
                         } else {
                             ai.intelli.ui.components.EngineWarmingUpView()
                         }
-                    } else if (!conversationError.isNullOrBlank() && messages.isEmpty() && (isExistingConversation || currentConv != null) && !agyMissingHere) {
+                    } else if (!conversationError.isNullOrBlank() && messages.isEmpty() && (isExistingConversation || currentConv != null) && !agyMissingHere && !(ai.intelli.ui.acp.isAcpChatOnScreen() && isFreshNewChat)) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -2711,8 +2711,11 @@ fun ChatScreen(
                                         actionLabel = if (localState == ai.intelli.data.agent.local.LocalState.CHECKING) null else L.chat.screen.openOnDeviceSettings,
                                         onAction = { ai.intelli.ui.local.openLocalSettings() }
                                     )
-                                } else if (ai.intelli.ui.acp.isAcpChatOnScreen() && ai.intelli.ui.acp.acpStateOnScreen() != ai.intelli.data.agent.acp.AcpState.READY) {
-                                    ai.intelli.ui.acp.AcpEmptyPromptOnScreen(onShowLogs = { showLocalServerOutputDialog = true })
+                                } else if (ai.intelli.ui.acp.isAcpChatOnScreen() && ai.intelli.ui.acp.acpNeedsEmptyPromptOnScreen()) {
+                                    ai.intelli.ui.acp.AcpEmptyPromptOnScreen(
+                                        onShowLogs = { showLocalServerOutputDialog = true },
+                                        onOpenTerminal = onNavigateToTerminal
+                                    )
                                 } else if (isAgyChat && agyNotInstalled) {
                                     ai.intelli.ui.agents.AgentSetupPrompt(
                                         agent = ai.intelli.domain.model.AgentKind.AGY,

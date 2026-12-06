@@ -49,8 +49,33 @@ data class AcpProfile(
     val description: String = "",
     val preset: Boolean = false,
     val enabled: Boolean = true,
+    val install_type: String = "",
+    val install_package: String = "",
+    val archive_url: String = "",
+    val archive_cmd: String = "",
+    val login_hint: String = "",
     val installed: Boolean = false,
-    val binary: String = ""
+    val binary: String = "",
+    val login_command: String = "",
+    val compat_status: String = "",
+    val compat_reason: String = ""
+) {
+    val isIncompatible: Boolean get() = compat_status == "unsupported" || compat_status == "mcp_only"
+    val isInstallable: Boolean
+        get() = !isIncompatible && (
+            (install_type == "npm" && install_package.isNotBlank()) ||
+                (install_type == "binary" && archive_url.isNotBlank())
+            )
+}
+
+@Serializable
+data class AcpInstallJob(
+    val profile_id: String = "",
+    val kind: String = "",
+    val running: Boolean = false,
+    val exit_code: Int? = null,
+    val log: String = "",
+    val started: String = ""
 )
 
 @Serializable
@@ -85,8 +110,40 @@ data class AcpRegistryAgent(
     val args: List<String> = emptyList(),
     val icon: String = "",
     val repository: String = "",
+    val install_type: String = "",
+    val install_package: String = "",
+    val archive_url: String = "",
+    val archive_cmd: String = "",
+    val login_hint: String = "",
+    val compat_status: String = "",
+    val compat_reason: String = "",
     val installed: Boolean = false
-)
+) {
+    val isIncompatible: Boolean get() = compat_status == "unsupported" || compat_status == "mcp_only"
+    val isInstallable: Boolean
+        get() = !isIncompatible && (
+            (install_type == "npm" && install_package.isNotBlank()) ||
+                (install_type == "binary" && archive_url.isNotBlank())
+            )
+
+    fun toProfile(): AcpProfile = AcpProfile(
+        id = id,
+        name = name.ifBlank { id },
+        command = command.ifBlank { id },
+        args = args,
+        description = description,
+        preset = false,
+        enabled = true,
+        install_type = install_type,
+        install_package = install_package,
+        archive_url = archive_url,
+        archive_cmd = archive_cmd,
+        login_hint = login_hint,
+        compat_status = compat_status,
+        compat_reason = compat_reason,
+        installed = installed
+    )
+}
 
 @Serializable
 data class AcpSessionRecord(
@@ -160,7 +217,13 @@ class AcpBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.in
         o.a("agents")?.mapNotNull { AcpJson.decodeFromJsonElement(AcpRegistryAgent.serializer(), it) }.orEmpty()
     }
 
-    suspend fun probe(command: String, args: List<String>, env: Map<String, String>, profileId: String? = null): Result<AcpProbeResult> = runCatching {
+    suspend fun probe(
+        command: String,
+        args: List<String>,
+        env: Map<String, String>,
+        profileId: String? = null,
+        archiveCmd: String? = null
+    ): Result<AcpProbeResult> = runCatching {
         val body = buildJsonObject {
             profileId?.takeIf { it.isNotBlank() }?.let { put("profile_id", it) }
             put("command", command)
@@ -168,6 +231,7 @@ class AcpBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.in
             if (env.isNotEmpty()) {
                 put("env", buildJsonObject { env.forEach { (k, v) -> put(k, v) } })
             }
+            archiveCmd?.takeIf { it.isNotBlank() }?.let { put("archive_cmd", it) }
         }
         AcpJson.decodeFromString(AcpProbeResult.serializer(), execute(post("/probe", body)))
     }
@@ -184,6 +248,21 @@ class AcpBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.in
             ?: error("invalid response")
         if (o.bool("success") != true) error(o.str("error") ?: "could not restart agent")
         o["init_info"] ?: JsonNull
+    }
+
+    suspend fun installProfile(profile: AcpProfile): Result<AcpInstallJob> = runCatching {
+        val payload = AcpJson.encodeToJsonElement(AcpProfile.serializer(), profile)
+        val o = AcpJson.parseToJsonElement(execute(post("/install", payload))).obj()
+            ?: error("invalid response")
+        if (o.bool("success") != true) error(o.str("error") ?: "could not start install")
+        AcpJson.decodeFromJsonElement(AcpInstallJob.serializer(), o["job"] ?: error("missing install job"))
+    }
+
+    suspend fun installJob(): Result<AcpInstallJob?> = runCatching {
+        val o = AcpJson.parseToJsonElement(execute(Request.Builder().url(url("/install/job")).get().build())).obj()
+            ?: error("invalid response")
+        val j = o["job"]
+        if (j == null || j is JsonNull) null else AcpJson.decodeFromJsonElement(AcpInstallJob.serializer(), j)
     }
 
     suspend fun rpc(profileId: String, method: String, params: JsonElement? = null, timeoutMs: Long? = null): Result<JsonElement> = runCatching {

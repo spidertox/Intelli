@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,9 +24,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Hub
@@ -56,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,21 +71,27 @@ import ai.intelli.data.agent.acp.AcpRegistryAgent
 import ai.intelli.data.agent.opencode.o
 import ai.intelli.data.agent.opencode.obj
 import ai.intelli.data.agent.opencode.str
+import ai.intelli.data.local.LocalTerminalManager
 import ai.intelli.i18n.L
 import ai.intelli.theme.QuotaGreen
 import ai.intelli.ui.chat.ChatViewModelHolder
 import ai.intelli.ui.claude.ClaudeCard
 import ai.intelli.ui.components.AcpAccent
+import ai.intelli.ui.components.AppToastHelper
+import ai.intelli.ui.components.ChatToastType
 import kotlinx.coroutines.launch
 
-/** Settings -> ACP Agents: manage ACP presets, custom CLI profiles, live handshake testing, and registry discovery. */
+/** Settings -> ACP Agents: manage ACP presets, custom CLI profiles, 1-tap installers, terminal login, live handshake testing, and registry discovery. */
 @Composable
-fun AcpSettingsScreen() {
+fun AcpSettingsScreen(onOpenTerminal: () -> Unit = {}) {
+    val context = LocalContext.current
     val backend = ChatViewModelHolder.peek()?.acpBackend ?: return
     val profiles by backend.profiles.collectAsState()
     val status by backend.status.collectAsState()
     val selectedId by backend.selectedProfileId.collectAsState()
     val autoApprove by backend.prefs.autoApprove.collectAsState()
+    val installJob by backend.installJob.collectAsState()
+    val profileErrors by backend.profileErrors.collectAsState()
     val scope = rememberCoroutineScope()
 
     var editingProfile by remember { mutableStateOf<AcpProfile?>(null) }
@@ -91,10 +101,12 @@ fun AcpSettingsScreen() {
     var restartingId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
+        backend.refreshInstallJob()
         backend.refreshStatus()
     }
 
     val runningKeys = status?.running_profiles?.keys.orEmpty()
+    val jobRunning = installJob?.running == true
 
     Column(
         Modifier
@@ -169,6 +181,42 @@ fun AcpSettingsScreen() {
             }
         }
 
+        installJob?.let { j ->
+            val jobAgentName = profiles.firstOrNull { it.id == j.profile_id }?.name ?: j.profile_id.ifBlank { L.common.acpAgents }
+            val jobStatus = when {
+                j.running -> L.common.installing
+                j.exit_code == 0 -> L.common.done
+                else -> L.agent.acpChatBackend.error
+            }
+            ClaudeCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (j.running) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AcpAccent)
+                    }
+                    Text(
+                        L.acp.settings.installJobStatus(jobAgentName, jobStatus),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (!j.running && j.exit_code != 0) MaterialTheme.colorScheme.error else AcpAccent
+                    )
+                }
+                if (j.log.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        j.log.trim().lines().takeLast(12).joinToString("\n"),
+                        fontSize = 10.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = 14.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                            .padding(8.dp)
+                    )
+                }
+            }
+        }
+
         Text(
             L.acp.settings.configuredAgents,
             fontSize = 12.5.sp,
@@ -181,6 +229,32 @@ fun AcpSettingsScreen() {
             val isSelected = profile.id == selectedId
             val isRunning = profile.id in runningKeys
             val probeResult = probeMessages[profile.id]
+            val startError = profileErrors[profile.id]
+            val installingThis = jobRunning && installJob?.profile_id == profile.id
+            val badgeLabel: String
+            val badgeColor: Color
+            when {
+                profile.compat_status == "mcp_only" -> {
+                    badgeLabel = L.acp.settings.mcpOnlyBadge
+                    badgeColor = MaterialTheme.colorScheme.error
+                }
+                profile.isIncompatible -> {
+                    badgeLabel = L.acp.settings.unsupportedBadge
+                    badgeColor = MaterialTheme.colorScheme.error
+                }
+                profile.installed -> {
+                    badgeLabel = L.acp.settings.installedBadge
+                    badgeColor = QuotaGreen
+                }
+                profile.isInstallable -> {
+                    badgeLabel = L.acp.settings.installableBadge
+                    badgeColor = AcpAccent
+                }
+                else -> {
+                    badgeLabel = L.acp.settings.missingBadge
+                    badgeColor = MaterialTheme.colorScheme.error
+                }
+            }
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = if (isSelected) AcpAccent.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
@@ -198,10 +272,7 @@ fun AcpSettingsScreen() {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(profile.name, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                StatusTag(
-                                    text = if (profile.installed) L.acp.settings.installedBadge else L.acp.settings.missingBadge,
-                                    color = if (profile.installed) QuotaGreen else MaterialTheme.colorScheme.error
-                                )
+                                StatusTag(text = badgeLabel, color = badgeColor)
                                 if (isRunning) {
                                     StatusTag(text = L.acp.settings.runningBadge, color = AcpAccent)
                                 }
@@ -234,6 +305,17 @@ fun AcpSettingsScreen() {
                             .padding(horizontal = 8.dp, vertical = 5.dp)
                     )
 
+                    val noteMsg = startError ?: profile.compat_reason.takeIf { it.isNotBlank() && (!profile.installed || profile.isIncompatible) }
+                    if (noteMsg != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            noteMsg,
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            color = if (startError != null || profile.isIncompatible) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
+                        )
+                    }
+
                     if (probeResult != null) {
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -244,12 +326,61 @@ fun AcpSettingsScreen() {
                     }
 
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (!profile.installed && profile.isInstallable) {
+                            Button(
+                                onClick = { backend.startInstall(profile) },
+                                enabled = !jobRunning,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = AcpAccent, contentColor = Color.White),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                if (installingThis) {
+                                    CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 1.5.dp, color = Color.White)
+                                    Spacer(Modifier.width(5.dp))
+                                } else {
+                                    Icon(Icons.Outlined.Download, null, Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                }
+                                Text(
+                                    when {
+                                        installingThis -> L.acp.settings.installingAgent
+                                        profile.compat_reason.contains("Linux binary", ignoreCase = true) -> L.acp.settings.switchToLinuxBinary
+                                        else -> L.acp.settings.installAgent
+                                    },
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+
+                        if (profile.installed && profile.login_command.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    LocalTerminalManager.createNewSession(
+                                        context = context,
+                                        initialCommand = profile.login_command,
+                                        sessionTitle = profile.name
+                                    )
+                                    onOpenTerminal()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.Login, null, Modifier.size(14.dp), tint = AcpAccent)
+                                Spacer(Modifier.width(4.dp))
+                                Text(L.acp.settings.loginInTerminal, fontSize = 12.sp)
+                            }
+                        }
+
                         OutlinedButton(
                             onClick = {
                                 probingId = profile.id
                                 scope.launch {
-                                    val res = backend.client.probe(profile.command, profile.args, profile.env, profile.id)
+                                    val res = backend.client.probe(profile.command, profile.args, profile.env, profile.id, profile.archive_cmd)
                                     val msg = res.fold(
                                         onSuccess = { p ->
                                             if (p.success) {
@@ -257,7 +388,11 @@ fun AcpSettingsScreen() {
                                                 val name = info?.str("title") ?: info?.str("name") ?: profile.name
                                                 true to L.acp.settings.handshakeSuccess(name, p.protocol_version)
                                             } else {
-                                                false to L.acp.settings.probeFailed(p.error ?: "error")
+                                                val detail = listOfNotNull(
+                                                    p.error?.takeIf { it.isNotBlank() },
+                                                    p.logs.lastOrNull()?.takeIf { ln -> p.error?.contains(ln) != true }
+                                                ).joinToString(" · ").ifBlank { "error" }
+                                                false to L.acp.settings.probeFailed(detail)
                                             }
                                         },
                                         onFailure = { e -> false to L.acp.settings.probeFailed(e.message ?: "error") }
@@ -299,15 +434,19 @@ fun AcpSettingsScreen() {
                             }
                         }
 
-                        Spacer(Modifier.weight(1f))
-
                         IconButton(onClick = { editingProfile = profile }, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Outlined.Edit, L.common.edit, Modifier.size(17.dp))
                         }
 
                         if (!profile.preset) {
                             IconButton(
-                                onClick = { scope.launch { backend.deleteProfile(profile.id) } },
+                                onClick = {
+                                    scope.launch {
+                                        backend.deleteProfile(profile.id).onFailure { err ->
+                                            AppToastHelper.showToast(err.message ?: "Delete failed", ChatToastType.ERROR)
+                                        }
+                                    }
+                                },
                                 modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(Icons.Outlined.DeleteOutline, L.common.delete, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp))
@@ -366,6 +505,7 @@ private fun AcpProfileEditDialog(
 ) {
     val isNew = initial.id.isBlank()
     var idText by remember { mutableStateOf(initial.id) }
+    var autoId by remember { mutableStateOf(isNew && initial.id.isBlank()) }
     var name by remember { mutableStateOf(initial.name) }
     var command by remember { mutableStateOf(initial.command) }
     var argsText by remember { mutableStateOf(initial.args.joinToString(" ")) }
@@ -398,7 +538,7 @@ private fun AcpProfileEditDialog(
                     value = name,
                     onValueChange = {
                         name = it
-                        if (isNew && idText.isBlank()) {
+                        if (autoId) {
                             idText = it.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
                         }
                     },
@@ -408,7 +548,12 @@ private fun AcpProfileEditDialog(
                 )
                 OutlinedTextField(
                     value = idText,
-                    onValueChange = { if (isNew) idText = it },
+                    onValueChange = {
+                        if (isNew) {
+                            autoId = false
+                            idText = it
+                        }
+                    },
                     enabled = isNew,
                     label = { Text(L.acp.settings.profileIdLabel) },
                     singleLine = true,
@@ -522,7 +667,10 @@ private fun AcpRegistryDialog(
     val filtered = remember(agents, query) {
         val q = query.trim().lowercase()
         if (q.isBlank()) agents else agents.filter {
-            it.name.lowercase().contains(q) || it.id.lowercase().contains(q) || it.description.lowercase().contains(q)
+            it.name.lowercase().contains(q) ||
+                it.id.lowercase().contains(q) ||
+                it.description.lowercase().contains(q) ||
+                it.install_package.lowercase().contains(q)
         }
     }
 
@@ -549,20 +697,40 @@ private fun AcpRegistryDialog(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (item.isIncompatible) MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                )
                             ) {
                                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text(item.name, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            if (item.installed) StatusTag(L.acp.settings.installedBadge, QuotaGreen)
+                                            when {
+                                                item.installed -> StatusTag(L.acp.settings.installedBadge, QuotaGreen)
+                                                item.compat_status == "mcp_only" -> StatusTag(L.acp.settings.mcpOnlyBadge, MaterialTheme.colorScheme.error)
+                                                item.isIncompatible -> StatusTag(L.acp.settings.unsupportedBadge, MaterialTheme.colorScheme.error)
+                                                item.isInstallable -> StatusTag(L.acp.settings.installableBadge, AcpAccent)
+                                            }
                                         }
                                         if (item.description.isNotBlank()) {
                                             Text(item.description, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         }
-                                        if (item.command.isNotBlank()) {
+                                        if (item.compat_reason.isNotBlank()) {
                                             Text(
-                                                "${item.command} ${item.args.joinToString(" ")}".trim(),
+                                                item.compat_reason,
+                                                fontSize = 10.5.sp,
+                                                lineHeight = 14.sp,
+                                                color = if (item.isIncompatible) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        val cmdPreview = "${item.command} ${item.args.joinToString(" ")}".trim()
+                                        if (cmdPreview.isNotBlank()) {
+                                            Text(
+                                                cmdPreview,
                                                 fontSize = 10.5.sp,
                                                 fontFamily = FontFamily.Monospace,
                                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
@@ -574,20 +742,24 @@ private fun AcpRegistryDialog(
                                     Spacer(Modifier.width(8.dp))
                                     TextButton(
                                         onClick = {
-                                            val profile = AcpProfile(
-                                                id = item.id,
-                                                name = item.name,
-                                                command = item.command.ifBlank { item.id },
-                                                args = item.args,
-                                                description = item.description,
-                                                preset = false,
-                                                enabled = true
-                                            )
+                                            val profile = item.toProfile()
                                             scope.launch {
-                                                backend.saveProfile(profile).onSuccess { onAdded(profile) }
+                                                backend.saveProfile(profile).onSuccess {
+                                                    if (item.isInstallable && !item.installed) {
+                                                        backend.startInstall(profile)
+                                                    }
+                                                    onAdded(profile)
+                                                }.onFailure { err ->
+                                                    AppToastHelper.showToast(err.message ?: "Failed to add", ChatToastType.ERROR)
+                                                }
                                             }
                                         }
-                                    ) { Text(L.common.add) }
+                                    ) {
+                                        Text(
+                                            if (item.isInstallable && !item.installed) L.acp.settings.addAndInstall else L.common.add,
+                                            color = if (item.isIncompatible) MaterialTheme.colorScheme.error else AcpAccent
+                                        )
+                                    }
                                 }
                             }
                         }

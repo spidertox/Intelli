@@ -250,4 +250,46 @@ class AcpTranscriptTest {
         assertTrue(assistant.content.contains("<!-- error -->"))
         assertTrue(assistant.content.contains("Process exited with code 1"))
     }
+
+    @Test
+    fun parsesArrayAndPrimitiveContentBlocksAndCompatibilityHelpers() {
+        val transcript = AcpTranscript("sess-4")
+        transcript.beginUserTurn("Hi", emptyList(), null)
+        assertTrue(
+            transcript.applyUpdate(
+                obj("""{"update":{"sessionUpdate":"agent_message_chunk","content":[{"type":"text","text":"Hello "},{"type":"text","text":"world"}]}}""")
+            )
+        )
+        assertTrue(
+            transcript.applyUpdate(
+                obj("""{"update":{"sessionUpdate":"agent_message_chunk","content":"!"}}""")
+            )
+        )
+        transcript.finishActiveTurn()
+        assertEquals("Hello world!", transcript.toChatMessages().last().content)
+
+        val regInstallable = AcpRegistryAgent(
+            id = "gemini",
+            name = "Gemini CLI",
+            command = "npx",
+            args = listOf("-y", "@google/gemini-cli", "--acp"),
+            install_type = "npm",
+            install_package = "@google/gemini-cli",
+            compat_status = "installable"
+        )
+        assertTrue(regInstallable.isInstallable)
+        assertFalse(regInstallable.isIncompatible)
+        assertTrue(regInstallable.toProfile().isInstallable)
+
+        val regMcp = AcpRegistryAgent(
+            id = "agoragentic-acp",
+            name = "Agoragentic",
+            command = "npx",
+            install_type = "npm",
+            install_package = "agoragentic-mcp",
+            compat_status = "mcp_only"
+        )
+        assertTrue(regMcp.isIncompatible)
+        assertFalse(regMcp.isInstallable)
+    }
 }

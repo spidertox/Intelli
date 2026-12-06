@@ -455,6 +455,10 @@ class AcpTranscript(var sessionId: String = "") {
     }
 
     private fun extractBlockText(el: JsonElement?): String? {
+        if (el is JsonPrimitive) return el.contentOrNull
+        if (el is JsonArray) {
+            return el.mapNotNull { extractBlockText(it) }.joinToString("").takeIf { it.isNotEmpty() }
+        }
         val o = el as? JsonObject ?: return null
         return when (o.str("type")) {
             "text" -> o.str("text")
