@@ -309,6 +309,9 @@ func (m *Manager) installBinaryArchive(ctx context.Context, j *InstallJob, prof 
 		return err
 	}
 	j.logf("Installed %s at %s", prof.Name, binPath)
+	if updated.LoginHint != "" {
+		j.logf("Note: run `%s` in Terminal if this agent requires account login.", buildLoginCommand(binPath, updated.LoginHint, m.HomeDir))
+	}
 	return nil
 }
 
@@ -409,7 +412,9 @@ func findExtractedBinary(destDir, archiveCmd, fallbackCmd, id string) string {
 			return io.EOF
 		}
 		if found == "" && !strings.Contains(d.Name(), ".") {
-			found = path
+			if info, err := d.Info(); err == nil && info.Mode()&0111 != 0 {
+				found = path
+			}
 		}
 		return nil
 	})

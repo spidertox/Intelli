@@ -382,11 +382,13 @@ func (s *ProfileStore) withResolvedBinary(p AgentProfile) AgentProfile {
 			return p
 		}
 		p.CompatStatus = "installable"
-		if cached, ok := isNpxCached(s.homeDir, pkgSpec); ok && cached {
+		if cached, _ := isNpxCached(s.homeDir, pkgSpec); cached {
 			p.Binary = npxBin
 			p.Installed = true
 			p.CompatStatus = "ready"
-			if p.LoginHint != "" {
+			if p.LoginHint == "interactive" {
+				p.LoginCommand = fmt.Sprintf("npx -y %s", pkgSpec)
+			} else if p.LoginHint != "" {
 				p.LoginCommand = fmt.Sprintf("npx -y %s %s", pkgSpec, p.LoginHint)
 			}
 		} else {
@@ -983,6 +985,10 @@ func knownLoginHint(profileID, pkgSpec string) string {
 }
 
 func assessNpmCompatibility(homeDir, pkgSpec string, allowLocalDisk bool) (status, reason string) {
+	return assessNpmCompatibilityFor(runtime.GOOS, runtime.GOARCH, homeDir, pkgSpec, allowLocalDisk)
+}
+
+func assessNpmCompatibilityFor(goos, goarch, homeDir, pkgSpec string, allowLocalDisk bool) (status, reason string) {
 	base := npmPkgBaseName(pkgSpec)
 	if base == "" {
 		return "unsupported", "Invalid npm package name"
@@ -1010,22 +1016,22 @@ func assessNpmCompatibility(homeDir, pkgSpec string, allowLocalDisk bool) (statu
 	}
 
 	if meta != nil {
-		if runtime.GOOS == "android" && len(meta.OS) > 0 && !containsString(meta.OS, "android") {
+		if goos == "android" && len(meta.OS) > 0 && !containsString(meta.OS, "android") {
 			return "unsupported", fmt.Sprintf("Unsupported platform on Android (%s restricts os to %s -> EBADPLATFORM)", base, strings.Join(meta.OS, ","))
 		}
 		if len(meta.CPU) > 0 {
-			wantCPU := runtime.GOARCH
+			wantCPU := goarch
 			if wantCPU == "amd64" {
 				wantCPU = "x64"
 			}
-			if !containsString(meta.CPU, wantCPU) && !containsString(meta.CPU, runtime.GOARCH) {
-				return "unsupported", fmt.Sprintf("Unsupported CPU %s (%s supports %s)", runtime.GOARCH, base, strings.Join(meta.CPU, ","))
+			if !containsString(meta.CPU, wantCPU) && !containsString(meta.CPU, goarch) {
+				return "unsupported", fmt.Sprintf("Unsupported CPU %s (%s supports %s)", goarch, base, strings.Join(meta.CPU, ","))
 			}
 		}
-		if hasX64OnlyNativeOptDeps(meta.OptDeps) && runtime.GOARCH == "arm64" {
+		if hasX64OnlyNativeOptDeps(meta.OptDeps) && goarch == "arm64" {
 			return "unsupported", fmt.Sprintf("%s ships native x64 binaries only (no Linux ARM64 support)", base)
 		}
-		if (runtime.GOOS == "android") && hasPlatformBinaryOptDeps(meta.OptDeps) {
+		if goos == "android" && hasPlatformBinaryOptDeps(meta.OptDeps) {
 			return "unsupported", fmt.Sprintf("%s expects desktop Linux/macOS/Windows native binaries (%s unsupported on Android bionic)", base, strings.Join(meta.OptDeps[:minInt(2, len(meta.OptDeps))], ", "))
 		}
 	}

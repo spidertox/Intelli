@@ -239,6 +239,12 @@ func TestCompatAndRegistryHelpers(t *testing.T) {
 			t.Fatalf("expected grok to be unsupported on android, got %s", st3)
 		}
 	}
+	if stAndroid, _ := assessNpmCompatibilityFor("android", "arm64", home, "@xai-official/grok@1.0.105", false); stAndroid != "unsupported" {
+		t.Fatalf("expected grok to be unsupported on android/arm64, got %s", stAndroid)
+	}
+	if stKilo, _ := assessNpmCompatibilityFor("android", "arm64", home, "@kilocode/cli@7.8.32", false); stKilo != "unsupported" {
+		t.Fatalf("expected kilo npx to be unsupported on android/arm64, got %s", stKilo)
+	}
 
 	stripped := stripNpxArgs([]string{"-y", "@kilocode/cli@7.8.32", "acp"}, "@kilocode/cli@7.8.32")
 	if len(stripped) != 1 || stripped[0] != "acp" {
