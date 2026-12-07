@@ -60,7 +60,7 @@ object LocalServerManager {
         val binBridge = File(LocalEnvironmentManager.getBinDir(context), "agy_ide_bridge")
         if (binBridge.exists()) return true
         return try {
-            context.assets.list("bin")?.contains(BRIDGE_ASSET) == true
+            ai.intelli.data.assets.AppAssets.list(context, "bin").contains(BRIDGE_ASSET)
         } catch (_: Exception) {
             false
         }
@@ -71,7 +71,7 @@ object LocalServerManager {
 
     /** Opens assets/bin/[assetName], decompressing it on the fly when it is an .xz file. */
     private fun openBinAsset(context: Context, assetName: String): java.io.InputStream {
-        val raw = context.assets.open("bin/$assetName")
+        val raw = ai.intelli.data.assets.AppAssets.open(context, "bin/$assetName")
         return if (assetName.endsWith(".xz")) org.tukaani.xz.XZInputStream(java.io.BufferedInputStream(raw, 64 * 1024)) else raw
     }
 

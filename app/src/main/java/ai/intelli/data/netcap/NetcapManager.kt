@@ -152,7 +152,7 @@ object NetcapManager {
     private val pinned get() = BuildConfig.NETCAP_VERSION + "/" + BuildConfig.NETCAP_SHA256
 
     private fun bundled(context: Context): Boolean =
-        runCatching { context.assets.list("bin")?.contains(ASSET) == true }.getOrDefault(false)
+        runCatching { ai.intelli.data.assets.AppAssets.list(context, "bin").contains(ASSET) }.getOrDefault(false)
 
     private suspend fun start(): Boolean = withContext(Dispatchers.IO) {
         _state.update { it.copy(engine = Engine.STARTING, error = null) }
@@ -280,7 +280,7 @@ object NetcapManager {
         }.getOrDefault(0L)
         if (target.exists() && target.canExecute() && prefs.getLong("binary_from", -1L) == updated &&
             prefs.getString(KEY_INSTALLED, null) == "bundled") return target
-        unpack(context.assets.open("bin/$ASSET"), binDir, target)
+        unpack(ai.intelli.data.assets.AppAssets.open(context, "bin/$ASSET"), binDir, target)
         prefs.edit().putLong("binary_from", updated).putString(KEY_INSTALLED, "bundled").apply()
         return target
     }

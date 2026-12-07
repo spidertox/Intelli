@@ -927,7 +927,7 @@ class MiniAppPage(private val host: MiniAppHost, app: MiniApp, override val path
     private object Sdk {
         private val cache = HashMap<String, String>()
         fun asset(context: Context, name: String): String = synchronized(cache) {
-            cache.getOrPut(name) { runCatching { context.assets.open("miniapp-sdk/$name").bufferedReader().use { it.readText() } }.getOrDefault("") }
+            cache.getOrPut(name) { runCatching { ai.intelli.data.assets.AppAssets.readText(context, "miniapp-sdk/$name") }.getOrDefault("") }
         }
         fun bundle(context: Context) = listOf("core.js", "net.js", "idb.js", "threads.js").joinToString("\n;\n") { asset(context, it) }
         fun workerBundle(context: Context) = listOf("worker-core.js", "net.js", "idb.js", "threads.js").joinToString("\n;\n") { asset(context, it) }

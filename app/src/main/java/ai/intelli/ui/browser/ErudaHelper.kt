@@ -18,7 +18,7 @@ object ErudaHelper {
     private var source: String? = null
 
     private fun source(webView: WebView): String? = source ?: runCatching {
-        webView.context.assets.open(ASSET).use { it.readBytes().toString(Charsets.UTF_8) }
+        ai.intelli.data.assets.AppAssets.readText(webView.context, ASSET)
     }.getOrNull()?.also { source = it }
 
     /**

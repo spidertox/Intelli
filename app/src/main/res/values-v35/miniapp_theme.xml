@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="miniapp_window_bg">#FFFBFE</color>
+    <!-- Mini apps keep opaque system bars (WindowCompat.setDecorFitsSystemWindows = true) so IME resizes WebView natively on API 35+. -->
+    <style name="Theme.Intelli.MiniApp" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/miniapp_window_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/miniapp_window_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:statusBarColor">@color/miniapp_window_bg</item>
+        <item name="android:navigationBarColor">@color/miniapp_window_bg</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

@@ -447,7 +447,12 @@ open class MiniAppActivity : ComponentActivity(), MiniAppHost {
             override fun onLost(network: android.net.Network) = runOnUiThread { emitNetwork() }
             override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) = runOnUiThread { emitNetwork() }
         }.also { runCatching { cm.registerDefaultNetworkCallback(it) } }
-        registerReceiver(batteryReceiver, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            batteryReceiver,
+            android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     override fun onStop() {

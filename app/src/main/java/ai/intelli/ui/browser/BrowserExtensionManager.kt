@@ -169,16 +169,8 @@ class BrowserExtensionManager private constructor() {
         prefs.edit().putBoolean("sdcard_plugins_noted", true).apply()
     }
 
-    private fun copyAssets(context: Context, source: String, destination: File) {
-        val entries = context.assets.list(source).orEmpty()
-        if (entries.isEmpty()) {
-            destination.parentFile?.mkdirs()
-            context.assets.open(source).use { input -> destination.outputStream().use { input.copyTo(it) } }
-        } else entries.forEach { copyAssets(context, "$source/$it", File(destination, it)) }
-    }
-
     private fun removeLegacyRuntime(context: Context) {
-        val names = context.assets.list("browser-runtime").orEmpty()
+        val names = ai.intelli.data.assets.AppAssets.list(context, "browser-runtime")
         val legacyDirectories = listOf(
             File(context.filesDir, "browser-extensions/runtime"),
             File(LocalEnvironmentManager.getHomeDir(context), "extensions/runtime")
@@ -207,8 +199,8 @@ class BrowserExtensionManager private constructor() {
     suspend fun ensureHost() = withContext(Dispatchers.IO) { hostMutex.withLock {
         val context = appContext ?: throw IllegalStateException("Extension manager is not initialized")
         if (!packaged) {
-            copyAssets(context, "browser-runtime", runtimeFile(context).parentFile!!)
-            copyAssets(context, "browser-extensions", File(context.filesDir, "browser-extensions"))
+            ai.intelli.data.assets.AppAssets.copyTree(context, "browser-runtime", runtimeFile(context).parentFile!!)
+            ai.intelli.data.assets.AppAssets.copyTree(context, "browser-extensions", File(context.filesDir, "browser-extensions"))
             removeLegacyRuntime(context)
             packaged = true
         }

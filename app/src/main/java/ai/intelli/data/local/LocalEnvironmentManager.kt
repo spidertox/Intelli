@@ -1895,9 +1895,9 @@ object LocalEnvironmentManager {
         // shipped xz-compressed: 4.3 MB -> 1.2 MB in the APK; one per CPU (app/src/abi/<abi>/assets)
         val assetName = "glibc-min-${ai.intelli.BuildConfig.TARGET_ABI}.tar.xz"
         val inStream = try {
-            context.assets.open(assetName)
+            ai.intelli.data.assets.AppAssets.open(context, assetName)
         } catch (e: Exception) {
-            log("ℹ Minimal Glibc asset ($assetName) not found in APK: ${e.message}")
+            log("ℹ Minimal Glibc asset ($assetName) not found in APK or OBB: ${e.message}")
             return false
         }
 

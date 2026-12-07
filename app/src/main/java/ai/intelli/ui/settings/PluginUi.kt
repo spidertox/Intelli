@@ -74,17 +74,17 @@ fun VersionChange(installed: String, incoming: String, incomingLabel: String = L
 /** The repository setup guide bundled with the plugin SDK docs. */
 const val PLUGIN_REPOSITORY_GUIDE = "plugin-repository.md"
 
-fun readBundledGuide(context: Context): String = context.assets.open("extension-docs/$PLUGIN_REPOSITORY_GUIDE").bufferedReader().use { it.readText() }
+fun readBundledGuide(context: Context): String = ai.intelli.data.assets.AppAssets.readText(context, "extension-docs/$PLUGIN_REPOSITORY_GUIDE")
 
 /** The whole plugin SDK (all bundled docs and examples) as a ZIP, for building plugins on a PC; start with pc-development.md. */
 fun bundledSdkZip(context: Context): ByteArray {
     val out = java.io.ByteArrayOutputStream()
     java.util.zip.ZipOutputStream(out).use { zip ->
         fun add(asset: String, entry: String) {
-            val children = context.assets.list(asset).orEmpty()
+            val children = ai.intelli.data.assets.AppAssets.list(context, asset)
             if (children.isEmpty()) {
                 zip.putNextEntry(java.util.zip.ZipEntry(entry))
-                context.assets.open(asset).use { it.copyTo(zip) }
+                ai.intelli.data.assets.AppAssets.open(context, asset).use { it.copyTo(zip) }
                 zip.closeEntry()
             } else children.sorted().forEach { add("$asset/$it", "$entry/$it") }
         }

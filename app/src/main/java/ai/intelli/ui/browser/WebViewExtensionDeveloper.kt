@@ -18,7 +18,7 @@ object WebViewExtensionDeveloper {
     private val draftsMutex = Mutex()
     private val manager get() = BrowserExtensionManager.instance
 
-    fun tools(context: Context) = context.assets.open("$DOCS/developer-tools.json").bufferedReader().use { JSONArray(it.readText()) }
+    fun tools(context: Context) = JSONArray(ai.intelli.data.assets.AppAssets.readText(context, "$DOCS/developer-tools.json"))
 
     suspend fun call(context: Context, name: String, args: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         try {
@@ -68,10 +68,11 @@ object WebViewExtensionDeveloper {
     }
 
     private fun assetFiles(context: Context, path: String = ""): List<String> {
-        val entries = context.assets.list(if (path.isEmpty()) DOCS else "$DOCS/$path").orEmpty()
+        val dir = if (path.isEmpty()) DOCS else "$DOCS/$path"
+        val entries = ai.intelli.data.assets.AppAssets.list(context, dir)
         return entries.flatMap { child ->
             val name = if (path.isEmpty()) child else "$path/$child"
-            if (context.assets.list("$DOCS/$name").orEmpty().isEmpty()) listOf(name) else assetFiles(context, name)
+            if (ai.intelli.data.assets.AppAssets.list(context, "$DOCS/$name").isEmpty()) listOf(name) else assetFiles(context, name)
         }.sorted()
     }
 
@@ -91,7 +92,7 @@ object WebViewExtensionDeveloper {
         if (args.optBoolean("list_only")) return result
         val path = args.optString("path", "README.md")
         require(path in files) { "Unknown SDK document. Use list_only=true to list available paths" }
-        val text = context.assets.open("$DOCS/$path").bufferedReader().use { it.readText() }
+        val text = ai.intelli.data.assets.AppAssets.readText(context, "$DOCS/$path")
         val content = page(text, args)
         content.keys().forEach { key -> result.put(key, content.get(key)) }
         return result.put("path", path)
@@ -107,10 +108,10 @@ object WebViewExtensionDeveloper {
         val name = args.getString("name").trim()
         require(name.isNotEmpty()) { "name is required" }
         val tool = projectId(args.optString("tool_name", "hello"))
-        val manifest = context.assets.open("$DOCS/examples/hello-mcp/manifest.json").bufferedReader().use { JSONObject(it.readText()) }
+        val manifest = JSONObject(ai.intelli.data.assets.AppAssets.readText(context, "$DOCS/examples/hello-mcp/manifest.json"))
         manifest.put("id", id).put("name", name).put("description", args.optString("description", "MCP extension for $name"))
         manifest.getJSONArray("mcp_tools").getJSONObject(0).put("name", tool)
-        val worker = context.assets.open("$DOCS/examples/hello-mcp/worker.js").bufferedReader().use { it.readText() }
+        val worker = ai.intelli.data.assets.AppAssets.readText(context, "$DOCS/examples/hello-mcp/worker.js")
         val files = JSONArray()
             .put(JSONObject().put("path", "manifest.json").put("content", manifest.toString(2)))
             .put(JSONObject().put("path", "worker.js").put("content", worker.replace("message.tool !== 'hello'", "message.tool !== '$tool'")))

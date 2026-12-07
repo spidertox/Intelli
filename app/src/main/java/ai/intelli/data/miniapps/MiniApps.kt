@@ -357,55 +357,32 @@ object MiniApps {
      * keeps it deleted. README.md (the agent guide) is refreshed whenever the bundled copy changes.
      */
     fun installSamples(context: Context) {
-        val assets = context.assets
         val dir = appsDir(context).also { it.mkdirs() }
         val prefs = context.getSharedPreferences("mini_apps", Context.MODE_PRIVATE)
         val done = prefs.getStringSet("installed_samples", emptySet()).orEmpty().toMutableSet()
-        val names = runCatching { assets.list("mini-apps")?.toList() }.getOrNull().orEmpty()
+        val names = runCatching { ai.intelli.data.assets.AppAssets.list(context, "mini-apps") }.getOrNull().orEmpty()
         for (name in names) {
             val path = "mini-apps/$name"
-            val children = runCatching { assets.list(path) }.getOrNull().orEmpty()
+            val children = runCatching { ai.intelli.data.assets.AppAssets.list(context, path) }.getOrNull().orEmpty()
             if (children.isEmpty()) {
                 // a file at the top level (README.md)
                 runCatching {
-                    val bytes = assets.open(path).use { it.readBytes() }
+                    val bytes = ai.intelli.data.assets.AppAssets.readBytes(context, path)
                     val target = File(dir, name)
                     if (!target.isFile || !target.readBytes().contentEquals(bytes)) target.writeBytes(bytes)
                 }
                 continue
             }
             // the PC signing tool follows this Intelli version (it isn't an app the user owns)
-            if (name == "tools") { runCatching { syncAssetDir(context, path, File(dir, name)) }; continue }
+            if (name == "tools") { runCatching { ai.intelli.data.assets.AppAssets.copyTree(context, path, File(dir, name), onlyIfChanged = true) }; continue }
             if (name in done) continue
             val target = File(dir, name)
-            if (!target.exists()) runCatching { copyAssetDir(context, path, target) }.onFailure { Log.w(TAG, "Sample $name: ${it.message}") }
+            if (!target.exists()) runCatching { ai.intelli.data.assets.AppAssets.copyTree(context, path, target) }.onFailure { Log.w(TAG, "Sample $name: ${it.message}") }
             done += name
         }
         prefs.edit().putStringSet("installed_samples", done).apply()
         // the full guide, in step with this version of Intelli (the developer MCP serves the same pages)
-        runCatching { syncAssetDir(context, "mini-app-docs", File(dir, "docs")) }.onFailure { Log.w(TAG, "Docs: ${it.message}") }
-    }
-
-    /** Copies an asset folder, rewriting only files whose contents changed. */
-    private fun syncAssetDir(context: Context, path: String, target: File) {
-        val children = context.assets.list(path).orEmpty()
-        if (children.isEmpty()) {
-            val bytes = context.assets.open(path).use { it.readBytes() }
-            if (!target.isFile || !target.readBytes().contentEquals(bytes)) { target.parentFile?.mkdirs(); target.writeBytes(bytes) }
-            return
-        }
-        children.forEach { syncAssetDir(context, "$path/$it", File(target, it)) }
-    }
-
-    private fun copyAssetDir(context: Context, path: String, target: File) {
-        val children = context.assets.list(path).orEmpty()
-        if (children.isEmpty()) {
-            target.parentFile?.mkdirs()
-            context.assets.open(path).use { input -> target.outputStream().use { input.copyTo(it) } }
-            return
-        }
-        target.mkdirs()
-        children.forEach { copyAssetDir(context, "$path/$it", File(target, it)) }
+        runCatching { ai.intelli.data.assets.AppAssets.copyTree(context, "mini-app-docs", File(dir, "docs"), onlyIfChanged = true) }.onFailure { Log.w(TAG, "Docs: ${it.message}") }
     }
 }
 

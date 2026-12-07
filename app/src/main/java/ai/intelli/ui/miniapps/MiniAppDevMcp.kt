@@ -725,16 +725,16 @@ object MiniAppDevMcp {
 
     // ------------------------------------------------------------------ guide
 
-    private fun docFiles(context: Context): List<String> = runCatching { context.assets.list(DOCS)?.filter { it.endsWith(".md") } }.getOrNull().orEmpty()
+    private fun docFiles(context: Context): List<String> = runCatching { ai.intelli.data.assets.AppAssets.list(context, DOCS).filter { it.endsWith(".md") } }.getOrNull().orEmpty()
         .sortedWith(compareBy({ it != "README.md" }, { it }))
 
-    private fun readDoc(context: Context, name: String): String? = runCatching { context.assets.open("$DOCS/$name").bufferedReader().use { it.readText() } }.getOrNull()
+    private fun readDoc(context: Context, name: String): String? = runCatching { ai.intelli.data.assets.AppAssets.readText(context, "$DOCS/$name") }.getOrNull()
 
     private fun guide(context: Context, args: JSONObject): JSONObject {
         val files = docFiles(context)
         if (files.isEmpty()) {
             // a build without the docs folder: the short guide that is always bundled
-            return text(runCatching { context.assets.open("mini-apps/README.md").bufferedReader().use { it.readText() } }.getOrDefault("The guide isn't bundled in this build."))
+            return text(runCatching { ai.intelli.data.assets.AppAssets.readText(context, "mini-apps/README.md") }.getOrDefault("The guide isn't bundled in this build."))
         }
         val topics = files.map { it.removeSuffix(".md") }
         val query = args.optString("query").trim()

@@ -255,7 +255,7 @@ object RenderBundle {
 
     /** The guide ships with the app (it describes how this app reads each block) and is copied next to the bundle. */
     private fun writeGuide(app: Context) {
-        val text = app.assets.open("render/GUIDE.md").bufferedReader().use { it.readText() }
+        val text = ai.intelli.data.assets.AppAssets.readText(app, "render/GUIDE.md")
             .replace("{{BUNDLE_DIR}}", bundleDir().absolutePath)
         val f = guideFile()
         if (!f.parentFile!!.isDirectory) return
@@ -264,7 +264,7 @@ object RenderBundle {
 
     /** The guide's text for the in-app viewer (from the app, so it works before the bundle is installed). */
     fun guideText(context: Context): String =
-        context.assets.open("render/GUIDE.md").bufferedReader().use { it.readText() }
+        ai.intelli.data.assets.AppAssets.readText(context, "render/GUIDE.md")
             .replace("{{BUNDLE_DIR}}", bundleDir().absolutePath)
 
     // ------------------------------------------------------------------ WebView serving

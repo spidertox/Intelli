@@ -155,6 +155,21 @@ val apkSuffix = when {
     else -> ""
 }
 
+// Optional override for store distributions (e.g., Indus Appstore requires targetSdk >= 30).
+// Unset by default so normal OTA releases keep targetSdk = 28 (unrestricted W^X local Termux execution).
+val targetSdkRaw = (findProperty("targetSdk") as String?)?.trim()?.ifEmpty { null }
+val targetSdkProp = targetSdkRaw?.let { raw ->
+    raw.toIntOrNull() ?: throw GradleException("-PtargetSdk must be an integer, not $raw")
+}
+require(targetSdkProp == null || targetSdkProp in 24..37) { "-PtargetSdk must be between 24 and 37, not $targetSdkProp" }
+val appTargetSdk = targetSdkProp ?: 28
+
+// When `-Pobb=true`, expansion assets (glibc, bridge, netcap, browser extensions/docs/SDK, mini-app docs, render guide)
+// are omitted from the APK and packed into `main.<versionCode>.<applicationId>.obb` instead (read via AppAssets).
+val obbProp = (findProperty("obb") as String?)?.trim()?.lowercase()?.ifEmpty { null }
+require(obbProp == null || obbProp == "true" || obbProp == "false") { "-Pobb must be true or false, not $obbProp" }
+val packsObb = obbProp == "true"
+
 android {
     namespace = "ai.intelli"
     compileSdk = 37
@@ -162,7 +177,7 @@ android {
     defaultConfig {
         applicationId = "ai.intelli"
         minSdk = 24
-        targetSdk = 28
+        targetSdk = appTargetSdk
         versionCode = appVersionCode
         versionName = appVersionName
         // The arm64 build's local environment (glibc, proot, IDE bridge, bootstrap) is arm64 only, but armeabi-v7a is
@@ -184,8 +199,10 @@ android {
         buildConfigField("String", "BUILD_PROVENANCE", "\"KRISHNA\"")
     }
 
-    // the glibc runtime of this build's CPU (assets/glibc-min-<abi>.tar.xz)
-    sourceSets.getByName("main").assets.srcDir("src/abi/$targetAbi/assets")
+    // the glibc runtime of this build's CPU (assets/glibc-min-<abi>.tar.xz) — omitted from APK when -Pobb=true
+    if (!packsObb) {
+        sourceSets.getByName("main").assets.srcDir("src/abi/$targetAbi/assets")
+    }
     // a beta release is "Intelli AI Beta" on the home screen (src/beta/res); debug builds stay "Intelli AI Dev"
     if (isBetaBuild) sourceSets.getByName("release").res.srcDir("src/beta/res")
 
@@ -546,8 +563,35 @@ val copyScriptsToAssets = tasks.register<Copy>("copyScriptsToAssets") {
   into(layout.projectDirectory.dir("src/main/assets/bin"))
 }
 
-tasks.named("preBuild") {
+val stageObbCoreAssets by tasks.registering(Sync::class) {
   dependsOn(compressAgyIdeBridge, deleteLegacyNetcapAsset, deleteLegacyLinuxBridgeAsset, copyScriptsToAssets)
+  from(layout.projectDirectory.dir("src/main/assets")) {
+    exclude(
+      "eruda/**",
+      "browser-mcp/**",
+      "browser-runtime/**",
+      "miniapp-sdk/**",
+      "render/**",
+      "bin/agy_ide_bridge.xz",
+      "bin/agy_ide_bridge",
+      "bin/netcap.xz",
+      "bin/agy_ide_bridge_linux.xz"
+    )
+  }
+  into(layout.buildDirectory.dir("generated/obbCoreAssets"))
+}
+
+if (packsObb) {
+  android.sourceSets.getByName("main").assets.setSrcDirs(
+    listOf(layout.buildDirectory.dir("generated/obbCoreAssets").get().asFile)
+  )
+  tasks.named("preBuild") {
+    dependsOn(stageObbCoreAssets)
+  }
+} else {
+  tasks.named("preBuild") {
+    dependsOn(compressAgyIdeBridge, deleteLegacyNetcapAsset, deleteLegacyLinuxBridgeAsset, copyScriptsToAssets)
+  }
 }
 
 
@@ -560,24 +604,30 @@ val bundleBrowserExtensions by tasks.registering(Sync::class) {
     }
     into(layout.buildDirectory.dir("generated/browserExtensionAssets/browser-extensions"))
 }
-android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/browserExtensionAssets").get().asFile)
-tasks.named("preBuild").configure { dependsOn(bundleBrowserExtensions) }
+if (!packsObb) {
+    android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/browserExtensionAssets").get().asFile)
+    tasks.named("preBuild").configure { dependsOn(bundleBrowserExtensions) }
+}
 
 // Documentation is served by the developer MCP; models do not need the app source tree.
 val bundleExtensionDocs by tasks.registering(Sync::class) {
     from(rootProject.file("extension_docs"))
     into(layout.buildDirectory.dir("generated/extensionDocAssets/extension-docs"))
 }
-android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/extensionDocAssets").get().asFile)
-tasks.named("preBuild").configure { dependsOn(bundleExtensionDocs) }
+if (!packsObb) {
+    android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/extensionDocAssets").get().asFile)
+    tasks.named("preBuild").configure { dependsOn(bundleExtensionDocs) }
+}
 
 // The mini app guide: served by the Mini App Developer MCP (miniapp_guide) and copied to ~/mini-apps/docs on the phone.
 val bundleMiniAppDocs by tasks.registering(Sync::class) {
     from(rootProject.file("mini_app_docs"))
     into(layout.buildDirectory.dir("generated/miniAppDocAssets/mini-app-docs"))
 }
-android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/miniAppDocAssets").get().asFile)
-tasks.named("preBuild").configure { dependsOn(bundleMiniAppDocs) }
+if (!packsObb) {
+    android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/miniAppDocAssets").get().asFile)
+    tasks.named("preBuild").configure { dependsOn(bundleMiniAppDocs) }
+}
 
 /**
  * am.apk: the Java code of the Linux system's `am` command (termux-am), built from the termux-am submodule
@@ -1024,8 +1074,8 @@ androidComponents {
             variant.sources.assets?.addGeneratedSourceDirectory(linuxBridge, LinuxBridgeAssetTask::outputDir)
         }
 
-        // the Network Interceptor engine: packed only into the builds that don't download it (debug by default)
-        if (bundlesNetcap(variant.buildType ?: "release")) {
+        // the Network Interceptor engine: packed only into the builds that don't download it (in OBB when -Pobb=true)
+        if (bundlesNetcap(variant.buildType ?: "release") && !packsObb) {
             val engineAsset = tasks.register<NetcapAssetTask>("netcapAsset${variant.name.replaceFirstChar { it.uppercase() }}") {
                 dependsOn(buildNetcap)
                 rawEngine.set(netcapRaw)
@@ -1033,6 +1083,89 @@ androidComponents {
             variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, NetcapAssetTask::outputDir)
         }
     }
+}
+
+/** Packages expansion assets into an uncompressed (STORED) standard `.obb` ZIP archive. */
+abstract class PackageObbTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val inputDir: DirectoryProperty
+
+    @get:OutputFile
+    abstract val outputFile: RegularFileProperty
+
+    @TaskAction
+    fun pack() {
+        val root = inputDir.get().asFile
+        val out = outputFile.get().asFile
+        out.parentFile.mkdirs()
+        val files = root.walkTopDown()
+            .filter { it.isFile }
+            .map { it.relativeTo(root).invariantSeparatorsPath to it }
+            .sortedBy { it.first }
+            .toList()
+        if (files.isEmpty()) throw GradleException("OBB payload directory is empty: $root")
+
+        java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { zip ->
+            for ((relPath, file) in files) {
+                val bytes = file.readBytes()
+                val crc = java.util.zip.CRC32().apply { update(bytes) }
+                val entry = java.util.zip.ZipEntry(relPath).apply {
+                    method = java.util.zip.ZipEntry.STORED
+                    size = bytes.size.toLong()
+                    compressedSize = bytes.size.toLong()
+                    this.crc = crc.value
+                    time = 0L
+                }
+                zip.putNextEntry(entry)
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+    }
+}
+
+val obbNetcapAsset = tasks.register<NetcapAssetTask>("obbNetcapAsset") {
+    dependsOn(buildNetcap)
+    rawEngine.set(netcapRaw)
+    outputDir.set(layout.buildDirectory.dir("generated/obbNetcap"))
+}
+
+val stageObbPayload by tasks.registering(Sync::class) {
+    dependsOn(
+        compressAgyIdeBridge,
+        deleteLegacyNetcapAsset,
+        deleteLegacyLinuxBridgeAsset,
+        copyScriptsToAssets,
+        bundleBrowserExtensions,
+        bundleExtensionDocs,
+        bundleMiniAppDocs
+    )
+    from(layout.projectDirectory.dir("src/abi/$targetAbi/assets"))
+    from(layout.buildDirectory.dir("generated/browserExtensionAssets"))
+    from(layout.buildDirectory.dir("generated/extensionDocAssets"))
+    from(layout.buildDirectory.dir("generated/miniAppDocAssets"))
+    from(layout.projectDirectory.dir("src/main/assets")) {
+        include(
+            "eruda/**",
+            "browser-mcp/**",
+            "browser-runtime/**",
+            "miniapp-sdk/**",
+            "render/**",
+            "bin/agy_ide_bridge.xz"
+        )
+    }
+    if (bundlesNetcap("release")) {
+        dependsOn(obbNetcapAsset)
+        from(layout.buildDirectory.dir("generated/obbNetcap"))
+    }
+    into(layout.buildDirectory.dir("generated/obbPayload"))
+}
+
+val packageReleaseObb = tasks.register<PackageObbTask>("packageReleaseObb") {
+    dependsOn(stageObbPayload)
+    inputDir.set(layout.buildDirectory.dir("generated/obbPayload"))
+    outputFile.set(layout.buildDirectory.file("outputs/obb/release/main.${appVersionCode}.ai.intelli.obb"))
 }
 
 // A strict JSON reader for version.json: unlike a lenient parser it stops at what the phones' org.json or CI's Python

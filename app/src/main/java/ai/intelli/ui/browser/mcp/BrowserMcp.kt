@@ -506,7 +506,7 @@ object BrowserMcp {
     // ======================= page helper =======================
 
     private fun agentSource(context: Context): String = agentSource
-        ?: context.assets.open("browser-mcp/page-agent.js").bufferedReader().use { it.readText() }.also { agentSource = it }
+        ?: ai.intelli.data.assets.AppAssets.readText(context, "browser-mcp/page-agent.js").also { agentSource = it }
 
     /** Calls window.__intelliAgent.[fn] in the page (injecting the helper when missing) and returns its JSON result. */
     private suspend fun agent(context: Context, tab: BrowserTabSession, fn: String, vararg args: Any?): JSONObject {

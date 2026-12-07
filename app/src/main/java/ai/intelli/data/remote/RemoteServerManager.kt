@@ -913,8 +913,8 @@ object RemoteServerManager {
         val remoteHashes = exec(s, "cd ${q(runtimeDir)} 2>/dev/null && sha256sum *.mjs 2>/dev/null").second.lines()
             .mapNotNull { l -> l.trim().split(Regex("\\s+")).takeIf { it.size >= 2 }?.let { it[1].removePrefix("*") to it[0] } }.toMap()
         var changed = false
-        for (name in context.assets.list("browser-runtime").orEmpty().filter { it.endsWith(".mjs") }) {
-            val bytes = context.assets.open("browser-runtime/$name").use { it.readBytes() }
+        for (name in ai.intelli.data.assets.AppAssets.list(context, "browser-runtime").filter { it.endsWith(".mjs") }) {
+            val bytes = ai.intelli.data.assets.AppAssets.readBytes(context, "browser-runtime/$name")
             if (remoteHashes[name] != sha256Hex(bytes)) {
                 uploadBytes(s, bytes, "$runtimeDir/$name")
                 changed = true
