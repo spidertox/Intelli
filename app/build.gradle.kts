@@ -1,3 +1,7 @@
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
 // ---------------------------------------------------------------------------------------------------- version.json
 // version.json has the stable release at the top level and, for testers, a beta in "beta" (version_code, version_name
 // like 2.0.4-beta.1, changelog). Every release, beta or stable, takes the next version_code: the biggest one in the
@@ -563,7 +567,7 @@ val copyScriptsToAssets = tasks.register<Copy>("copyScriptsToAssets") {
   into(layout.projectDirectory.dir("src/main/assets/bin"))
 }
 
-val stageObbCoreAssets by tasks.registering(Sync::class) {
+val stageObbCoreAssets = tasks.register<Sync>("stageObbCoreAssets") {
   dependsOn(compressAgyIdeBridge, deleteLegacyNetcapAsset, deleteLegacyLinuxBridgeAsset, copyScriptsToAssets)
   from(layout.projectDirectory.dir("src/main/assets")) {
     exclude(
@@ -1106,12 +1110,12 @@ abstract class PackageObbTask : DefaultTask() {
             .toList()
         if (files.isEmpty()) throw GradleException("OBB payload directory is empty: $root")
 
-        java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { zip ->
+        ZipOutputStream(out.outputStream().buffered()).use { zip ->
             for ((relPath, file) in files) {
                 val bytes = file.readBytes()
-                val crc = java.util.zip.CRC32().apply { update(bytes) }
-                val entry = java.util.zip.ZipEntry(relPath).apply {
-                    method = java.util.zip.ZipEntry.STORED
+                val crc = CRC32().apply { update(bytes) }
+                val entry = ZipEntry(relPath).apply {
+                    method = ZipEntry.STORED
                     size = bytes.size.toLong()
                     compressedSize = bytes.size.toLong()
                     this.crc = crc.value
@@ -1131,7 +1135,7 @@ val obbNetcapAsset = tasks.register<NetcapAssetTask>("obbNetcapAsset") {
     outputDir.set(layout.buildDirectory.dir("generated/obbNetcap"))
 }
 
-val stageObbPayload by tasks.registering(Sync::class) {
+val stageObbPayload = tasks.register<Sync>("stageObbPayload") {
     dependsOn(
         compressAgyIdeBridge,
         deleteLegacyNetcapAsset,
