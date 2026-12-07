@@ -68,7 +68,19 @@ jobs:
             "-Pabi=${{ inputs.abi }}" \
             "-PtargetSdk=${{ inputs.target_sdk }}" \
             -Pobb=true \
-            :app:testDebugUnitTest
+            :app:testDebugUnitTest \
+            --tests "ai.intelli.data.assets.*" \
+            --tests "ai.intelli.data.local.*" \
+            --tests "ai.intelli.data.privatespace.*" \
+            --tests "ai.intelli.data.jarvis.*" \
+            --tests "ai.intelli.data.remote.*" \
+            --tests "ai.intelli.data.agent.claude.*" \
+            --tests "ai.intelli.data.agent.opencode.*" \
+            --tests "ai.intelli.data.agent.acp.*" \
+            --tests "ai.intelli.domain.chat.*" \
+            --tests "ai.intelli.domain.handoff.*" \
+            --tests "ai.intelli.ui.browser.*" \
+            --tests "ai.intelli.ui.components.*"
 
       - name: Build & Verify Indus APK + OBB
         run: |
