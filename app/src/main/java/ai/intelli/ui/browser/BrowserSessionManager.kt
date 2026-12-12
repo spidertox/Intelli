@@ -651,10 +651,10 @@ class BrowserSessionManager private constructor() {
     /** An automated file pick: the next file chooser [webView] opens receives [files] instead of showing a picker. */
     private class PendingChooser(val webView: WebView, val files: List<Uri>, val result: CompletableDeferred<JSONObject>)
 
-    @Volatile
     var pendingDownload by mutableStateOf<BrowserDownloadRequest?>(null)
     var pendingContextHit by mutableStateOf<BrowserContextHit?>(null)
 
+    @Volatile
     private var pendingChooser: PendingChooser? = null
 
     fun init(context: Context) {
