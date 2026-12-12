@@ -122,10 +122,17 @@ fun FloatingChatWindow(
 ) {
     var currentViewMode by rememberSaveable { mutableStateOf(AppViewMode.CHAT) }
     var hasEverOpenedTerminal by rememberSaveable { mutableStateOf(false) }
+    var hasEverOpenedBrowser by rememberSaveable { mutableStateOf(false) }
 
     if (currentViewMode == AppViewMode.TERMINAL) {
         hasEverOpenedTerminal = true
     }
+    if (currentViewMode == AppViewMode.BROWSER) {
+        hasEverOpenedBrowser = true
+    }
+    val browserTabs = ai.intelli.ui.browser.BrowserSessionManager.instance.tabs
+    val hasBrowserTabs = browserTabs.any { it.url.isNotBlank() && it.url != "about:blank" } ||
+        (hasEverOpenedBrowser && browserTabs.isNotEmpty())
 
     BackHandler(enabled = currentViewMode == AppViewMode.IDE || currentViewMode == AppViewMode.TERMINAL) {
         currentViewMode = AppViewMode.CHAT
@@ -276,10 +283,12 @@ fun FloatingChatWindow(
                                 // hidden: out of TalkBack's and the keyboard's reach (draws the same)
                                 .hiddenWhileOffscreen(currentViewMode == AppViewMode.BROWSER)
                         ) {
-                            BrowserScreen(
-                                isVisible = currentViewMode == AppViewMode.BROWSER,
-                                onClose = { currentViewMode = AppViewMode.CHAT }
-                            )
+                            if (currentViewMode == AppViewMode.BROWSER || hasBrowserTabs) {
+                                BrowserScreen(
+                                    isVisible = currentViewMode == AppViewMode.BROWSER,
+                                    onClose = { currentViewMode = AppViewMode.CHAT }
+                                )
+                            }
                         }
                     }
                 }

@@ -48,6 +48,8 @@ import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import ai.intelli.i18n.L
 import kotlinx.coroutines.launch
@@ -115,6 +117,13 @@ class BrowserJsDialog(
     }
 }
 
+/** Result of a user long-press inside a WebView tab (link, image, or linked image). */
+data class BrowserContextHit(
+    val linkUrl: String? = null,
+    val imageUrl: String? = null,
+    val title: String? = null
+)
+
 /**
  * Model representing a persistent browser tab.
  */
@@ -124,6 +133,8 @@ class BrowserTabSession(
     initialTitle: String = "New Tab"
 ) {
     var url by mutableStateOf(initialUrl)
+    @Volatile
+    var currentPageUrl: String = initialUrl
     var title by mutableStateOf(initialTitle)
     var isLoading by mutableStateOf(false)
     var progress by mutableStateOf(0)
@@ -137,6 +148,18 @@ class BrowserTabSession(
     var isDevToolsEnabled by mutableStateOf(false)
     var isDesktopMode by mutableStateOf(false)
     var previewBitmap by mutableStateOf<Bitmap?>(null)
+    var blockedTrackersCount by mutableStateOf(0)
+
+    /** Original HTTP URL and upgraded HTTPS target when HTTPS-First rewrote a main-frame load. */
+    @Volatile
+    var pendingHttpsFromUrl: String? = null
+    @Volatile
+    var pendingHttpsToUrl: String? = null
+
+    private val blockedTrackerCounter = AtomicInteger(0)
+    private val trackerUiSyncPending = AtomicBoolean(false)
+    @Volatile
+    private var lastPreviewCaptureMs: Long = 0L
 
     // AI automation (Flow): lock requested by the model, AI currently working, temporary user unlock,
     // and whether the tab is what the user is looking at right now
@@ -163,7 +186,38 @@ class BrowserTabSession(
 
     private var stallWatchdogRunnable: Runnable? = null
 
-    fun capturePreview() {
+    /** Updates both Compose UI URL state and the IO-thread mirror used by request filtering. */
+    fun syncUrlState(newUrl: String) {
+        url = newUrl
+        currentPageUrl = newUrl
+    }
+
+    /** Thread-safe counter increment callable from Chromium's IO thread; batches UI state sync. */
+    fun incrementBlockedTracker(mainHandler: Handler) {
+        blockedTrackerCounter.incrementAndGet()
+        if (trackerUiSyncPending.compareAndSet(false, true)) {
+            mainHandler.post {
+                trackerUiSyncPending.set(false)
+                blockedTrackersCount = blockedTrackerCounter.get()
+            }
+        }
+    }
+
+    fun resetBlockedTrackers() {
+        blockedTrackerCounter.set(0)
+        trackerUiSyncPending.set(false)
+        blockedTrackersCount = 0
+    }
+
+    fun capturePreview(force: Boolean = false) {
+        if (url.isBlank() || url == "about:blank") {
+            previewBitmap = null
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (!force && previewBitmap != null && now - lastPreviewCaptureMs < 2000L) {
+            return
+        }
         val wv = webView ?: return
         try {
             val w = wv.width
@@ -177,6 +231,7 @@ class BrowserTabSession(
                 canvas.scale(scale, scale)
                 wv.draw(canvas)
                 previewBitmap = bitmap
+                lastPreviewCaptureMs = now
             }
         } catch (e: Throwable) {
             Log.d("BrowserTabSession", "capturePreview skipped: ${e.message}")
@@ -597,10 +652,14 @@ class BrowserSessionManager private constructor() {
     private class PendingChooser(val webView: WebView, val files: List<Uri>, val result: CompletableDeferred<JSONObject>)
 
     @Volatile
+    var pendingDownload by mutableStateOf<BrowserDownloadRequest?>(null)
+    var pendingContextHit by mutableStateOf<BrowserContextHit?>(null)
+
     private var pendingChooser: PendingChooser? = null
 
     fun init(context: Context) {
         appContext = context.applicationContext
+        BrowserPrivacy.init(context)
         // no longer on for good: only while plugins, browser_mcp or REA use DevTools (WebDebug); debug builds keep it on
         if (ai.intelli.BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         loadShortcutsIfNeeded(context)
@@ -670,6 +729,8 @@ class BrowserSessionManager private constructor() {
         }
         tabs.clear()
         activeTabId = null
+        pendingDownload = null
+        pendingContextHit = null
     }
 
     fun closeTab(tabId: String): Boolean {
@@ -679,6 +740,9 @@ class BrowserSessionManager private constructor() {
         setAutomationInput(tabToRemove, false)
         tabToRemove.pendingDialog?.answer(false)
         tabToRemove.pendingDialog = null
+        if (activeTabId == tabId) {
+            pendingContextHit = null
+        }
         BrowserCdp.forget(tabId)
         BrowserAgentIndicator.clear(tabId)
         BrowserAgentLock.forget(tabId)
@@ -733,6 +797,9 @@ class BrowserSessionManager private constructor() {
                 tab.webView = null
             }
             tabs.clear()
+            pendingDownload = null
+            pendingContextHit = null
+            BrowserPrivacy.clearSessionState()
             WebStorage.getInstance().deleteAllData()
             GeolocationPermissions.getInstance().clearAll()
             WebViewDatabase.getInstance(ctx).clearHttpAuthUsernamePassword()
@@ -760,7 +827,7 @@ class BrowserSessionManager private constructor() {
             if (desktopMode != null && t.isDesktopMode != desktopMode) {
                 setDesktopMode(t, desktopMode)
             }
-            t.url = formatted
+            t.syncUrlState(formatted)
             t.title = formatted
             loadUrlInTab(t, formatted)
             t
@@ -804,42 +871,104 @@ class BrowserSessionManager private constructor() {
         return false
     }
 
+    private fun rewriteDesktopUrl(url: String): String = when {
+        url.contains("://m.youtube.com") -> {
+            var updated = url.replace("://m.youtube.com", "://www.youtube.com")
+            if (!updated.contains("app=desktop")) {
+                updated += if (updated.contains("?")) "&app=desktop" else "?app=desktop"
+            }
+            updated
+        }
+        url.contains("://m.facebook.com") -> url.replace("://m.facebook.com", "://www.facebook.com")
+        url.contains("://mobile.twitter.com") -> url.replace("://mobile.twitter.com", "://twitter.com")
+        url.contains("://m.wikipedia.org") -> url.replace("://m.wikipedia.org", "://en.wikipedia.org")
+        else -> url
+    }
+
+    private fun prepareMainFrameUrl(tab: BrowserTabSession, url: String): String {
+        val desktopAdjusted = if (tab.isDesktopMode) rewriteDesktopUrl(url) else url
+        val upgraded = BrowserPrivacy.maybeUpgradeUrlToHttps(desktopAdjusted)
+        return if (upgraded != null) {
+            tab.pendingHttpsFromUrl = desktopAdjusted
+            tab.pendingHttpsToUrl = upgraded
+            upgraded
+        } else {
+            tab.pendingHttpsFromUrl = null
+            tab.pendingHttpsToUrl = null
+            desktopAdjusted
+        }
+    }
+
+    private fun loadUrlWithPrivacyHeaders(view: WebView?, url: String) {
+        if (view == null) return
+        val headers = BrowserPrivacy.extraHeadersForNavigation(url)
+        if (headers.isNotEmpty()) view.loadUrl(url, headers) else view.loadUrl(url)
+    }
+
+    private fun tryHttpFallbackAfterUpgradeFailure(
+        tab: BrowserTabSession,
+        view: WebView?,
+        failedUrl: String,
+        isMainFrame: Boolean
+    ): Boolean {
+        val fallbackUrl = tab.pendingHttpsFromUrl ?: return false
+        val upgradedTarget = tab.pendingHttpsToUrl ?: return false
+        if (!isMainFrame || !urlsMatchForFallback(failedUrl, upgradedTarget)) return false
+        BrowserPrivacy.markHttpFallbackHost(fallbackUrl)
+        tab.pendingHttpsFromUrl = null
+        tab.pendingHttpsToUrl = null
+        tab.clearError()
+        tab.syncUrlState(fallbackUrl)
+        tab.isLoading = true
+        mainHandler.post {
+            loadUrlWithPrivacyHeaders(view ?: tab.webView, fallbackUrl)
+        }
+        return true
+    }
+
+    private fun urlsMatchForFallback(a: String?, b: String?): Boolean {
+        if (a.isNullOrBlank() || b.isNullOrBlank()) return false
+        val normA = a.trim().trimEnd('/')
+        val normB = b.trim().trimEnd('/')
+        if (normA.equals(normB, ignoreCase = true)) return true
+        return normA.substringBefore('?').equals(normB.substringBefore('?'), ignoreCase = true)
+    }
+
+    private fun isActionableLinkUrl(url: String): Boolean {
+        val lower = url.trim().lowercase()
+        return lower.startsWith("http://") || lower.startsWith("https://")
+    }
+
+    private fun isActionableImageUrl(url: String): Boolean {
+        val lower = url.trim().lowercase()
+        return lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("data:image/")
+    }
+
     fun loadUrlInTab(tab: BrowserTabSession, url: String, context: Context? = null) {
         val ctx = context ?: appContext
-        var effectiveUrl = url
-        if (tab.isDesktopMode) {
-            if (effectiveUrl.contains("://m.youtube.com")) {
-                effectiveUrl = effectiveUrl.replace("://m.youtube.com", "://www.youtube.com")
-                if (!effectiveUrl.contains("app=desktop")) {
-                    effectiveUrl += if (effectiveUrl.contains("?")) "&app=desktop" else "?app=desktop"
-                }
-            } else if (effectiveUrl.contains("://m.facebook.com")) {
-                effectiveUrl = effectiveUrl.replace("://m.facebook.com", "://www.facebook.com")
-            } else if (effectiveUrl.contains("://mobile.twitter.com")) {
-                effectiveUrl = effectiveUrl.replace("://mobile.twitter.com", "://twitter.com")
-            } else if (effectiveUrl.contains("://m.wikipedia.org")) {
-                effectiveUrl = effectiveUrl.replace("://m.wikipedia.org", "://en.wikipedia.org")
-            }
-        }
+        val effectiveUrl = prepareMainFrameUrl(tab, url)
         tab.clearError()
-        tab.url = effectiveUrl
+        tab.resetBlockedTrackers()
+        tab.syncUrlState(effectiveUrl)
         tab.isLoading = true
         tab.startLoadingWatchdog(mainHandler)
 
         val load: () -> Unit = load@{
             try {
                 val effectiveCtx = ctx ?: tab.webView?.context ?: return@load
-                var wv = tab.webView
+                val wv = tab.webView
                 if (wv == null) {
-                    wv = ensureWebViewAttached(effectiveCtx, tab, isDark = true)
+                    // ensureWebViewAttached starts the initial navigation via BrowserExtensionManager.loadWithExtensions.
+                    ensureWebViewAttached(effectiveCtx, tab, isDark = true)
+                    return@load
                 }
 
                 try {
-                    wv.loadUrl(effectiveUrl)
+                    loadUrlWithPrivacyHeaders(wv, effectiveUrl)
                 } catch (e: Throwable) {
                     Log.w(TAG, "WebView loadUrl failed on existing instance, recreating WebView...", e)
-                    wv = createWebView(effectiveCtx, tab, isDark = true)
-                    wv.loadUrl(effectiveUrl)
+                    val recreated = createWebView(effectiveCtx, tab, isDark = true, loadInitialUrl = false)
+                    loadUrlWithPrivacyHeaders(recreated, effectiveUrl)
                 }
             } catch (e: Throwable) {
                 Log.e(TAG, "Fatal error loading URL: $effectiveUrl", e)
@@ -899,23 +1028,10 @@ class BrowserSessionManager private constructor() {
             val currentUrl = tab.url
             if (currentUrl.isNotBlank() && currentUrl != "about:blank") {
                 if (enable) {
-                    var targetUrl = currentUrl
-                    if (targetUrl.contains("://m.youtube.com")) {
-                        targetUrl = targetUrl.replace("://m.youtube.com", "://www.youtube.com")
-                        if (!targetUrl.contains("app=desktop")) {
-                            targetUrl += if (targetUrl.contains("?")) "&app=desktop" else "?app=desktop"
-                        }
-                    } else if (targetUrl.contains("://m.facebook.com")) {
-                        targetUrl = targetUrl.replace("://m.facebook.com", "://www.facebook.com")
-                    } else if (targetUrl.contains("://mobile.twitter.com")) {
-                        targetUrl = targetUrl.replace("://mobile.twitter.com", "://twitter.com")
-                    } else if (targetUrl.contains("://m.wikipedia.org")) {
-                        targetUrl = targetUrl.replace("://m.wikipedia.org", "://en.wikipedia.org")
-                    }
-
+                    val targetUrl = rewriteDesktopUrl(currentUrl)
                     if (targetUrl != currentUrl) {
-                        tab.url = targetUrl
-                        wv.loadUrl(targetUrl)
+                        tab.syncUrlState(targetUrl)
+                        loadUrlWithPrivacyHeaders(wv, targetUrl)
                         return@post
                     }
                 } else {
@@ -925,8 +1041,8 @@ class BrowserSessionManager private constructor() {
                             .replace("?app=desktop", "")
                             .replace("&app=desktop", "")
                         if (cleanedUrl != currentUrl) {
-                            tab.url = cleanedUrl
-                            wv.loadUrl(cleanedUrl)
+                            tab.syncUrlState(cleanedUrl)
+                            loadUrlWithPrivacyHeaders(wv, cleanedUrl)
                             return@post
                         }
                     }
@@ -1033,21 +1149,83 @@ class BrowserSessionManager private constructor() {
                 }
             }
 
+            BrowserPrivacy.init(context)
+
             CookieManager.getInstance().setAcceptCookie(true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             }
 
+            setOnScrollChangeListener { _, _, scrollY, _, _ ->
+                tab.scrollY = scrollY
+            }
+
+            setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
+                if (url.isNullOrBlank()) return@setDownloadListener
+                pendingDownload = BrowserDownloads.createRequest(
+                    url = url,
+                    userAgent = userAgent.orEmpty(),
+                    contentDisposition = contentDisposition,
+                    mimeType = mimetype,
+                    contentLength = contentLength
+                )
+            }
+
+            setOnLongClickListener { view ->
+                if (tab.blocksUserInput || tab.agentInputLock) return@setOnLongClickListener false
+                val wvRef = view as? WebView ?: return@setOnLongClickListener false
+                val hit = wvRef.hitTestResult
+                when (hit.type) {
+                    WebView.HitTestResult.SRC_ANCHOR_TYPE -> {
+                        val link = hit.extra?.takeIf { isActionableLinkUrl(it) } ?: return@setOnLongClickListener false
+                        pendingContextHit = BrowserContextHit(linkUrl = link)
+                        true
+                    }
+                    WebView.HitTestResult.IMAGE_TYPE -> {
+                        val image = hit.extra?.takeIf { isActionableImageUrl(it) } ?: return@setOnLongClickListener false
+                        pendingContextHit = BrowserContextHit(imageUrl = image)
+                        true
+                    }
+                    WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+                        val hrefHandler = Handler(Looper.getMainLooper()) { msg ->
+                            val data = msg.data
+                            val link = data?.getString("url")?.takeIf { isActionableLinkUrl(it) }
+                            val src = (data?.getString("src") ?: hit.extra)?.takeIf { isActionableImageUrl(it) }
+                            val title = data?.getString("title")?.takeIf { it.isNotBlank() }
+                            if (link != null || src != null) {
+                                pendingContextHit = BrowserContextHit(linkUrl = link, imageUrl = src, title = title)
+                            }
+                            true
+                        }
+                        wvRef.requestFocusNodeHref(hrefHandler.obtainMessage())
+                        true
+                    }
+                    else -> false
+                }
+            }
+
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                    val reqUrl = request?.url?.toString()
+                    val isMain = request?.isForMainFrame ?: false
+                    if (BrowserPrivacy.shouldBlockRequest(reqUrl, tab.currentPageUrl, isMain)) {
+                        tab.incrementBlockedTracker(mainHandler)
+                        return BrowserPrivacy.emptyBlockedResponse()
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                     tab.clearError()
                     tab.isLoading = true
                     tab.startLoadingWatchdog(mainHandler)
                     if (url.isNullOrBlank() || url == "about:blank") {
-                        tab.url = ""
+                        tab.syncUrlState("")
                         tab.title = "New Tab"
+                        tab.resetBlockedTrackers()
                     } else if (!url.startsWith("data:")) {
-                        tab.url = url
+                        tab.syncUrlState(url)
+                        tab.resetBlockedTrackers()
                     }
                     tab.canGoBack = view?.canGoBack() == true
                     tab.canGoForward = view?.canGoForward() == true
@@ -1061,10 +1239,16 @@ class BrowserSessionManager private constructor() {
                     tab.isLoading = false
                     tab.cancelLoadingWatchdog(mainHandler)
                     if (url.isNullOrBlank() || url == "about:blank") {
-                        tab.url = ""
+                        tab.syncUrlState("")
                         tab.title = "New Tab"
+                        tab.pendingHttpsFromUrl = null
+                        tab.pendingHttpsToUrl = null
                     } else if (!url.startsWith("data:")) {
-                        tab.url = url
+                        tab.syncUrlState(url)
+                        if (tab.lastError?.isMainFrame != true) {
+                            tab.pendingHttpsFromUrl = null
+                            tab.pendingHttpsToUrl = null
+                        }
                     }
                     view?.title?.let {
                         if (it.isNotBlank() && tab.url.isNotBlank() && it != "about:blank") {
@@ -1085,7 +1269,7 @@ class BrowserSessionManager private constructor() {
                     setAutomationInput(tab, tab.aiBusy)
                     if (tab.agentInputLock) view?.evaluateJavascript(BrowserAutomationScripts.agentInputLock(true, tab.agentZoomPinned), null)
                     view?.postDelayed({
-                        tab.capturePreview()
+                        tab.capturePreview(force = true)
                     }, 400)
                 }
 
@@ -1100,12 +1284,15 @@ class BrowserSessionManager private constructor() {
 
                 override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                     super.onReceivedError(view, request, error)
+                    val reqUrl = request?.url?.toString() ?: tab.url
+                    val isMain = request?.isForMainFrame ?: true
+                    if (tryHttpFallbackAfterUpgradeFailure(tab, view, reqUrl, isMain)) {
+                        return
+                    }
                     val desc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         val descriptionStr = error?.description?.toString() ?: ""
                         if (descriptionStr.isNotBlank()) descriptionStr else "Network Error (${error?.errorCode})"
                     } else L.browser.sessionManager.networkConnectionFailure
-                    val reqUrl = request?.url?.toString() ?: tab.url
-                    val isMain = request?.isForMainFrame ?: true
 
                     val err = BrowserNetworkError(
                         url = reqUrl,
@@ -1144,6 +1331,10 @@ class BrowserSessionManager private constructor() {
 
                 override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: android.net.http.SslError?) {
                     val reqUrl = error?.url ?: tab.url
+                    if (tryHttpFallbackAfterUpgradeFailure(tab, view, reqUrl, isMainFrame = true)) {
+                        handler?.cancel()
+                        return
+                    }
                     // Match the parsed host exactly, never a substring of the whole URL: otherwise
                     // e.g. https://cdn.example/lib/10.0.2/x.js or ?r=localhost would skip TLS checks.
                     val host = try { Uri.parse(reqUrl).host?.lowercase() } catch (_: Exception) { null } ?: ""
@@ -1235,42 +1426,42 @@ class BrowserSessionManager private constructor() {
                         // Detach DevTools sessions (extension host, browser MCP) before Google sign-in loads,
                         // so its bot checks never see an attached debugger. GET only: a POST cannot be replayed.
                         val target = uri.toString()
+                        if (request.isForMainFrame && request.isRedirect &&
+                            target.equals(tab.pendingHttpsFromUrl, ignoreCase = true)
+                        ) {
+                            BrowserPrivacy.markHttpFallbackHost(target)
+                            tab.pendingHttpsFromUrl = null
+                            tab.pendingHttpsToUrl = null
+                            return false
+                        }
                         if (request.isForMainFrame && request.method.equals("GET", ignoreCase = true) &&
                             BrowserIdentity.isGoogleSignInUrl(target) && !BrowserIdentity.isGoogleSignInUrl(tab.url) &&
                             hasDevTools(tab)
                         ) {
                             val referer = Uri.parse(tab.url).takeIf { it.scheme == "https" && !it.host.isNullOrBlank() }
                                 ?.let { "https://${it.host}/" }
-                            tab.url = target
+                            tab.syncUrlState(target)
                             releaseDevTools(tab) {
                                 if (referer != null) view?.loadUrl(target, mapOf("Referer" to referer)) else view?.loadUrl(target)
                             }
                             return true
                         }
                         if (tab.isDesktopMode) {
-                            val host = uri.host?.lowercase() ?: ""
-                            if (host == "m.youtube.com") {
-                                var desktopUrl = uri.toString().replace("://m.youtube.com", "://www.youtube.com")
-                                if (!desktopUrl.contains("app=desktop")) {
-                                    desktopUrl += if (desktopUrl.contains("?")) "&app=desktop" else "?app=desktop"
-                                }
-                                tab.url = desktopUrl
-                                view?.loadUrl(desktopUrl)
+                            val desktopUrl = rewriteDesktopUrl(target)
+                            if (desktopUrl != target) {
+                                val nextUrl = prepareMainFrameUrl(tab, desktopUrl)
+                                tab.syncUrlState(nextUrl)
+                                loadUrlWithPrivacyHeaders(view, nextUrl)
                                 return true
-                            } else if (host == "m.facebook.com") {
-                                val desktopUrl = uri.toString().replace("://m.facebook.com", "://www.facebook.com")
-                                tab.url = desktopUrl
-                                view?.loadUrl(desktopUrl)
-                                return true
-                            } else if (host == "mobile.twitter.com") {
-                                val desktopUrl = uri.toString().replace("://mobile.twitter.com", "://twitter.com")
-                                tab.url = desktopUrl
-                                view?.loadUrl(desktopUrl)
-                                return true
-                            } else if (host == "m.wikipedia.org") {
-                                val desktopUrl = uri.toString().replace("://m.wikipedia.org", "://en.wikipedia.org")
-                                tab.url = desktopUrl
-                                view?.loadUrl(desktopUrl)
+                            }
+                        }
+                        if (request.isForMainFrame && request.method.equals("GET", ignoreCase = true) && !request.isRedirect) {
+                            val upgraded = BrowserPrivacy.maybeUpgradeUrlToHttps(target)
+                            if (upgraded != null) {
+                                tab.pendingHttpsFromUrl = target
+                                tab.pendingHttpsToUrl = upgraded
+                                tab.syncUrlState(upgraded)
+                                loadUrlWithPrivacyHeaders(view, upgraded)
                                 return true
                             }
                         }

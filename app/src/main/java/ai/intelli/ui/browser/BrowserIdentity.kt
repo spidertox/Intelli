@@ -28,7 +28,8 @@ object BrowserIdentity {
     /** Pages where nothing may be injected and no DevTools session may be attached. */
     fun isGoogleSignInUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
-        val host = runCatching { Uri.parse(url).host?.lowercase() }.getOrNull() ?: return false
+        val host = (runCatching { Uri.parse(url)?.host }.getOrNull() ?: BrowserPrivacy.parseHost(url))
+            ?.lowercase() ?: return false
         return host == "accounts.youtube.com" ||
             host == "myaccount.google.com" ||
             Regex("""^accounts\.google\.[a-z.]+$""").matches(host)

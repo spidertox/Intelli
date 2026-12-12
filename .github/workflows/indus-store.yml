@@ -79,6 +79,7 @@ jobs:
             --tests "ai.intelli.data.agent.acp.*" \
             --tests "ai.intelli.domain.chat.*" \
             --tests "ai.intelli.domain.handoff.*" \
+            --tests "ai.intelli.crash.*" \
             --tests "ai.intelli.ui.browser.*" \
             --tests "ai.intelli.ui.components.*"
 

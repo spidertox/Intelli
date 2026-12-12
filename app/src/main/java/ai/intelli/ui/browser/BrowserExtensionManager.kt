@@ -326,7 +326,8 @@ class BrowserExtensionManager private constructor() {
     fun loadWithExtensions(tab: BrowserTabSession, view: android.webkit.WebView, url: String) {
         // Navigation must never wait for Node, DevTools, or an extension worker. A newly created
         // WebView may not even have a renderer to inspect until its first load has started.
-        view.loadUrl(url)
+        val headers = BrowserPrivacy.extraHeadersForNavigation(url)
+        if (headers.isNotEmpty()) view.loadUrl(url, headers) else view.loadUrl(url)
         if (BrowserIdentity.isGoogleSignInUrl(url)) return
         scope.launch {
             runCatching { prepareTab(tab) }.onFailure { lastError = it.message; Log.w(TAG, "Extension preparation failed", it) }

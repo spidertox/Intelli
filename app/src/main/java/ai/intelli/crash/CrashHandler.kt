@@ -103,6 +103,12 @@ object CrashHandler {
                 .let { appendLine(it) }
             appendLine()
             append(trace)
+            safe { AnrDiagnostics.readLastAnr(context).orEmpty() }.takeIf { it.isNotBlank() }?.let { anr ->
+                appendLine()
+                appendLine()
+                appendLine("Recent ANR trace:")
+                append(anr)
+            }
         }
         return if (report.length > MAX_REPORT_CHARS) report.take(MAX_REPORT_CHARS) + "\n… (cut)" else report
     }

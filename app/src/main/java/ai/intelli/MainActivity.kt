@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
         }
         // web data in a spare folder because an old Intelli process is stuck closing: says so once
         ai.intelli.ui.browser.WebViewDataDir.noticeIfSpare(this)
+        ai.intelli.crash.AnrDiagnostics.captureLatestAnrAsync(applicationContext)
 
         if (ai.intelli.ui.components.PermissionUtils.hasNotificationPermission(this)) {
             ai.intelli.data.service.IntelliService.start(this, fromForeground = true)
@@ -467,6 +468,13 @@ class MainActivity : ComponentActivity() {
                         if (currentViewMode == AppViewMode.TERMINAL) {
                             hasEverOpenedTerminal = true
                         }
+                        val browserTabs = ai.intelli.ui.browser.BrowserSessionManager.instance.tabs
+                        var hasEverOpenedBrowser by remember { mutableStateOf(false) }
+                        if (currentViewMode == AppViewMode.BROWSER) {
+                            hasEverOpenedBrowser = true
+                        }
+                        val hasBrowserTabs = browserTabs.any { it.url.isNotBlank() && it.url != "about:blank" } ||
+                            (hasEverOpenedBrowser && browserTabs.isNotEmpty())
 
                         val focusCoordinator = remember { ai.intelli.ui.components.AppFocusCoordinator() }
                         val density = androidx.compose.ui.platform.LocalDensity.current
@@ -607,13 +615,15 @@ class MainActivity : ComponentActivity() {
                                         // hidden: out of TalkBack's and the keyboard's reach (draws the same)
                                         .hiddenWhileOffscreen(currentViewMode == AppViewMode.BROWSER)
                                 ) {
-                                    BrowserScreen(
-                                        isVisible = currentViewMode == AppViewMode.BROWSER,
-                                        onClose = {
-                                            currentViewMode =
-                                                if (previousViewMode == AppViewMode.BROWSER) AppViewMode.CHAT else previousViewMode
-                                        }
-                                    )
+                                    if (currentViewMode == AppViewMode.BROWSER || hasBrowserTabs) {
+                                        BrowserScreen(
+                                            isVisible = currentViewMode == AppViewMode.BROWSER,
+                                            onClose = {
+                                                currentViewMode =
+                                                    if (previousViewMode == AppViewMode.BROWSER) AppViewMode.CHAT else previousViewMode
+                                            }
+                                        )
+                                    }
                                 }
 
                                 // Persistent Notes Screen (Notes & to-do lists; open note and scroll survive switching away)

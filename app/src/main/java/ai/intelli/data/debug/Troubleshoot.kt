@@ -733,6 +733,12 @@ object Troubleshoot {
                 }
         }
         appLogcat().takeIf { it.isNotEmpty() }?.let { out += Log("app", T.logApp, it) }
+        runCatching { ai.intelli.crash.AnrDiagnostics.readLastAnr(context) }.getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?.let { anrText ->
+                val lines = maskLines(anrText.trimEnd().lines(), LOG_LINES)
+                if (lines.isNotEmpty()) out += Log("anr", L.debug.troubleshoot.logAnr, lines)
+            }
         return out
     }
 
