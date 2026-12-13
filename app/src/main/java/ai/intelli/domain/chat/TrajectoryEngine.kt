@@ -493,25 +493,46 @@ class TrajectoryEngine {
             val existingStep = activeStepsMap[targetIdx]
             if (existingStep != null && (existingStep.error_message?.error.realError() != null || existingStep.error.realError() != null)) {
                 val baseErr = existingStep.error_message?.error ?: existingStep.error ?: effectiveError
-                val enrichedErr = baseErr.copy(
-                    full_error = baseErr.full_error.ifBlank { effectiveError.full_error },
-                    short_error = baseErr.short_error.ifBlank { effectiveError.short_error },
-                    user_error_message = baseErr.user_error_message.ifBlank { effectiveError.user_error_message },
-                    error_code = baseErr.error_code ?: effectiveError.error_code,
-                    error_id = baseErr.error_id.ifBlank { effectiveError.error_id }
-                )
+                val enrichedErr = mergeErrorDetails(baseErr, effectiveError)
                 activeStepsMap[targetIdx] = existingStep.copy(
                     error_message = CortexStepErrorMessage(error = enrichedErr, should_show_user = true),
                     error = enrichedErr
                 )
-            } else if (activeStepsMap.none { (_, s) -> s.error_message?.error.realError() != null || s.error.realError() != null || s.type == CortexStepType.CORTEX_STEP_TYPE_ERROR_MESSAGE }) {
-                val newErrorStep = Step(
-                    type = CortexStepType.CORTEX_STEP_TYPE_ERROR_MESSAGE,
-                    status = CortexStepStatus.CORTEX_STEP_STATUS_DONE,
-                    error_message = CortexStepErrorMessage(error = effectiveError, should_show_user = true),
-                    error = effectiveError
-                )
-                activeStepsMap[targetIdx] = newErrorStep
+            } else {
+                // On an idle full sync, ingestInitialFullSync already moved the final turn into completedTurns.
+                // Enrich that turn's ErrorNotice in place instead of clobbering or duplicating it via activeStepsMap.
+                val currentTurnId = "${conversationId}_$activeTurnStartStep"
+                val lastCompletedIdx = completedTurns.lastIndex
+                val lastCompleted = completedTurns.getOrNull(lastCompletedIdx) as? ChatTurn.Assistant
+                val matchedCompletedTurn = lastCompleted?.takeIf { activeStepsMap.isEmpty() && it.turnId == currentTurnId }
+                val completedErrIdx = matchedCompletedTurn?.blocks?.indexOfLast {
+                    it is TurnBlock.ErrorNotice && it.stepIndex == targetIdx
+                }?.takeIf { it >= 0 } ?: matchedCompletedTurn?.blocks?.indexOfLast { it is TurnBlock.ErrorNotice } ?: -1
+
+                if (matchedCompletedTurn != null && completedErrIdx >= 0) {
+                    val existingNotice = matchedCompletedTurn.blocks[completedErrIdx] as TurnBlock.ErrorNotice
+                    val enrichedNotice = mergeErrorNotice(existingNotice, effectiveError)
+                    val updatedBlocks = matchedCompletedTurn.blocks.toMutableList().apply {
+                        set(completedErrIdx, enrichedNotice)
+                    }
+                    completedTurns[lastCompletedIdx] = matchedCompletedTurn.copy(blocks = updatedBlocks)
+                } else {
+                    val alreadyHasError = activeStepsMap.any { (_, s) ->
+                        s.error_message?.error.realError() != null || s.error.realError() != null || s.type == CortexStepType.CORTEX_STEP_TYPE_ERROR_MESSAGE
+                    } || matchedCompletedTurn?.blocks?.any {
+                        it is TurnBlock.ErrorNotice || (it is TurnBlock.Tool && (it.toolCall.status == "FAILED" || it.toolCall.status == "TERMINATED"))
+                    } == true
+
+                    if (!alreadyHasError) {
+                        val newErrorStep = Step(
+                            type = CortexStepType.CORTEX_STEP_TYPE_ERROR_MESSAGE,
+                            status = CortexStepStatus.CORTEX_STEP_STATUS_DONE,
+                            error_message = CortexStepErrorMessage(error = effectiveError, should_show_user = true),
+                            error = effectiveError
+                        )
+                        activeStepsMap[targetIdx] = newErrorStep
+                    }
+                }
             }
         }
 
@@ -1357,17 +1378,9 @@ class TrajectoryEngine {
             val code = stepError?.error_code
             val errId = stepError?.error_id ?: ""
 
-            val cancelled = shortErr.contains("cancel", ignoreCase = true) ||
-                userMsg.contains("cancel", ignoreCase = true) || userMsg.contains("stopped by user", ignoreCase = true)
+            val cancelled = isErrorCancelled(userMsg, shortErr)
             // a problem of the agent itself (sign-in, quota, model, network), not of what the tool did
-            val agentTitle = when {
-                cancelled -> null
-                shortErr.contains("auth", ignoreCase = true) || userMsg.contains("auth", ignoreCase = true) -> L.chat.trajectoryEngine.authenticationRequired
-                shortErr.contains("quota", ignoreCase = true) || shortErr.contains("credit", ignoreCase = true) || code == 429 -> L.chat.trajectoryEngine.quotaUsageLimitExceeded
-                shortErr.contains("model not found", ignoreCase = true) || shortErr.contains("unknown model", ignoreCase = true) -> L.chat.trajectoryEngine.modelConfigurationError
-                shortErr.contains("network", ignoreCase = true) || shortErr.contains("connect", ignoreCase = true) -> L.chat.trajectoryEngine.networkServerConnectionError
-                else -> null
-            }
+            val agentTitle = if (cancelled) null else classifyAgentErrorTitle(userMsg, shortErr, code)
 
             // a tool that failed: keep its card (command, output, exit code) and add the error to it, instead of
             // replacing the whole card with a generic error notice. When the agent itself hit a problem while the tool
@@ -2204,6 +2217,52 @@ class TrajectoryEngine {
             }
         }
         return if (firstLine.isNotBlank() && firstLine.length <= 40) firstLine else L.chat.trajectoryEngine.systemNotification
+    }
+
+    private fun isErrorCancelled(userMsg: String, shortErr: String): Boolean =
+        shortErr.contains("cancel", ignoreCase = true) ||
+            userMsg.contains("cancel", ignoreCase = true) ||
+            userMsg.contains("stopped by user", ignoreCase = true)
+
+    private fun classifyAgentErrorTitle(userMsg: String, shortErr: String, code: Int?): String? = when {
+        shortErr.contains("auth", ignoreCase = true) || userMsg.contains("auth", ignoreCase = true) -> L.chat.trajectoryEngine.authenticationRequired
+        shortErr.contains("quota", ignoreCase = true) || shortErr.contains("credit", ignoreCase = true) || code == 429 -> L.chat.trajectoryEngine.quotaUsageLimitExceeded
+        shortErr.contains("model not found", ignoreCase = true) || shortErr.contains("unknown model", ignoreCase = true) -> L.chat.trajectoryEngine.modelConfigurationError
+        shortErr.contains("network", ignoreCase = true) || shortErr.contains("connect", ignoreCase = true) -> L.chat.trajectoryEngine.networkServerConnectionError
+        else -> null
+    }
+
+    private fun mergeErrorDetails(baseErr: CortexErrorDetails, fallback: CortexErrorDetails): CortexErrorDetails =
+        baseErr.copy(
+            full_error = baseErr.full_error.ifBlank { fallback.full_error },
+            short_error = baseErr.short_error.ifBlank { fallback.short_error.ifBlank { fallback.model_error_message } },
+            user_error_message = baseErr.user_error_message.ifBlank { fallback.user_error_message },
+            error_code = if (baseErr.error_code != 0) baseErr.error_code else fallback.error_code,
+            error_id = baseErr.error_id.ifBlank { fallback.error_id }
+        )
+
+    private fun mergeErrorNotice(notice: TurnBlock.ErrorNotice, fallback: CortexErrorDetails): TurnBlock.ErrorNotice {
+        val mergedUserMsg = notice.userMessage.ifBlank { fallback.user_error_message }
+        val fallbackShort = fallback.short_error.ifBlank { fallback.model_error_message }
+        val mergedShort = notice.shortError.ifBlank { fallbackShort }
+        val mergedFull = notice.fullError.ifBlank { fallback.full_error }
+        val mergedCode = notice.errorCode?.takeIf { it != 0 } ?: fallback.error_code.takeIf { it != 0 }
+        val mergedId = notice.errorId.ifBlank { fallback.error_id }
+        val cancelled = isErrorCancelled(mergedUserMsg, mergedShort)
+        val updatedTitle = when {
+            cancelled -> L.chat.trajectoryEngine.generationStoppedByUser
+            notice.title == L.chat.trajectoryEngine.agentExecutionError ->
+                classifyAgentErrorTitle(mergedUserMsg, mergedShort, mergedCode) ?: notice.title
+            else -> notice.title
+        }
+        return notice.copy(
+            title = updatedTitle,
+            userMessage = mergedUserMsg,
+            shortError = mergedShort,
+            fullError = mergedFull,
+            errorCode = mergedCode,
+            errorId = mergedId
+        )
     }
 }
 

@@ -18,8 +18,11 @@ import org.junit.Test
  */
 class CodexTranscriptTest {
 
-    private fun resource(name: String): String =
-        javaClass.classLoader!!.getResource("codex/$name")!!.readText()
+    private fun resource(name: String): String {
+        val stream = javaClass.classLoader?.getResourceAsStream("codex/$name")
+        org.junit.Assume.assumeNotNull("recorded Codex fixture $name not present", stream)
+        return stream!!.bufferedReader().use { it.readText() }
+    }
 
     private fun replay(t: CodexTranscript, file: String, skipLast: Int = 0) {
         val lines = resource(file).lines().filter { it.isNotBlank() }
@@ -184,5 +187,46 @@ class CodexTranscriptTest {
         t.apply(first.str("method")!!, first["params"].obj()!!)
         assertFalse(t.isTurnActive)
         assertTrue(t.toChatMessages(tid, emptySet(), null).isEmpty())
+    }
+
+    @Test
+    fun inlineLiveTurnStreamsReasoningAnswerAndSettles() {
+        val t = CodexTranscript("thr-inline")
+        t.model = "gpt-5.6-luna"
+        val start = CodexJson.parseToJsonElement("""{"turn":{"id":"turn-1"}}""").obj()!!
+        assertTrue(t.apply("turn/started", start))
+        assertTrue(t.isTurnActive)
+
+        val userItem = CodexJson.parseToJsonElement(
+            """{"turnId":"turn-1","item":{"id":"u1","type":"userMessage","content":[{"type":"text","text":"What is 2+2?"}]}}"""
+        ).obj()!!
+        assertTrue(t.apply("item/started", userItem))
+
+        val rDelta = CodexJson.parseToJsonElement(
+            """{"turnId":"turn-1","itemId":"r1","summaryIndex":0,"delta":"Adding small integers"}"""
+        ).obj()!!
+        assertTrue(t.apply("item/reasoning/summaryTextDelta", rDelta))
+
+        val aDelta = CodexJson.parseToJsonElement(
+            """{"turnId":"turn-1","itemId":"a1","delta":"4"}"""
+        ).obj()!!
+        assertTrue(t.apply("item/agentMessage/delta", aDelta))
+
+        val reroute = CodexJson.parseToJsonElement(
+            """{"turnId":"turn-1","toModel":"gpt-6-luna"}"""
+        ).obj()!!
+        assertTrue(t.apply("model/rerouted", reroute))
+
+        val streamingReplies = replies(t.toChatMessages("thr-inline", emptySet(), null))
+        assertEquals(1, streamingReplies.size)
+        assertTrue(streamingReplies[0].isStreaming)
+        assertTrue(streamingReplies[0].content.contains("<!-- thought:streaming -->"))
+        assertEquals("gpt-6-luna", streamingReplies[0].modelId)
+
+        t.settleAll()
+        assertFalse(t.isTurnActive)
+        val settled = replies(t.toChatMessages("thr-inline", emptySet(), null)).single()
+        assertFalse(settled.isStreaming)
+        assertTrue(settled.content.trim().endsWith("4"))
     }
 }

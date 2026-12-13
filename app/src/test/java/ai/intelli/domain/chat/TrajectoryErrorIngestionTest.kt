@@ -145,11 +145,71 @@ class TrajectoryErrorIngestionTest {
         val msgs = engine.toChatMessages("test-conv-enrich")
         val asstMsg = msgs.firstOrNull { it.role == MessageRole.ASSISTANT }
         assertNotNull(asstMsg)
-        val agentErr = parseMarkdownBlocks(asstMsg!!.content).filterIsInstance<MarkdownBlock.AgentError>().firstOrNull()
+        val mdBlocks = parseMarkdownBlocks(asstMsg!!.content)
+        val agentErr = mdBlocks.filterIsInstance<MarkdownBlock.AgentError>().firstOrNull()
         assertNotNull(agentErr)
         assertEquals("Primary user error", agentErr!!.userMessage)
         assertEquals("Fallback short", agentErr.shortError)
         assertEquals("Detailed stack trace", agentErr.fullError)
         assertEquals(429, agentErr.errorCode)
     }
+
+    @Test
+    fun testRunningStepErrorFillsZeroErrorCodeAndMissingFields() {
+        val engine = TrajectoryEngine()
+        engine.reset("test-conv-running-enrich")
+
+        val steps = listOf(
+            Step(
+                type = CortexStepType.CORTEX_STEP_TYPE_USER_INPUT,
+                status = CortexStepStatus.CORTEX_STEP_STATUS_DONE,
+                user_input = CortexStepUserInput(query = "Run task")
+            ),
+            Step(
+                type = CortexStepType.CORTEX_STEP_TYPE_ERROR_MESSAGE,
+                status = CortexStepStatus.CORTEX_STEP_STATUS_DONE,
+                error_message = CortexErrorMessageHolder.makeErrorStep("Primary running error")
+            )
+        )
+
+        engine.ingestAgentStateUpdate(
+            AgentStateUpdate(
+                conversation_id = "test-conv-running-enrich",
+                status = CascadeRunStatus.CASCADE_RUN_STATUS_RUNNING,
+                main_trajectory_update = TrajectoryUpdate(
+                    steps_update = StepsUpdate(indices = listOf(0, 1), steps = steps, total_length = 2),
+                    last_step_error = CortexErrorDetails(
+                        user_error_message = "Fallback running user message",
+                        short_error = "Fallback running short",
+                        full_error = "Running stack trace",
+                        error_code = 502,
+                        error_id = "err-run"
+                    )
+                )
+            )
+        )
+
+        val msgs = engine.toChatMessages("test-conv-running-enrich")
+        val asstMsg = msgs.firstOrNull { it.role == MessageRole.ASSISTANT }
+        assertNotNull(asstMsg)
+        val agentErr = parseMarkdownBlocks(asstMsg!!.content).filterIsInstance<MarkdownBlock.AgentError>().firstOrNull()
+        assertNotNull(agentErr)
+        assertEquals("Primary running error", agentErr!!.userMessage)
+        assertEquals("Fallback running short", agentErr.shortError)
+        assertEquals("Running stack trace", agentErr.fullError)
+        assertEquals(502, agentErr.errorCode)
+    }
+}
+
+private object CortexErrorMessageHolder {
+    fun makeErrorStep(msg: String) = CortexStepErrorMessage(
+        error = CortexErrorDetails(
+            user_error_message = msg,
+            short_error = "",
+            full_error = "",
+            error_code = 0,
+            error_id = ""
+        ),
+        should_show_user = true
+    )
 }
