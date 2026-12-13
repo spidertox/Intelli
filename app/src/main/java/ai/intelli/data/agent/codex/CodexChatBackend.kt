@@ -699,15 +699,19 @@ class CodexChatBackend(
     }
 
     override fun sendMessage(content: String) {
+        trySendMessage(content)
+    }
+
+    override fun trySendMessage(content: String): Boolean {
         val atts = store.attachments.value
-        if (content.isBlank() && atts.isEmpty()) return
-        val conv = store.currentConversation.value ?: return
-        if (conv.agent != AgentKind.CODEX) return
+        if (content.isBlank() && atts.isEmpty()) return false
+        val conv = store.currentConversation.value ?: return false
+        if (conv.agent != AgentKind.CODEX) return false
         // commands are read without the app's hidden notes (its global context goes in front of messages)
-        if (atts.isEmpty() && runCommand(conv, ai.intelli.data.remote.PromptExpansion.collapse(content).trim())) return
+        if (atts.isEmpty() && runCommand(conv, ai.intelli.data.remote.PromptExpansion.collapse(content).trim())) return true
         if (_state.value.isBlocking) {
             _toasts.tryEmit("Codex is not available: ${_state.value.label}. Check Settings → Codex.")
-            return
+            return false
         }
         store.attachments.value = emptyList()
         val text = content.trim()
@@ -798,6 +802,7 @@ class CodexChatBackend(
                 backendScope.launch { ai.intelli.data.checkpoint.ProjectCheckpoints.bind(updated.workspaceUri, checkpoint, turnId) }
             }
         }
+        return true
     }
 
     /**

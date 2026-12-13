@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import ai.intelli.ui.components.accent
 import ai.intelli.ui.components.label
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -52,6 +53,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -2436,6 +2438,15 @@ fun ChatScreen(
                         }
                     },
                     actions = {
+                        if (enabledAgents.size > 1 && messages.isNotEmpty() && !isReadOnlyChat) {
+                            IconButton(onClick = { currentConv?.let { viewModel.requestHandoff(it) } }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.CallSplit,
+                                    contentDescription = L.common.continueInAnotherAgent,
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                                )
+                            }
+                        }
                         // Browser, Terminal and the IDE are in the floating switcher (always on)
                         if (isInFloatingWindow) {
                             IconButton(onClick = onMinimizeWindow) {
@@ -2472,6 +2483,11 @@ fun ChatScreen(
             containerColor = ai.intelli.theme.chatPartBackground(),
             contentWindowInsets = WindowInsets.statusBars
         ) { paddingValues ->
+            val composerIsOnline = if (ai.intelli.ui.local.isLocalChatOnScreen()) ai.intelli.ui.local.localStateOnScreen() == ai.intelli.data.agent.local.LocalState.READY
+                else if (ai.intelli.ui.acp.isAcpChatOnScreen()) ai.intelli.ui.acp.acpCanSendOnScreen()
+                else if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.OFFLINE && codexState != ai.intelli.data.agent.codex.CodexState.NOT_INSTALLED && codexState != ai.intelli.data.agent.codex.CodexState.DISABLED && codexState != ai.intelli.data.agent.codex.CodexState.OUTDATED
+                else if (isOpenCodeChat) !openCodeState.isBlocking else if (isClaudeChat) !claudeState.isBlocking else systemConnectionState.canSend
+            val composerIsAuth = if (ai.intelli.ui.local.isLocalChatOnScreen() || ai.intelli.ui.acp.isAcpChatOnScreen()) true else if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.SIGNED_OUT else if (isOpenCodeChat) true else if (isClaudeChat) claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNED_OUT && claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNING_IN else systemConnectionState.isAuth
             // Synchronized container that moves seamlessly with the IME keyboard
             Column(
                 modifier = Modifier
@@ -2758,6 +2774,51 @@ fun ChatScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                                             textAlign = TextAlign.Center
                                         )
+                                        val activeEmptyAgent = currentConv?.agent ?: newChatAgent
+                                        if (ai.intelli.ui.components.shouldShowStarterPrompts(
+                                                isFreshNewChat = isFreshNewChat,
+                                                isJarvisTextChat = isJarvisTextChat,
+                                                isReadOnlyChat = isReadOnlyChat,
+                                                isComposerOnline = composerIsOnline,
+                                                isComposerAuth = composerIsAuth,
+                                                isNetworkConnected = isNetworkConnected,
+                                                activeAgent = activeEmptyAgent
+                                            )
+                                        ) {
+                                            Spacer(modifier = Modifier.height(18.dp))
+                                            val starterPrompts = listOf(
+                                                L.chat.screen.explainThisProject to L.chat.screen.explainWhatThisProjectDoesAnd,
+                                                L.chat.screen.fixAnError to L.chat.screen.helpMeDiagnoseAndFixAn,
+                                                L.chat.screen.reviewChanges to L.chat.screen.reviewRecentCodeChangesForBugs,
+                                                L.chat.screen.writeTests to L.chat.screen.writeUnitTestsCoveringTheImportant
+                                            )
+                                            val starterAccent = activeEmptyAgent.accent()
+                                            FlowRow(
+                                                modifier = Modifier.widthIn(max = 460.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                starterPrompts.forEach { (chipTitle, promptText) ->
+                                                    Surface(
+                                                        onClick = {
+                                                            inputState.setTextAndPlaceCursorAtEnd(promptText)
+                                                            chatInputFocusRequester.requestFocus()
+                                                        },
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        color = starterAccent.copy(alpha = 0.08f),
+                                                        border = BorderStroke(1.dp, starterAccent.copy(alpha = 0.22f))
+                                                    ) {
+                                                        Text(
+                                                            text = chipTitle,
+                                                            fontSize = 12.5.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
 
@@ -3119,10 +3180,11 @@ fun ChatScreen(
                                     }
                                     slashRunsOnTap(item) -> {
                                         // e.g. /compact: Claude Code runs a command sent as a message
-                                        viewModel.sendMessage(item.command)
-                                        userSentMessageTrigger++
-                                        viewModel.clearDraft(activeConversationKey)
-                                        inputState.clearText()
+                                        if (viewModel.trySendMessage(item.command)) {
+                                            userSentMessageTrigger++
+                                            viewModel.clearDraft(activeConversationKey)
+                                            inputState.clearText()
+                                        }
                                         focusManager.clearFocus(force = true)
                                         keyboardController?.hide()
                                     }
@@ -3511,11 +3573,8 @@ fun ChatScreen(
 
                 // Chat Input Bar with Bottom Model & Thinking Selector Pills (Claude Android Style)
                 if (!isReadOnlyChat) ChatInputBar(
-                    isOnline = if (ai.intelli.ui.local.isLocalChatOnScreen()) ai.intelli.ui.local.localStateOnScreen() == ai.intelli.data.agent.local.LocalState.READY
-                        else if (ai.intelli.ui.acp.isAcpChatOnScreen()) ai.intelli.ui.acp.acpCanSendOnScreen()
-                        else if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.OFFLINE && codexState != ai.intelli.data.agent.codex.CodexState.NOT_INSTALLED && codexState != ai.intelli.data.agent.codex.CodexState.DISABLED && codexState != ai.intelli.data.agent.codex.CodexState.OUTDATED
-                        else if (isOpenCodeChat) !openCodeState.isBlocking else if (isClaudeChat) !claudeState.isBlocking else systemConnectionState.canSend,
-                    isAuth = if (ai.intelli.ui.local.isLocalChatOnScreen() || ai.intelli.ui.acp.isAcpChatOnScreen()) true else if (isCodexChat) codexState != ai.intelli.data.agent.codex.CodexState.SIGNED_OUT else if (isOpenCodeChat) true else if (isClaudeChat) claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNED_OUT && claudeChatState != ai.intelli.data.agent.claude.ClaudeStatus.SIGNING_IN else systemConnectionState.isAuth,
+                    isOnline = composerIsOnline,
+                    isAuth = composerIsAuth,
                     offlineMessage = if (ai.intelli.ui.local.isLocalChatOnScreen()) L.chat.screen.downloadTheRuntimeAndAModel2
                     else if (ai.intelli.ui.acp.isAcpChatOnScreen()) ai.intelli.ui.acp.acpOfflineMessageOnScreen()
                     else if (isCodexChat) when (codexState) {
@@ -3552,22 +3611,21 @@ fun ChatScreen(
                     },
                     isStreaming = isActivelyRunning,
                     isBackgroundActive = isBackgroundActive,
+                    midTurnSendMode = ai.intelli.ui.components.midTurnSendModeOf(currentConv?.agent ?: newChatAgent),
                     onSendMessage = { text ->
                         val appCmd = if (isClaudeChat && attachments.isEmpty()) viewModel.claudeBackend.appCommand(text) else null
                         val codexCmd = if (isCodexChat && attachments.isEmpty()) viewModel.codexBackend.appCommand(text) else null
                         if (codexCmd != null) {
                             handleCodexCommand(codexCmd)
                             viewModel.clearDraft(activeConversationKey)
-                            inputState.clearText()
-                            return@ChatInputBar
+                            return@ChatInputBar true
                         }
                         // Antigravity's /context is the app's dialog (the hub has no such command)
                         if (isAgyChat && attachments.isEmpty() && text.trim().equals("/${ai.intelli.data.remote.SlashCommandsCache.APP_CONTEXT}", ignoreCase = true) &&
                             !ai.intelli.data.remote.SlashCommandsCache.isHubCommand(ai.intelli.data.remote.SlashCommandsCache.APP_CONTEXT)) {
                             showAgyContext = true
                             viewModel.clearDraft(activeConversationKey)
-                            inputState.clearText()
-                            return@ChatInputBar
+                            return@ChatInputBar true
                         }
                         val unreadable = if (isClaudeChat) attachments.filter { a ->
                             a.isAudio || a.mimeType?.startsWith("audio/") == true || a.mimeType?.startsWith("video/") == true
@@ -3578,16 +3636,20 @@ fun ChatScreen(
                                 L.chat.screen.claudeCantReadAudioOrVideo,
                                 ai.intelli.ui.components.ChatToastType.ERROR
                             )
-                            return@ChatInputBar
+                            return@ChatInputBar false
                         }
-                        if (appCmd != null) {
+                        val sent = if (appCmd != null) {
                             handleClaudeCommand(appCmd)
+                            true
                         } else {
-                            viewModel.sendMessage(text)
-                            userSentMessageTrigger++
+                            viewModel.trySendMessage(text).also { accepted ->
+                                if (accepted) userSentMessageTrigger++
+                            }
                         }
-                        viewModel.clearDraft(activeConversationKey)
-                        inputState.clearText()
+                        if (sent) {
+                            viewModel.clearDraft(activeConversationKey)
+                        }
+                        sent
                     },
                     onStopStreaming = { showStopConfirmDialog = true },
                     attachments = attachments,

@@ -515,10 +515,18 @@ class AcpChatBackend(
     }
 
     override fun sendMessage(content: String) {
+        trySendMessage(content)
+    }
+
+    override fun trySendMessage(content: String): Boolean {
         val atts = store.attachments.value
-        if (content.isBlank() && atts.isEmpty()) return
-        val conv = store.currentConversation.value ?: return
-        if (conv.agent != AgentKind.ACP) return
+        if (content.isBlank() && atts.isEmpty()) return false
+        val conv = store.currentConversation.value ?: return false
+        if (conv.agent != AgentKind.ACP) return false
+        if (_isStreaming.value) {
+            _toasts.tryEmit(L.components.chatInputBar.finishOrStopTheCurrentReply)
+            return false
+        }
 
         val profileId = (conv.acpProfileId ?: _selectedProfileId.value).ifBlank {
             _profiles.value.firstOrNull { it.installed && it.enabled }?.id.orEmpty()
@@ -534,7 +542,7 @@ class AcpChatBackend(
             }
             if (!conv.id.startsWith(NEW_PREFIX)) _conversationError.value = hint
             _toasts.tryEmit(hint)
-            return
+            return false
         }
         _profileErrors.value = _profileErrors.value - profileId
         store.attachments.value = emptyList()
@@ -712,6 +720,7 @@ class AcpChatBackend(
             publishConversations()
             onTurnFinished()
         }
+        return true
     }
 
     private suspend fun applyPendingSessionChoices(profileId: String, sessionId: String) {

@@ -18,6 +18,10 @@ interface AgentChatBackend {
     fun startNewChat()
     fun selectConversation(id: String)
     fun sendMessage(content: String)
+    fun trySendMessage(content: String): Boolean {
+        sendMessage(content)
+        return true
+    }
     fun stopStreaming()
     fun deleteConversation(id: String)
     fun forkConversation(id: String)

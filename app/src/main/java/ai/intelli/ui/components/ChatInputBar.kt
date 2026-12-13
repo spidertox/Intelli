@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HeadsetMic
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -191,7 +192,8 @@ fun ChatInputBar(
     onOpenThinkingSelector: () -> Unit,
     isStreaming: Boolean,
     isBackgroundActive: Boolean = false,
-    onSendMessage: (String) -> Unit,
+    midTurnSendMode: MidTurnSendMode = MidTurnSendMode.QUEUE,
+    onSendMessage: (String) -> Boolean,
     onStopStreaming: () -> Unit,
     attachments: List<ChatAttachment> = emptyList(),
     isUploadingAttachment: Boolean = false,
@@ -619,14 +621,19 @@ fun ChatInputBar(
             )
 
             if (andSend) {
-                if (!isAuth) {
-                    Toast.makeText(context, L.components.chatInputBar.pleaseSignInFirstToSend, Toast.LENGTH_SHORT).show()
-                    onAddAttachment(att)
-                } else {
-                    onAddAttachment(att)
-                    val trimmed = textFieldState.text.toString().trim()
-                    onSendMessage(trimmed)
-                    textFieldState.clearText()
+                onAddAttachment(att)
+                when {
+                    !isAuth -> Toast.makeText(context, L.components.chatInputBar.pleaseSignInFirstToSend, Toast.LENGTH_SHORT).show()
+                    attachmentsBusy -> Toast.makeText(context, L.components.chatInputBar.waitUntilTheAttachmentsAreReady, Toast.LENGTH_SHORT).show()
+                    !isOnline -> Toast.makeText(context, offlineMessage, Toast.LENGTH_SHORT).show()
+                    isStreaming && midTurnSendMode == MidTurnSendMode.BLOCKED ->
+                        Toast.makeText(context, L.components.chatInputBar.finishOrStopTheCurrentReply, Toast.LENGTH_SHORT).show()
+                    else -> {
+                        val trimmed = textFieldState.text.toString().trim()
+                        if (onSendMessage(trimmed)) {
+                            textFieldState.clearText()
+                        }
+                    }
                 }
             } else {
                 onAddAttachment(att)
@@ -1295,12 +1302,12 @@ fun ChatInputBar(
                                                 .background(badgeColor.copy(alpha = 0.15f))
                                                 // TalkBack: "48.8% left" / "75% left this week" instead of "7 d 75%"
                                                 .clearAndSetSemantics {
-                                                    contentDescription = if (quota?.pillIsWeekly == true) L.components.a11y.quotaLeftWeekly(pctText) else L.components.a11y.quotaLeft(pctText)
+                                                    contentDescription = if (quota.pillIsWeekly == true) L.components.a11y.quotaLeftWeekly(pctText) else L.components.a11y.quotaLeft(pctText)
                                                 }
                                                 .padding(horizontal = 4.dp, vertical = 1.dp)
                                         ) {
                                             Text(
-                                                text = if (quota?.pillIsWeekly == true) "7d $pctText" else pctText,
+                                                text = if (quota.pillIsWeekly == true) "7d $pctText" else pctText,
                                                 fontSize = 9.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = badgeColor
@@ -1377,9 +1384,20 @@ fun ChatInputBar(
                             Spacer(modifier = Modifier.width(6.dp))
                         }
 
-                        // Action Button (Send / Stop / Voice Recorder). While the agent works, a typed message is
-                        // sent (it is queued, or injected by Claude); Stop shows when the box is empty.
-                        if (isStreaming && !canSend) {
+                        // Trailing action cluster: Stop stays visible throughout streaming; Send/Queue sits beside it when draftable.
+                        val actionCluster = resolveChatInputActionCluster(
+                            isStreaming = isStreaming,
+                            isBackgroundActive = isBackgroundActive,
+                            midTurnSendMode = midTurnSendMode,
+                            canSend = canSend,
+                            isAuth = isAuth,
+                            isOnline = isOnline,
+                            attachmentsBusy = attachmentsBusy,
+                            voiceEnabled = voiceEnabled,
+                            voiceNotesEnabled = voiceNotesEnabled
+                        )
+
+                        if (actionCluster.showStop) {
                             Surface(
                                 onClick = onStopStreaming,
                                 shape = CircleShape,
@@ -1395,20 +1413,45 @@ fun ChatInputBar(
                                     )
                                 }
                             }
-                        } else if (canSend) {
-                            // can't send yet (signed out, offline, attachments loading): the same faint circle as the inactive
-                            // Send, so the arrow (textSecondary) stays visible; it used to be textSecondary on textSecondary
-                            val sendBlocked = !isAuth || !isOnline || attachmentsBusy
-                            val sendBtnColor = if (sendBlocked) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else if (isBackgroundActive) ai.intelli.theme.AppColors.warning else ClaudeTerracotta
-                            val sendStateDesc = when {
-                                !isAuth -> L.common.needsSignIn
-                                attachmentsBusy -> L.components.chatInputBar.preparingAttachment
-                                !isOnline -> offlineMessage
-                                else -> null
+                            if (actionCluster.secondaryAction != SecondaryActionKind.NONE) {
+                                Spacer(modifier = Modifier.width(6.dp))
                             }
-                            Surface(
-                                onClick = {
-                                    val trimmed = textFieldState.text.toString().trim()
+                        }
+
+                        when (actionCluster.secondaryAction) {
+                            SecondaryActionKind.NONE -> Unit
+                            SecondaryActionKind.SEND_IDLE,
+                            SecondaryActionKind.QUEUE_ACTIVE,
+                            SecondaryActionKind.SEND_BLOCKED_BUSY -> {
+                                val isQueue = actionCluster.secondaryAction == SecondaryActionKind.QUEUE_ACTIVE
+                                val isBusyBlocked = actionCluster.secondaryAction == SecondaryActionKind.SEND_BLOCKED_BUSY
+                                val sendBlocked = !actionCluster.secondaryEnabled
+                                val sendBtnColor = when {
+                                    sendBlocked -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                    isBackgroundActive && isQueue -> ai.intelli.theme.AppColors.warning
+                                    else -> ClaudeTerracotta
+                                }
+                                val sendStateDesc = when {
+                                    isBusyBlocked -> L.components.chatInputBar.finishOrStopTheCurrentReply
+                                    !isAuth -> L.common.needsSignIn
+                                    attachmentsBusy -> L.components.chatInputBar.preparingAttachment
+                                    !isOnline -> offlineMessage
+                                    isQueue -> L.components.chatInputBar.queueMessage
+                                    else -> null
+                                }
+                                val sendIcon = if (isQueue) Icons.Rounded.Schedule else Icons.Default.ArrowUpward
+                                val sendDesc = if (isQueue) L.components.chatInputBar.queueMessage else L.common.send
+                                val sendTint = when {
+                                    sendBlocked -> ai.intelli.theme.AppColors.textSecondary
+                                    isBackgroundActive && isQueue -> ai.intelli.theme.AppColors.onBackground
+                                    else -> Color.White
+                                }
+                                Surface(
+                                    onClick = {
+                                        if (isBusyBlocked) {
+                                            Toast.makeText(context, L.components.chatInputBar.finishOrStopTheCurrentReply, Toast.LENGTH_SHORT).show()
+                                            return@Surface
+                                        }
                                         if (!isAuth) {
                                             Toast.makeText(context, L.components.chatInputBar.pleaseSignInFirstToSend, Toast.LENGTH_SHORT).show()
                                             return@Surface
@@ -1424,68 +1467,72 @@ fun ChatInputBar(
                                         if (isLiveDictating) {
                                             stopLiveDictation()
                                         }
-                                        onSendMessage(trimmed)
-                                        textFieldState.clearText()
-                                },
-                                shape = CircleShape,
-                                color = sendBtnColor,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .then(if (sendStateDesc != null) Modifier.semantics { stateDescription = sendStateDesc } else Modifier)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowUpward,
-                                        contentDescription = L.common.send,
-                                        tint = if (sendBlocked) ai.intelli.theme.AppColors.textSecondary else if (isBackgroundActive) ai.intelli.theme.AppColors.onBackground else Color.White,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                            }
-                        } else if (!voiceEnabled || !voiceNotesEnabled) {
-                            // no voice notes for this agent: an inactive Send until something is typed
-                            Surface(
-                                onClick = {},
-                                enabled = false,
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowUpward,
-                                        contentDescription = L.common.send,
-                                        tint = ai.intelli.theme.AppColors.textSecondary,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                            }
-                        } else {
-                            // Claude-style Microphone Voice Recorder Button
-                            val voiceBgColor = ai.intelli.theme.AppColors.onBackground
-                            val voiceIconColor = ai.intelli.theme.AppColors.background
-
-                            Surface(
-                                onClick = {
-                                    if (voiceNotesAsText) {
-                                        startAutoTranscribe()
-                                    } else {
-                                        recordMode = AudioRecordMode.VOICE_NOTE
-                                        triggerMicClick()
+                                        val trimmed = textFieldState.text.toString().trim()
+                                        if (onSendMessage(trimmed)) {
+                                            textFieldState.clearText()
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    color = sendBtnColor,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .then(if (sendStateDesc != null) Modifier.semantics { stateDescription = sendStateDesc } else Modifier)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = sendIcon,
+                                            contentDescription = sendDesc,
+                                            tint = sendTint,
+                                            modifier = Modifier.size(19.dp)
+                                        )
                                     }
-                                },
-                                shape = CircleShape,
-                                color = voiceBgColor,
-                                shadowElevation = 1.dp,
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Mic,
-                                        contentDescription = if (voiceNotesAsText) L.components.chatInputBar.recordAndTranscribe else L.components.chatInputBar.recordVoiceNote,
-                                        tint = voiceIconColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                }
+                            }
+                            SecondaryActionKind.DISABLED_SEND -> {
+                                // no voice notes for this agent: an inactive Send until something is typed
+                                Surface(
+                                    onClick = {},
+                                    enabled = false,
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowUpward,
+                                            contentDescription = L.common.send,
+                                            tint = ai.intelli.theme.AppColors.textSecondary,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            SecondaryActionKind.VOICE_NOTE -> {
+                                val voiceBgColor = ai.intelli.theme.AppColors.onBackground
+                                val voiceIconColor = ai.intelli.theme.AppColors.background
+
+                                Surface(
+                                    onClick = {
+                                        if (voiceNotesAsText) {
+                                            startAutoTranscribe()
+                                        } else {
+                                            recordMode = AudioRecordMode.VOICE_NOTE
+                                            triggerMicClick()
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    color = voiceBgColor,
+                                    shadowElevation = 1.dp,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Mic,
+                                            contentDescription = if (voiceNotesAsText) L.components.chatInputBar.recordAndTranscribe else L.components.chatInputBar.recordVoiceNote,
+                                            tint = voiceIconColor,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

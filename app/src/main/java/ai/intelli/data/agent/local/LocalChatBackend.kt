@@ -316,13 +316,19 @@ class LocalChatBackend(
     // ------------------------------------------------------------------ sending
 
     override fun sendMessage(content: String) {
+        trySendMessage(content)
+    }
+
+    override fun trySendMessage(content: String): Boolean {
         val text = content.trim()
         val attachments = store.attachments.value
-        if (text.isEmpty() && attachments.isEmpty()) return
+        if (text.isEmpty() && attachments.isEmpty()) return false
         if (streamingId != null) {
-            _conversationError.value = if (streamingId == openId) L.agent.localChatBackend.waitForTheAnswerToFinish
+            val err = if (streamingId == openId) L.agent.localChatBackend.waitForTheAnswerToFinish
                 else L.agent.localChatBackend.anotherOnDeviceChatIsStill
-            return
+            _conversationError.value = err
+            ai.intelli.ui.components.AppToastHelper.showToast(err, ai.intelli.ui.components.ChatToastType.ERROR)
+            return false
         }
         // what the model can take: text, and images when it sees them; audio and other files never (the attachments
         // stay in the box, so nothing is lost)
@@ -336,9 +342,10 @@ class LocalChatBackend(
         }
         if (problem != null) {
             _conversationError.value = problem
-            return
+            ai.intelli.ui.components.AppToastHelper.showToast(problem, ai.intelli.ui.components.ChatToastType.ERROR)
+            return false
         }
-        val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.LOCAL } ?: return
+        val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.LOCAL } ?: return false
         store.attachments.value = emptyList()
         val cleanTitleLine = ai.intelli.data.remote.PromptExpansion.collapse(text)
             .lineSequence().firstOrNull { it.isNotBlank() }?.take(48)
@@ -353,6 +360,7 @@ class LocalChatBackend(
             updatedAt = now(), modelId = _selectedModelId.value
         )
         runTurn(withUser, images)
+        return true
     }
 
     /** The bytes of an attached image: its shrunk copy, the file, or the picked content. */

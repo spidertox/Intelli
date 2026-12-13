@@ -696,13 +696,17 @@ class OpenCodeChatBackend(
     }
 
     override fun sendMessage(content: String) {
+        trySendMessage(content)
+    }
+
+    override fun trySendMessage(content: String): Boolean {
         val atts = store.attachments.value
-        if (content.isBlank() && atts.isEmpty()) return
-        val conv = store.currentConversation.value ?: return
-        if (conv.agent != AgentKind.OPENCODE) return
+        if (content.isBlank() && atts.isEmpty()) return false
+        val conv = store.currentConversation.value ?: return false
+        if (conv.agent != AgentKind.OPENCODE) return false
         if (_state.value.isBlocking) {
             _toasts.tryEmit("OpenCode is not available: ${_state.value.label}. Check Settings → OpenCode.")
-            return
+            return false
         }
         store.attachments.value = emptyList()
         val text = content.trim()
@@ -783,6 +787,7 @@ class OpenCodeChatBackend(
             })
             if (r.isFailure) fail(msgId, L.agent.openCodeChatBackend.opencodeDidNotTakeTheMessage, r.exceptionOrNull())
         }
+        return true
     }
 
     private fun attachmentPart(a: ChatAttachment, files: MutableList<JsonObject>, notes: MutableList<String>) {

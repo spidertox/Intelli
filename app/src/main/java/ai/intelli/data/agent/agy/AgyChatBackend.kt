@@ -1849,7 +1849,11 @@ class AgyChatBackend(
 
 
     override fun sendMessage(content: String) {
-        if (content.isBlank() && _attachments.value.isEmpty()) return
+        trySendMessage(content)
+    }
+
+    override fun trySendMessage(content: String): Boolean {
+        if (content.isBlank() && _attachments.value.isEmpty()) return false
 
         val state = systemConnectionState.value
         if (!state.canSend) {
@@ -1863,9 +1867,10 @@ class AgyChatBackend(
                 else -> L.agent.agyChatBackend.cannotSendMessageRightNow
             }
             android.widget.Toast.makeText(application, reason, android.widget.Toast.LENGTH_SHORT).show()
-            return
+            return false
         }
 
+        val conv = _currentConversation.value ?: return false
         val currentAtts = _attachments.value
         val finalPrompt = content.trim().ifBlank {
             if (currentAtts.any { it.isAudio }) "Voice note" else if (currentAtts.any { it.isImage }) "Image" else "Attachment"
@@ -1874,8 +1879,6 @@ class AgyChatBackend(
         // an edited message's attachments, maybe still being copied (see revertAndEditLastUserMessage)
         val keptEdit = keptEditAttachments
         keptEditAttachments = null
-
-        val conv = _currentConversation.value ?: return
         val userMsg = ChatMessage(
             conversationId = conv.id,
             role = MessageRole.USER,
@@ -2015,6 +2018,7 @@ class AgyChatBackend(
                 clientMessageId = clientMessageId
             )
         }
+        return true
     }
 
     /**

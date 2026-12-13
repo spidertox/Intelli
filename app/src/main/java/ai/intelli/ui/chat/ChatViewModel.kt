@@ -701,21 +701,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * hidden list of their paths at the end (the agent opens them in place). Sends once copies still running are done.
      */
     fun sendMessage(content: String) {
+        trySendMessage(content)
+    }
+
+    /**
+     * Dispatches [content] to the active agent backend and returns `false` if synchronously rejected
+     * (so the UI keeps the user's draft and pending handoff intact).
+     */
+    fun trySendMessage(content: String): Boolean {
         val pending = uploadJobs.values.toList()
         if (pending.isEmpty() && !_isUploadingAttachment.value) {
-            sendNow(content)
-            return
+            return trySendNow(content)
         }
         viewModelScope.launch {
             for (job in pending) job.join()
             _isUploadingAttachment.first { !it }
-            sendNow(content)
+            trySendNow(content)
         }
+        return true
     }
 
-    private fun sendNow(content: String) {
+    private fun trySendNow(content: String): Boolean {
         val pendingHandoff = _pendingHandoff.value?.takeIf { it.targetConversationId == currentConversation.value?.id }
-        if (pendingHandoff != null) _pendingHandoff.value = null
 
         fun wrapHandoff(visibleFollowUp: String, modelFollowUp: String): String =
             ai.intelli.domain.handoff.CrossAgentHandoff.combineWithFollowUp(
@@ -727,8 +734,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // Local: only what the user typed reaches the model (no app context, memory, commands or files)
         if (isLocalActive) {
             val toSend = if (pendingHandoff != null) wrapHandoff(content, content) else content
-            localBackend.sendMessage(toSend)
-            return
+            if (!localBackend.trySendMessage(toSend)) return false
+            if (pendingHandoff != null) _pendingHandoff.value = null
+            return true
         }
         val refs = ai.intelli.data.files.AttachedFiles.refsOf(_attachments.value)
         // an Antigravity cloud chat runs in Google's cloud, where these paths mean nothing: its files go with the
@@ -744,39 +752,47 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val expanded = if (listed.isEmpty()) typed
             else listOf(typed, ai.intelli.data.files.AttachedFiles.block(listed)).filter { it.isNotBlank() }.joinToString("\n\n")
         // a Jarvis chat on screen: its message carries Jarvis' hidden note (or goes to the voice Jarvis chat as a typed turn)
-        val intercepted = (if (jarvis.isAttached) jarvis.interceptScreenMessage(chatId, expanded) else expanded) ?: return
-        rememberCopies(chatId, refs)
+        val intercepted = (if (jarvis.isAttached) jarvis.interceptScreenMessage(chatId, expanded) else expanded) ?: run {
+            if (pendingHandoff != null) _pendingHandoff.value = null
+            return true
+        }
         // a normal chat (a Jarvis chat carries its own guide instead): the app's global context goes in front
         val normal = intercepted === expanded
         // ...unless the message starts with the agent's own command: then it goes after the command, or waits
         val placement = if (normal) hiddenPlacement(typed) else HiddenPlacement.FRONT
+        var syncAccepted = true
         val send: (String?) -> Unit = { memory ->
             val prompt = when {
                 !normal -> intercepted
                 placement == HiddenPlacement.HOLD -> expanded
                 else -> withGlobalContext(chatId, expanded, after = placement == HiddenPlacement.AFTER)
             }
-            dispatch(when {
+            val finalPrompt = when {
                 memory == null -> prompt
                 placement == HiddenPlacement.AFTER -> prompt + "\n\n" + PromptExpansion.hidden(memory)
                 else -> PromptExpansion.hidden(memory) + prompt
-            })
+            }
+            syncAccepted = tryDispatch(finalPrompt)
+            if (syncAccepted) {
+                rememberCopies(chatId, refs)
+                if (pendingHandoff != null) _pendingHandoff.value = null
+            }
         }
         // Settings → Agents → Agent memory: a chat's first message also carries the memory text from the bridge (it
         // waits for it briefly); messages typed meanwhile go after it, in order
-        memoryWait?.let { w -> w.queue += send; return }
+        memoryWait?.let { w -> w.queue += send; return true }
         val conv = currentConversation.value
         val hasEarlier = messages.value.any { m -> m.role == MessageRole.USER }
         // (not an Antigravity cloud chat: it runs in Google's cloud and cannot read the memory files)
         if (!normal || conv == null || conv.cloudProjectId != null || !ai.intelli.data.memory.AgentMemory.wants(conv.agent, chatId, hasEarlier)) {
             send(null)
-            return
+            return syncAccepted
         }
         // a command that goes alone: the memory text waits for the next message too
         if (placement == HiddenPlacement.HOLD) {
             resendMemoryLater(chatId)
             send(null)
-            return
+            return syncAccepted
         }
         val wait = MemoryWait(chatId).also { it.queue += send }
         memoryWait = wait
@@ -786,15 +802,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             finishMemoryWait(wait, memory)
         }
+        return true
     }
 
-    private fun dispatch(prompt: String) = when {
-        isClaudeActive -> claudeBackend.sendMessage(prompt)
-        isOpenCodeActive -> openCodeBackend.sendMessage(prompt)
-        isCodexActive -> codexBackend.sendMessage(prompt)
-        isLocalActive -> localBackend.sendMessage(prompt)
-        isAcpActive -> acpBackend.sendMessage(prompt)
-        else -> agyBackend.sendMessage(prompt)
+    private fun tryDispatch(prompt: String): Boolean = when {
+        isClaudeActive -> claudeBackend.trySendMessage(prompt)
+        isOpenCodeActive -> openCodeBackend.trySendMessage(prompt)
+        isCodexActive -> codexBackend.trySendMessage(prompt)
+        isLocalActive -> localBackend.trySendMessage(prompt)
+        isAcpActive -> acpBackend.trySendMessage(prompt)
+        else -> agyBackend.trySendMessage(prompt)
     }
 
     /** A chat's first message waiting (briefly) for its Agent memory text, and the messages typed meanwhile. */

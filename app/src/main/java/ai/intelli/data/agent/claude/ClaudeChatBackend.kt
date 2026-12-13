@@ -298,13 +298,21 @@ class ClaudeChatBackend(
     }
 
     override fun sendMessage(content: String) {
+        trySendMessage(content)
+    }
+
+    override fun trySendMessage(content: String): Boolean {
         val atts = store.attachments.value
-        if (content.isBlank() && atts.isEmpty()) return
-        val conv = store.currentConversation.value ?: return
-        if (conv.agent != AgentKind.CLAUDE) return
-        if (ClaudeTranscript.isSubagentId(conv.id)) { _controlMessages.tryEmit(L.agent.claudeChatBackend.aSubagentChatCanOnlyBe); return }
+        if (content.isBlank() && atts.isEmpty()) return false
+        val conv = store.currentConversation.value ?: return false
+        if (conv.agent != AgentKind.CLAUDE) return false
+        if (ClaudeTranscript.isSubagentId(conv.id)) {
+            _controlMessages.tryEmit(L.agent.claudeChatBackend.aSubagentChatCanOnlyBe)
+            return false
+        }
         store.attachments.value = emptyList()
         sendPrompt(conv, content.trim(), atts)
+        return true
     }
 
     private fun sendPrompt(conv: Conversation, text: String, atts: List<ChatAttachment>) {
