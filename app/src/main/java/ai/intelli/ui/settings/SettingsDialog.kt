@@ -28,6 +28,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -409,8 +413,9 @@ fun SettingsDialog(
         }
     }
     LaunchedEffect(initialSection) { if (initialSection != null) currentSection = initialSection }
-    // Hoisted so the main list keeps its position while a sub-section is open
+    // Hoisted so the main list keeps its position and filter while a sub-section is open
     val mainMenuScrollState = rememberScrollState()
+    val mainSearchState = rememberTextFieldState()
 
     // Where agents run has edits not saved yet: every way out of it (Back, the back arrow, Done, Manage) asks first
     var serversUnsaved by remember { mutableStateOf(false) }
@@ -490,8 +495,10 @@ fun SettingsDialog(
                     val isCodexPage = currentSection == SettingsSection.CODEX_PAGE && codex != null
                     Column {
                         Text(
-                            text = if (isClaudePage) L.settings.dialog.claudeCodeTitle(claudePage.title) else if (isOpenCodePage) "OpenCode · ${openCodePage.title}"
-                                else if (isCodexPage) "Codex · ${codexPage.title}" else currentSection.title,
+                            text = if (isClaudePage) L.settings.dialog.claudeCodeTitle(claudePage.title)
+                                else if (isOpenCodePage) L.settings.dialog.openCodeTitle(openCodePage.title)
+                                else if (isCodexPage) L.settings.dialog.codexTitle(codexPage.title)
+                                else currentSection.title,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -548,15 +555,25 @@ fun SettingsDialog(
             )
 
             // Animated Screen Content
+            val m3EmphasizedEasing = remember { CubicBezierEasing(0.2f, 0f, 0f, 1f) }
             AnimatedContent(
                 targetState = currentSection,
                 transitionSpec = {
                     if (targetState != initialState.parent) {
-                        (slideInHorizontally { width -> width } + fadeIn(animationSpec = tween(220)))
-                            .togetherWith(slideOutHorizontally { width -> -width / 4 } + fadeOut(animationSpec = tween(180)))
+                        (slideInHorizontally(animationSpec = tween(260, easing = m3EmphasizedEasing)) { width -> width } +
+                            scaleIn(initialScale = 0.97f, animationSpec = tween(260, easing = m3EmphasizedEasing)) +
+                            fadeIn(animationSpec = tween(200, easing = m3EmphasizedEasing)))
+                            .togetherWith(
+                                slideOutHorizontally(animationSpec = tween(220, easing = m3EmphasizedEasing)) { width -> -width / 4 } +
+                                    fadeOut(animationSpec = tween(160))
+                            )
                     } else {
-                        (slideInHorizontally { width -> -width / 4 } + fadeIn(animationSpec = tween(220)))
-                            .togetherWith(slideOutHorizontally { width -> width } + fadeOut(animationSpec = tween(180)))
+                        (slideInHorizontally(animationSpec = tween(240, easing = m3EmphasizedEasing)) { width -> -width / 4 } +
+                            fadeIn(animationSpec = tween(200, easing = m3EmphasizedEasing)))
+                            .togetherWith(
+                                slideOutHorizontally(animationSpec = tween(240, easing = m3EmphasizedEasing)) { width -> width } +
+                                    fadeOut(animationSpec = tween(180))
+                            )
                     }
                 },
                 modifier = Modifier
@@ -595,6 +612,7 @@ fun SettingsDialog(
                         isLocalToolsInstalled = isLocalToolsInstalled,
                         cardBg = cardBg,
                         scrollState = mainMenuScrollState,
+                        searchState = mainSearchState,
                         enabledAgents = enabledAgents,
                         claude = claude,
                         openCode = openCode,
@@ -994,8 +1012,14 @@ fun SettingsDialog(
     } // ProvideBouncyOverscroll
 }
 
+private data class IndexedMainSettingsRow(
+    val section: SettingsSection,
+    val item: SettingsRowItem
+)
+
 /**
- * The main settings page: rounded groups of rows (no group titles, no descriptions), like a phone's settings app.
+ * The main settings page: rounded groups of rows (no group titles, no descriptions), like a phone's settings app,
+ * with a live filter bar above the list.
  * Antigravity and Claude Code are one row each that open their own page.
  */
 @Composable
@@ -1009,6 +1033,7 @@ private fun MainSettingsMenu(
     isLocalToolsInstalled: Boolean = false,
     cardBg: Color,
     scrollState: androidx.compose.foundation.ScrollState,
+    searchState: TextFieldState,
     claude: ai.intelli.ui.claude.ClaudeSettingsDeps? = null,
     openCode: ai.intelli.data.agent.opencode.OpenCodeChatBackend? = null,
     codex: ai.intelli.data.agent.codex.CodexChatBackend? = null,
@@ -1028,7 +1053,7 @@ private fun MainSettingsMenu(
     // read again whenever the main page comes back (it leaves the composition while a page is open)
     val filePickerOn = remember { ai.intelli.data.files.IntelliDocumentsProvider.isEnabled(appContext) }
     fun row(section: SettingsSection, icon: ImageVector, tint: Color, value: String? = null, valueColor: Color? = null) =
-        SettingsRowItem(icon, tint, section.title, value, valueColor) { onNavigate(section) }
+        IndexedMainSettingsRow(section, SettingsRowItem(icon, tint, section.title, value, valueColor) { onNavigate(section) })
 
     val (serverValue, serverColor) = when {
         isServerOnline && isBridgeOnline -> L.settings.dialog.online to QuotaGreen
@@ -1049,9 +1074,9 @@ private fun MainSettingsMenu(
         if (checkpointSettings?.isOn == true) QuotaGreen else null)
     val activeMcp = mcpServers.count { it.isEnabled }
     val deviceTools = rememberDeviceToolRows(onNavigate)
-    val githubRow = rememberGitHubRow(onNavigate)
-    val reaRow = rememberReaRow(onNavigate)
-    val androidDevRow = rememberAndroidDevRow(onNavigate)
+    val githubRow = rememberGitHubRow(onNavigate)?.let { IndexedMainSettingsRow(SettingsSection.GITHUB, it) }
+    val reaRow = rememberReaRow(onNavigate)?.let { IndexedMainSettingsRow(SettingsSection.REA, it) }
+    val androidDevRow = rememberAndroidDevRow(onNavigate)?.let { IndexedMainSettingsRow(SettingsSection.ANDROID_DEV, it) }
     // Connect to PC: off / on / the PC in use
     val pcContext = LocalContext.current
     LaunchedEffect(Unit) { ai.intelli.data.pc.PcConnect.init(pcContext) }
@@ -1093,98 +1118,201 @@ private fun MainSettingsMenu(
     val petJson by petPrefs.petSettingsJson.collectAsState(initial = "")
     val petValue = if (!petOn) L.common.off else ai.intelli.ui.components.pet.PetSettings.fromJson(petJson).let { it.look().name(it.kind) }
 
-    SettingsRowList(
-        scrollState = scrollState,
-        cardBg = cardBg,
-        groups = listOf(
-            listOf(
-                row(SettingsSection.THEMES, Icons.Outlined.Palette, c.accentPink, ai.intelli.theme.ThemeManager.current.name),
-                row(SettingsSection.LANGUAGE, Icons.Outlined.Translate, c.accentTeal,
-                    ai.intelli.i18n.LanguageManager.currentId.let { id -> ai.intelli.i18n.LanguageManager.languages.firstOrNull { it.id == id }?.name ?: if (id == ai.intelli.i18n.LanguageManager.ENGLISH) L.settings.dialog.english else id }),
-                row(SettingsSection.APPEARANCE, Icons.Outlined.Tune, c.accentAlt),
-                row(SettingsSection.PETS, Icons.Outlined.Pets, c.accentPink, petValue),
-                row(SettingsSection.HOME_SCREEN, Icons.Outlined.Widgets, c.accentTeal),
-                row(SettingsSection.FILE_PICKER, Icons.Outlined.FolderShared, c.warning, if (filePickerOn) L.common.on else L.common.off),
-                stemRow,
-                // where agents run (Termux, Ubuntu chroot or a server), and whether the app reaches it
-                row(SettingsSection.SERVERS, Icons.Outlined.Dns, c.info,
-                    when {
-                        ai.intelli.data.preferences.AuthPreferences.currentRemoteMode -> L.common.server
-                        ai.intelli.data.local.chroot.ChrootManager.isActiveNow() -> L.common.ubuntuChroot
-                        else -> "Intelli AI"
-                    } + if (serverColor == QuotaGreen) "" else " · $serverValue", serverColor),
-                pcRow
-            ),
-            listOfNotNull(
-                row(SettingsSection.AGENTS, Icons.Outlined.SmartToy, MaterialTheme.colorScheme.primary, when {
-                    enabledAgents.size == ai.intelli.domain.model.AgentKind.entries.size -> L.settings.dialog.allAgents
-                    enabledAgents.size >= 3 -> "${enabledAgents.size} agents"
-                    enabledAgents.size == 2 -> ai.intelli.domain.model.AgentKind.entries.filter { it in enabledAgents }
-                        .joinToString(" + ") {
-                            when (it) {
-                                ai.intelli.domain.model.AgentKind.AGY -> "AGY"
-                                ai.intelli.domain.model.AgentKind.CLAUDE -> L.common.claude
-                                ai.intelli.domain.model.AgentKind.OPENCODE -> "OpenCode"
-                                ai.intelli.domain.model.AgentKind.CODEX -> L.common.codex
-                                ai.intelli.domain.model.AgentKind.LOCAL -> L.common.onDevice
-                                ai.intelli.domain.model.AgentKind.ACP -> "ACP"
-                            }
+    val groupedRows: List<List<IndexedMainSettingsRow>> = listOf(
+        listOf(
+            row(SettingsSection.THEMES, Icons.Outlined.Palette, c.accentPink, ai.intelli.theme.ThemeManager.current.name),
+            row(SettingsSection.LANGUAGE, Icons.Outlined.Translate, c.accentTeal,
+                ai.intelli.i18n.LanguageManager.currentId.let { id -> ai.intelli.i18n.LanguageManager.languages.firstOrNull { it.id == id }?.name ?: if (id == ai.intelli.i18n.LanguageManager.ENGLISH) L.settings.dialog.english else id }),
+            row(SettingsSection.APPEARANCE, Icons.Outlined.Tune, c.accentAlt),
+            row(SettingsSection.PETS, Icons.Outlined.Pets, c.accentPink, petValue),
+            row(SettingsSection.HOME_SCREEN, Icons.Outlined.Widgets, c.accentTeal),
+            row(SettingsSection.FILE_PICKER, Icons.Outlined.FolderShared, c.warning, if (filePickerOn) L.common.on else L.common.off),
+            stemRow,
+            // where agents run (Termux, Ubuntu chroot or a server), and whether the app reaches it
+            row(SettingsSection.SERVERS, Icons.Outlined.Dns, c.info,
+                when {
+                    ai.intelli.data.preferences.AuthPreferences.currentRemoteMode -> L.common.server
+                    ai.intelli.data.local.chroot.ChrootManager.isActiveNow() -> L.common.ubuntuChroot
+                    else -> "Intelli AI"
+                } + if (serverColor == QuotaGreen) "" else " · $serverValue", serverColor),
+            pcRow
+        ),
+        listOfNotNull(
+            row(SettingsSection.AGENTS, Icons.Outlined.SmartToy, MaterialTheme.colorScheme.primary, when {
+                enabledAgents.size == ai.intelli.domain.model.AgentKind.entries.size -> L.settings.dialog.allAgents
+                enabledAgents.size >= 3 -> "${enabledAgents.size} agents"
+                enabledAgents.size == 2 -> ai.intelli.domain.model.AgentKind.entries.filter { it in enabledAgents }
+                    .joinToString(" + ") {
+                        when (it) {
+                            ai.intelli.domain.model.AgentKind.AGY -> "AGY"
+                            ai.intelli.domain.model.AgentKind.CLAUDE -> L.common.claude
+                            ai.intelli.domain.model.AgentKind.OPENCODE -> "OpenCode"
+                            ai.intelli.domain.model.AgentKind.CODEX -> L.common.codex
+                            ai.intelli.domain.model.AgentKind.LOCAL -> L.common.onDevice
+                            ai.intelli.domain.model.AgentKind.ACP -> "ACP"
                         }
-                    claudeOn -> L.common.claudeCode
-                    openCodeOn -> "OpenCode"
-                    codexOn -> L.common.codex
-                    acpOn -> L.common.acpAgents
-                    localOn -> L.common.onDevice
-                    else -> L.common.antigravity
-                }),
-                if (agyOn) row(SettingsSection.ANTIGRAVITY, Icons.Outlined.RocketLaunch, GeminiBlue,
-                    if (activeMcp > 0) "$activeMcp MCP" else null) else null,
-                if (claude != null && claudeOn) row(SettingsSection.CLAUDE, Icons.Outlined.AutoAwesome, ClaudeAccent, claudeValue, claudeColor) else null,
-                if (openCode != null && openCodeOn) row(SettingsSection.OPENCODE, Icons.Outlined.Code, ai.intelli.ui.components.OpenCodeAccent, openCodeState?.label,
-                    if (openCodeState == ai.intelli.data.agent.opencode.OpenCodeState.READY) QuotaGreen else c.warning) else null,
-                if (codex != null && codexOn) row(SettingsSection.CODEX, Icons.Outlined.Terminal, ai.intelli.ui.components.CodexAccent, codexState?.label,
-                    if (codexState == ai.intelli.data.agent.codex.CodexState.READY) QuotaGreen else c.warning) else null,
-                if (acpOn) row(SettingsSection.ACP, androidx.compose.material.icons.Icons.Outlined.Hub, ai.intelli.ui.components.AcpAccent) else null,
-                if (localOn) row(SettingsSection.LOCAL, Icons.Outlined.Memory, ai.intelli.ui.components.LocalAccent) else null,
-                row(SettingsSection.JARVIS, Icons.Outlined.RecordVoiceOver, c.accentTeal, if (jarvisOn) L.common.on else L.common.off,
-                    if (jarvisOn) QuotaGreen else null)
-            ),
-            listOf(
-                row(SettingsSection.WEBVIEW_EXTENSIONS, Icons.Outlined.Extension, c.accentAlt),
-                row(SettingsSection.SLASH_COMMANDS, Icons.Outlined.Bolt, c.warning),
-                checkpointsRow
-            ),
-            listOfNotNull(
-                row(SettingsSection.TERMINAL, Icons.Outlined.Terminal, c.accentIndigo,
-                    if (useSshTerminal || ai.intelli.data.preferences.AuthPreferences.currentRemoteMode) "SSH" else L.settings.dialog.local),
-                githubRow,
-                deviceTools.adb,
-                deviceTools.automation,
-                row(SettingsSection.NETWORK_INTERCEPTOR, Icons.Outlined.NetworkCheck, c.accentTeal),
-                reaRow,
-                androidDevRow,
-                // Termux:API and X11, used by the Termux packages in the terminal; with the Ubuntu chroot only X11
-                // works (Termux Support is Termux-only there), so its row takes the place of the menu
-                if (chrootRunsPhone()) rememberX11Row(onNavigate)
-                else row(SettingsSection.TERMUX_SUPPORT, Icons.Outlined.Cable, c.accentIndigo),
-                // Utilities only shows once it has something in it (its old items are rows of their own now)
-                if (utilityRows(onNavigate).isNotEmpty()) row(SettingsSection.UTILITIES, Icons.Outlined.Handyman, c.accentTeal) else null,
-                row(SettingsSection.DIAGNOSTICS, Icons.Outlined.Speed, c.success,
-                    if (isFloatingDiagnosticsEnabled) L.settings.dialog.hudOn else null, if (isFloatingDiagnosticsEnabled) QuotaGreen else null)
-            ),
-            listOfNotNull(
-                // backups are of the phone's own Linux environment, so only with it installed and not in server mode
-                if (isLocalToolsInstalled && !ai.intelli.data.preferences.AuthPreferences.currentRemoteMode)
-                    row(SettingsSection.BACKUPS, Icons.Outlined.Backup, c.info) else null,
-                row(SettingsSection.DATA_PROTECTION, Icons.Outlined.Security, c.success)
-            ),
-            listOf(
-                row(SettingsSection.UPDATES, Icons.Outlined.SystemUpdateAlt, c.info),
-                row(SettingsSection.TROUBLESHOOT, Icons.Outlined.HealthAndSafety, c.warning),
-                row(SettingsSection.ABOUT, Icons.Outlined.Info, c.accentAlt, "v${BuildConfig.VERSION_NAME}")
-            )
+                    }
+                claudeOn -> L.common.claudeCode
+                openCodeOn -> "OpenCode"
+                codexOn -> L.common.codex
+                acpOn -> L.common.acpAgents
+                localOn -> L.common.onDevice
+                else -> L.common.antigravity
+            }),
+            if (agyOn) row(SettingsSection.ANTIGRAVITY, Icons.Outlined.RocketLaunch, GeminiBlue,
+                if (activeMcp > 0) "$activeMcp MCP" else null) else null,
+            if (claude != null && claudeOn) row(SettingsSection.CLAUDE, Icons.Outlined.AutoAwesome, ClaudeAccent, claudeValue, claudeColor) else null,
+            if (openCode != null && openCodeOn) row(SettingsSection.OPENCODE, Icons.Outlined.Code, ai.intelli.ui.components.OpenCodeAccent, openCodeState?.label,
+                if (openCodeState == ai.intelli.data.agent.opencode.OpenCodeState.READY) QuotaGreen else c.warning) else null,
+            if (codex != null && codexOn) row(SettingsSection.CODEX, Icons.Outlined.Terminal, ai.intelli.ui.components.CodexAccent, codexState?.label,
+                if (codexState == ai.intelli.data.agent.codex.CodexState.READY) QuotaGreen else c.warning) else null,
+            if (acpOn) row(SettingsSection.ACP, androidx.compose.material.icons.Icons.Outlined.Hub, ai.intelli.ui.components.AcpAccent) else null,
+            if (localOn) row(SettingsSection.LOCAL, Icons.Outlined.Memory, ai.intelli.ui.components.LocalAccent) else null,
+            row(SettingsSection.JARVIS, Icons.Outlined.RecordVoiceOver, c.accentTeal, if (jarvisOn) L.common.on else L.common.off,
+                if (jarvisOn) QuotaGreen else null)
+        ),
+        listOf(
+            row(SettingsSection.WEBVIEW_EXTENSIONS, Icons.Outlined.Extension, c.accentAlt),
+            row(SettingsSection.SLASH_COMMANDS, Icons.Outlined.Bolt, c.warning),
+            checkpointsRow
+        ),
+        listOfNotNull(
+            row(SettingsSection.TERMINAL, Icons.Outlined.Terminal, c.accentIndigo,
+                if (useSshTerminal || ai.intelli.data.preferences.AuthPreferences.currentRemoteMode) "SSH" else L.settings.dialog.local),
+            githubRow,
+            IndexedMainSettingsRow(SettingsSection.ADB_CONNECT, deviceTools.adb),
+            IndexedMainSettingsRow(SettingsSection.ANDROID_AUTOMATION, deviceTools.automation),
+            row(SettingsSection.NETWORK_INTERCEPTOR, Icons.Outlined.NetworkCheck, c.accentTeal),
+            reaRow,
+            androidDevRow,
+            // Termux:API and X11, used by the Termux packages in the terminal; with the Ubuntu chroot only X11
+            // works (Termux Support is Termux-only there), so its row takes the place of the menu
+            if (chrootRunsPhone()) IndexedMainSettingsRow(SettingsSection.X11_DESKTOP, rememberX11Row(onNavigate))
+            else row(SettingsSection.TERMUX_SUPPORT, Icons.Outlined.Cable, c.accentIndigo),
+            // Utilities only shows once it has something in it (its old items are rows of their own now)
+            if (utilityRows(onNavigate).isNotEmpty()) row(SettingsSection.UTILITIES, Icons.Outlined.Handyman, c.accentTeal) else null,
+            row(SettingsSection.DIAGNOSTICS, Icons.Outlined.Speed, c.success,
+                if (isFloatingDiagnosticsEnabled) L.settings.dialog.hudOn else null, if (isFloatingDiagnosticsEnabled) QuotaGreen else null)
+        ),
+        listOfNotNull(
+            // backups are of the phone's own Linux environment, so only with it installed and not in server mode
+            if (isLocalToolsInstalled && !ai.intelli.data.preferences.AuthPreferences.currentRemoteMode)
+                row(SettingsSection.BACKUPS, Icons.Outlined.Backup, c.info) else null,
+            row(SettingsSection.DATA_PROTECTION, Icons.Outlined.Security, c.success)
+        ),
+        listOf(
+            row(SettingsSection.UPDATES, Icons.Outlined.SystemUpdateAlt, c.info),
+            row(SettingsSection.TROUBLESHOOT, Icons.Outlined.HealthAndSafety, c.warning),
+            row(SettingsSection.ABOUT, Icons.Outlined.Info, c.accentAlt, "v${BuildConfig.VERSION_NAME}")
         )
     )
+
+    val query = searchState.text.toString()
+    val filteredScrollState = rememberScrollState()
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            state = searchState,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            placeholder = {
+                Text(
+                    text = L.settings.dialog.searchSettings,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    modifier = Modifier.size(19.dp)
+                )
+            },
+            trailingIcon = if (query.isNotEmpty()) {
+                {
+                    IconButton(onClick = { searchState.clearText() }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = L.common.clear,
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            } else null,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = cardBg,
+                unfocusedContainerColor = cardBg,
+                focusedBorderColor = ClaudeTerracotta.copy(alpha = 0.55f),
+                unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp)
+        )
+
+        if (query.isBlank()) {
+            SettingsRowList(
+                scrollState = scrollState,
+                cardBg = cardBg,
+                modifier = Modifier.weight(1f),
+                groups = groupedRows.map { group -> group.map { it.item } }
+            )
+        } else {
+            val searchable = groupedRows.flatten().map { entry ->
+                SearchableSettingsEntry(
+                    item = entry.item,
+                    title = entry.item.title,
+                    subtitle = entry.section.subtitle,
+                    keywords = settingsKeywordsFor(entry.section.name) + listOfNotNull(entry.item.value)
+                )
+            }
+            val matches = filterSettingsEntries(searchable, query)
+            if (matches.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = L.settings.dialog.noMatchingSettings,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = L.settings.dialog.tryAnotherKeywordLikeMcpSsh,
+                            fontSize = 12.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                SettingsRowList(
+                    scrollState = filteredScrollState,
+                    cardBg = cardBg,
+                    modifier = Modifier.weight(1f),
+                    groups = listOf(matches)
+                )
+            }
+        }
+    }
 }
 
 /** Antigravity's own page: its MCP servers, skills & plugins, and commands & permissions. */

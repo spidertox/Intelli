@@ -66,7 +66,7 @@ fun ThemeGallery(cardBg: Color, themeMode: String, onSetThemeMode: (String) -> U
     toDelete?.let { t ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Delete “${t.name}”?") },
+            title = { Text(L.settings.themeGallery.deleteName(t.name)) },
             text = { Text(L.settings.themeGallery.thisCustomThemeIsRemovedIf) },
             confirmButton = { TextButton(onClick = { ThemeManager.deleteCustom(t.id); toDelete = null }) { Text(L.common.delete) } },
             dismissButton = { TextButton(onClick = { toDelete = null }) { Text(L.common.cancel) } }
