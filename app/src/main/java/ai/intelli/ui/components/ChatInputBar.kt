@@ -561,6 +561,30 @@ fun ChatInputBar(
     }
     startAutoTranscribeAction = { startAutoTranscribe() }
 
+    // attachments still being prepared or copied must be ready first (they go with the message)
+    val attachmentsBusy = isUploadingAttachment || attachmentProgress.isNotEmpty()
+
+    fun trySubmitComposerMessage(text: String) {
+        when {
+            isStreaming && midTurnSendMode == MidTurnSendMode.BLOCKED ->
+                Toast.makeText(context, L.components.chatInputBar.finishOrStopTheCurrentReply, Toast.LENGTH_SHORT).show()
+            !isAuth ->
+                Toast.makeText(context, L.components.chatInputBar.pleaseSignInFirstToSend, Toast.LENGTH_SHORT).show()
+            attachmentsBusy ->
+                Toast.makeText(context, L.components.chatInputBar.waitUntilTheAttachmentsAreReady, Toast.LENGTH_SHORT).show()
+            !isOnline ->
+                Toast.makeText(context, offlineMessage, Toast.LENGTH_SHORT).show()
+            else -> {
+                if (isLiveDictating) {
+                    stopLiveDictation()
+                }
+                if (onSendMessage(text)) {
+                    textFieldState.clearText()
+                }
+            }
+        }
+    }
+
     fun stopAudioRecording(andSend: Boolean) {
         val currentMode = recordMode
         val dur = recordingDurationSeconds
@@ -574,12 +598,7 @@ fun ChatInputBar(
                     val combined = cur + sep + finalText
                     textFieldState.setTextAndPlaceCursorAtEnd(combined)
                     if (andSend) {
-                        if (!isAuth) {
-                            Toast.makeText(context, L.components.chatInputBar.pleaseSignInFirstToSend, Toast.LENGTH_SHORT).show()
-                        } else {
-                            onSendMessage(combined.trim())
-                            textFieldState.clearText()
-                        }
+                        trySubmitComposerMessage(combined.trim())
                     }
                 } else {
                     Toast.makeText(context, L.components.chatInputBar.noSpeechRecognized, Toast.LENGTH_SHORT).show()
@@ -620,23 +639,9 @@ fun ChatInputBar(
                 mimeType = "audio/mp4"
             )
 
+            onAddAttachment(att)
             if (andSend) {
-                onAddAttachment(att)
-                when {
-                    !isAuth -> Toast.makeText(context, L.components.chatInputBar.pleaseSignInFirstToSend, Toast.LENGTH_SHORT).show()
-                    attachmentsBusy -> Toast.makeText(context, L.components.chatInputBar.waitUntilTheAttachmentsAreReady, Toast.LENGTH_SHORT).show()
-                    !isOnline -> Toast.makeText(context, offlineMessage, Toast.LENGTH_SHORT).show()
-                    isStreaming && midTurnSendMode == MidTurnSendMode.BLOCKED ->
-                        Toast.makeText(context, L.components.chatInputBar.finishOrStopTheCurrentReply, Toast.LENGTH_SHORT).show()
-                    else -> {
-                        val trimmed = textFieldState.text.toString().trim()
-                        if (onSendMessage(trimmed)) {
-                            textFieldState.clearText()
-                        }
-                    }
-                }
-            } else {
-                onAddAttachment(att)
+                trySubmitComposerMessage(textFieldState.text.toString().trim())
             }
         }
     }
@@ -644,8 +649,6 @@ fun ChatInputBar(
     // derived, so the bar redraws only when the box turns empty / non-empty, not on every key press
     val hasText by remember(textFieldState) { derivedStateOf { textFieldState.text.isNotBlank() } }
     val canSend = hasText || attachments.isNotEmpty()
-    // attachments still being prepared or copied must be ready first (they go with the message)
-    val attachmentsBusy = isUploadingAttachment || attachmentProgress.isNotEmpty()
     val familyColor = if (selectedModel.family == ModelFamily.CLAUDE) ClaudeTerracotta else GeminiBlue
     val fileLinkHandler = LocalFileLinkHandler.current
     var previewImageUrl by remember { mutableStateOf<String?>(null) }
@@ -1448,29 +1451,7 @@ fun ChatInputBar(
                                 }
                                 Surface(
                                     onClick = {
-                                        if (isBusyBlocked) {
-                                            Toast.makeText(context, L.components.chatInputBar.finishOrStopTheCurrentReply, Toast.LENGTH_SHORT).show()
-                                            return@Surface
-                                        }
-                                        if (!isAuth) {
-                                            Toast.makeText(context, L.components.chatInputBar.pleaseSignInFirstToSend, Toast.LENGTH_SHORT).show()
-                                            return@Surface
-                                        }
-                                        if (attachmentsBusy) {
-                                            Toast.makeText(context, L.components.chatInputBar.waitUntilTheAttachmentsAreReady, Toast.LENGTH_SHORT).show()
-                                            return@Surface
-                                        }
-                                        if (!isOnline) {
-                                            Toast.makeText(context, offlineMessage, Toast.LENGTH_SHORT).show()
-                                            return@Surface
-                                        }
-                                        if (isLiveDictating) {
-                                            stopLiveDictation()
-                                        }
-                                        val trimmed = textFieldState.text.toString().trim()
-                                        if (onSendMessage(trimmed)) {
-                                            textFieldState.clearText()
-                                        }
+                                        trySubmitComposerMessage(textFieldState.text.toString().trim())
                                     },
                                     shape = CircleShape,
                                     color = sendBtnColor,
