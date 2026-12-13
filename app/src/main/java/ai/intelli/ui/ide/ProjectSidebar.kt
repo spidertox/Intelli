@@ -280,7 +280,7 @@ fun ProjectSidebar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Default.AltRoute,
+                        imageVector = Icons.AutoMirrored.Filled.AltRoute,
                         contentDescription = null,
                         modifier = Modifier.size(13.dp),
                         tint = if (selectedTab == SidebarTab.SOURCE_CONTROL) ClaudeTerracotta else MaterialTheme.colorScheme.onSurfaceVariant
@@ -333,7 +333,7 @@ fun ProjectSidebar(
                         modifier = Modifier.a11yMinTouchTarget(talkBackOn).size(26.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.NoteAdd,
+                            imageVector = Icons.AutoMirrored.Filled.NoteAdd,
                             contentDescription = L.ide.projectSidebar.newFile,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(15.dp)
@@ -518,7 +518,7 @@ fun ProjectSidebar(
             onDismissRequest = { showCreateFileDialog = null },
             icon = {
                 Icon(
-                    imageVector = if (isNewFolderMode) Icons.Default.CreateNewFolder else Icons.Default.NoteAdd,
+                    imageVector = if (isNewFolderMode) Icons.Default.CreateNewFolder else Icons.AutoMirrored.Filled.NoteAdd,
                     contentDescription = null,
                     tint = ClaudeTerracotta,
                     modifier = Modifier.size(28.dp)
@@ -758,7 +758,7 @@ fun FileTreeNodeItem(
         ) {
             if (node.isDir) {
                 Icon(
-                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight,
+                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
@@ -824,7 +824,7 @@ fun FileTreeNodeItem(
                             text = { Text(L.ide.projectSidebar.newFile, fontSize = 13.5.sp) },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.NoteAdd,
+                                    imageVector = Icons.AutoMirrored.Filled.NoteAdd,
                                     contentDescription = null,
                                     tint = ClaudeTerracotta,
                                     modifier = Modifier.size(18.dp)
@@ -956,7 +956,7 @@ fun getFileIcon(filename: String): ImageVector {
         "sh", "bash" -> Icons.Default.Terminal
         "cpp", "c", "h" -> Icons.Default.Memory
         "png", "jpg", "jpeg", "svg" -> Icons.Default.Image
-        else -> Icons.Default.InsertDriveFile
+        else -> Icons.AutoMirrored.Filled.InsertDriveFile
     }
 }
 

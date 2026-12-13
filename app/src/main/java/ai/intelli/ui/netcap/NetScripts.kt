@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Subject
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -140,7 +141,7 @@ internal fun ScriptsTab() {
                     Hint(L.netcap.ui.scriptCounts(s.calls, s.fails, s.skipped), Modifier.padding(top = 4.dp))
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         AssistChip(onClick = { host.openInIde(s.file) }, label = { Text(L.common.edit) }, leadingIcon = { Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp)) })
-                        AssistChip(onClick = { host.navigate(NetDest.ScriptLogs(s.name)) }, label = { Text(L.netcap.ui.logs) }, leadingIcon = { Icon(Icons.Outlined.Subject, null, Modifier.size(16.dp)) })
+                        AssistChip(onClick = { host.navigate(NetDest.ScriptLogs(s.name)) }, label = { Text(L.netcap.ui.logs) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Subject, null, Modifier.size(16.dp)) })
                         AssistChip(onClick = {
                             scope.launch { netTry { host.navigate(NetDest.Text(L.netcap.ui.testScript(s.name), NetcapApi.tool("net_script", JSONObject().put("action", "test").put("name", s.name).put("limit", 10)))) } }
                         }, label = { Text(L.netcap.ui.test) }, leadingIcon = { Icon(Icons.Outlined.Science, null, Modifier.size(16.dp)) })
@@ -219,7 +220,7 @@ internal fun ScriptLogsScreen(name: String) {
         NetTopBar(L.netcap.ui.logsOf(name), onBack = host.back) {
             IconButton(onClick = { copyText(context, "log", lines.joinToString("\n")) }) { Icon(Icons.Outlined.ContentCopy, L.common.copy, tint = AppColors.onBackground) }
         }
-        if (lines.isEmpty()) { EmptyState(Icons.Outlined.Subject, L.netcap.ui.noLogs); return@Column }
+        if (lines.isEmpty()) { EmptyState(Icons.AutoMirrored.Outlined.Subject, L.netcap.ui.noLogs); return@Column }
         SelectionContainer(Modifier.weight(1f).padding(horizontal = 8.dp).clip(RoundedCornerShape(10.dp)).background(AppColors.codeBg)) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
                 items(lines.size) { i ->

@@ -14,7 +14,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -482,7 +484,7 @@ internal fun CreateSheet(allowProject: Boolean, onFolder: () -> Unit, onFile: ()
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 28.dp)) {
             Text(L.common.create, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
             SheetRow(Icons.Outlined.CreateNewFolder, L.files.explorerDialogs.folder, tint = MaterialTheme.colorScheme.primary, onClick = onFolder)
-            SheetRow(Icons.Outlined.NoteAdd, L.common.file, L.files.explorerDialogs.emptyFileAnyExtension, tint = MaterialTheme.colorScheme.primary, onClick = onFile)
+            SheetRow(Icons.AutoMirrored.Outlined.NoteAdd, L.common.file, L.files.explorerDialogs.emptyFileAnyExtension, tint = MaterialTheme.colorScheme.primary, onClick = onFile)
             if (allowProject) SheetRow(Icons.Outlined.RocketLaunch, L.files.explorerDialogs.projectFromTemplate, L.files.explorerDialogs.pythonNodeJsWebKotlinC, tint = MaterialTheme.colorScheme.primary, onClick = onProject)
         }
     }
@@ -716,7 +718,7 @@ internal fun ViewOptionsSheet(settings: ExplorerSettings, onChange: ((ExplorerSe
             }
             Text(L.files.explorerDialogs.layout, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(selected = !settings.grid, onClick = { onChange { it.copy(grid = false) } }, shape = SegmentedButtonDefaults.itemShape(0, 2), icon = { Icon(Icons.Outlined.ViewList, null, Modifier.size(18.dp)) }) { Text(L.common.list) }
+                SegmentedButton(selected = !settings.grid, onClick = { onChange { it.copy(grid = false) } }, shape = SegmentedButtonDefaults.itemShape(0, 2), icon = { Icon(Icons.AutoMirrored.Outlined.ViewList, null, Modifier.size(18.dp)) }) { Text(L.common.list) }
                 SegmentedButton(selected = settings.grid, onClick = { onChange { it.copy(grid = true) } }, shape = SegmentedButtonDefaults.itemShape(1, 2), icon = { Icon(Icons.Outlined.GridView, null, Modifier.size(18.dp)) }) { Text(L.files.explorerDialogs.grid) }
             }
             SwitchRow(L.files.explorerDialogs.foldersFirst, settings.foldersFirst) { v -> onChange { it.copy(foldersFirst = v) } }

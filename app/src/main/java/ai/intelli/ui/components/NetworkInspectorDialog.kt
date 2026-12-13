@@ -216,7 +216,7 @@ fun NetworkInspectorDialog(
                     }
                 }
 
-                Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
 
                 // Network Logs List
                 if (filteredLogs.isEmpty()) {
@@ -254,7 +254,7 @@ fun NetworkInspectorDialog(
                                 entry = entry,
                                 onClick = { selectedEntry = entry }
                             )
-                            Divider(
+                            HorizontalDivider(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
@@ -486,7 +486,7 @@ private fun NetworkLogDetailDialog(
                 }
 
                 // Tabs
-                TabRow(
+                PrimaryTabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.primary

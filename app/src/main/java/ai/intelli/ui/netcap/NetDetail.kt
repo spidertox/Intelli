@@ -121,7 +121,7 @@ internal fun FlowDetailScreen(id: Long) {
         LaunchedEffect(pager, tabs) {
             snapshotFlow { pager.settledPage }.collect { p -> tabs.getOrNull(p)?.let { DetailUi.tab = it } }
         }
-        TabRow(
+        PrimaryTabRow(
             selectedTabIndex = pager.currentPage, containerColor = Color.Transparent, contentColor = AppColors.primary,
             divider = { HorizontalDivider(color = AppColors.border) }
         ) {

@@ -20,8 +20,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
@@ -216,7 +216,7 @@ fun JarvisPanel(onTalk: () -> Unit, onNoticeAction: (String) -> Unit, floating: 
                 )
                 Spacer(Modifier.width(8.dp))
                 if (input.isNotBlank()) {
-                    RoundIcon(Icons.Filled.Send, L.common.send, Cyan, filled = true) { JarvisController.submitText(input); input = "" }
+                    RoundIcon(Icons.AutoMirrored.Filled.Send, L.common.send, Cyan, filled = true) { JarvisController.submitText(input); input = "" }
                 } else {
                     RoundIcon(Icons.Filled.Mic, L.jarvis.panel.talk, Cyan, filled = true) { close(); onTalk() }
                 }
@@ -266,7 +266,7 @@ private fun TaskRow(t: JarvisTasks.Task, onOpen: () -> Unit, onStop: () -> Unit,
                 color = c.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        RoundIcon(Icons.Filled.OpenInNew, L.common.open, Color.White.copy(alpha = 0.7f), small = true) { onOpen() }
+        RoundIcon(Icons.AutoMirrored.Filled.OpenInNew, L.common.open, Color.White.copy(alpha = 0.7f), small = true) { onOpen() }
         if (t.active) RoundIcon(Icons.Filled.Stop, L.common.stop, Danger, small = true) { onStop() }
         else RoundIcon(Icons.Filled.Close, L.common.dismiss, Color.White.copy(alpha = 0.5f), small = true) { onDismiss() }
     }

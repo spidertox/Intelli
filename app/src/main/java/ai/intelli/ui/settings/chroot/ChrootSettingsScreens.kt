@@ -36,11 +36,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Memory
@@ -50,7 +51,6 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -474,7 +474,7 @@ fun ChrootManageScreen(
 
         // ---------------- mounts
         ChrootSection(L.settings.chrootSettingsScreens.mounts, L.settings.chrootSettingsScreens.whatIsMountedInsideItRight((s?.let { if (it.holderPid != null) L.settings.chrootSettingsScreens.inItsPrivateNamespace else if (it.mounts.isNotEmpty()) L.settings.chrootSettingsScreens.inAndroidsNamespace else "" } ?: "")),
-            Icons.Outlined.ViewList, AppColors.accentIndigo, cardBg, cardBorder) {
+            Icons.AutoMirrored.Outlined.ViewList, AppColors.accentIndigo, cardBg, cardBorder) {
             val mounts = s?.mounts.orEmpty()
             if (mounts.isEmpty()) Text(L.settings.chrootSettingsScreens.nothingIsMounted, fontSize = 12.5.sp, color = AppColors.textSecondary)
             mounts.forEach { m ->
@@ -561,7 +561,7 @@ fun ChrootManageScreen(
 
         // ---------------- exit
         ChrootSection(L.settings.chrootSettingsScreens.whenAntigemExits, L.settings.chrootSettingsScreens.exitFromTheMenuOrThe,
-            Icons.Outlined.ExitToApp, AppColors.warning, cardBg, cardBorder) {
+            Icons.AutoMirrored.Outlined.ExitToApp, AppColors.warning, cardBg, cardBorder) {
             ChrootExitBehavior.entries.forEach { b ->
                 ChrootRadioRow(b.label, b.description, exitBehavior == b) {
                     exitBehavior = b

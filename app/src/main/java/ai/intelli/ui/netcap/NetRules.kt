@@ -12,6 +12,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.*
@@ -42,8 +45,8 @@ internal data class RuleType(val id: String, val label: String, val hint: String
 internal fun ruleTypes() = listOf(
     RuleType("rewrite", L.netcap.ui.rtRewrite, L.netcap.ui.rtRewriteHint, Icons.Outlined.AutoFixHigh),
     RuleType("mock", L.netcap.ui.rtMock, L.netcap.ui.rtMockHint, Icons.Outlined.TheaterComedy),
-    RuleType("map_local", L.netcap.ui.rtMapLocal, L.netcap.ui.rtMapLocalHint, Icons.Outlined.DriveFileMove),
-    RuleType("map_remote", L.netcap.ui.rtMapRemote, L.netcap.ui.rtMapRemoteHint, Icons.Outlined.AltRoute),
+    RuleType("map_local", L.netcap.ui.rtMapLocal, L.netcap.ui.rtMapLocalHint, Icons.AutoMirrored.Outlined.DriveFileMove),
+    RuleType("map_remote", L.netcap.ui.rtMapRemote, L.netcap.ui.rtMapRemoteHint, Icons.AutoMirrored.Outlined.AltRoute),
     RuleType("block", L.netcap.ui.rtBlock, L.netcap.ui.rtBlockHint, Icons.Outlined.Block),
     RuleType("delay", L.netcap.ui.rtDelay, L.netcap.ui.rtDelayHint, Icons.Outlined.Speed),
     RuleType("breakpoint", L.netcap.ui.rtBreakpoint, L.netcap.ui.rtBreakpointHint, Icons.Outlined.PauseCircle),
@@ -76,7 +79,7 @@ internal fun RulesTab() {
         if (list == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Box }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 6.dp, 12.dp, LIST_BOTTOM), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item { NewRowButton(L.netcap.ui.newRule) { pickType = true } }
-            if (list.isEmpty()) item { EmptyState(Icons.Outlined.Rule, L.netcap.ui.noRules, L.netcap.ui.noRulesHint) }
+            if (list.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.Rule, L.netcap.ui.noRules, L.netcap.ui.noRulesHint) }
             items(list, key = { it.id }) { r -> RuleRow(r) { on -> rules = rules?.map { x -> if (x.id == r.id) x.copy(enabled = on) else x } } }
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -152,7 +155,7 @@ internal fun RuleRow(r: NetRule, onToggled: (Boolean) -> Unit) {
             .clickable { host.navigate(NetDest.RuleEdit(JSONObject(r.raw.toString()))) }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(type?.icon ?: Icons.Outlined.Rule, null, tint = if (r.enabled) AppColors.primary else AppColors.textSecondary, modifier = Modifier.size(20.dp))
+        Icon(type?.icon ?: Icons.AutoMirrored.Outlined.Rule, null, tint = if (r.enabled) AppColors.primary else AppColors.textSecondary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(r.name.ifEmpty { type?.label ?: r.type }, color = AppColors.onBackground, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

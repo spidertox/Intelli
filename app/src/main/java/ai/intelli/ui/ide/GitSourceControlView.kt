@@ -11,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AltRoute
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -167,7 +169,7 @@ fun GitSourceControlView(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.AltRoute,
+                                    imageVector = Icons.AutoMirrored.Filled.AltRoute,
                                     contentDescription = null,
                                     tint = ClaudeTerracotta,
                                     modifier = Modifier.size(15.dp)
@@ -593,7 +595,7 @@ fun GitSourceControlView(
                                         onClick = { showDiscardAllDialog = true },
                                         modifier = Modifier.a11yMinTouchTarget(talkBackOn).size(24.dp)
                                     ) {
-                                        Icon(imageVector = Icons.Default.Undo, contentDescription = L.ide.gitSourceControlView.discardAll, modifier = Modifier.size(13.dp), tint = ai.intelli.theme.AppColors.danger)
+                                        Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = L.ide.gitSourceControlView.discardAll, modifier = Modifier.size(13.dp), tint = ai.intelli.theme.AppColors.danger)
                                     }
                                     IconButton(
                                         onClick = {
@@ -650,7 +652,7 @@ fun GitSourceControlView(
                                         onClick = { showDiscardAllUntrackedDialog = true },
                                         modifier = Modifier.a11yMinTouchTarget(talkBackOn).size(24.dp)
                                     ) {
-                                        Icon(imageVector = Icons.Default.Undo, contentDescription = L.ide.gitSourceControlView.discardAllUntracked, modifier = Modifier.size(13.dp), tint = ai.intelli.theme.AppColors.danger)
+                                        Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = L.ide.gitSourceControlView.discardAllUntracked, modifier = Modifier.size(13.dp), tint = ai.intelli.theme.AppColors.danger)
                                     }
                                     IconButton(
                                         onClick = {
@@ -1566,7 +1568,7 @@ private fun GitFileRow(
                 modifier = Modifier.a11yMinTouchTarget(talkBackOn).size(24.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Undo,
+                    imageVector = Icons.AutoMirrored.Filled.Undo,
                     contentDescription = L.ide.gitSourceControlView.discard,
                     tint = ai.intelli.theme.AppColors.danger,
                     modifier = Modifier.size(13.dp)

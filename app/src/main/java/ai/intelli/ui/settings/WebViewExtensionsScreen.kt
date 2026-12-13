@@ -82,7 +82,7 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
     // Repository listings also drive the "update available" line on installed plugins
     LaunchedEffect(Unit) { PluginRepositories.refreshAll() }
     Column(Modifier.fillMaxSize().bouncyVerticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TabRow(selectedTabIndex = tab) {
+        PrimaryTabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(L.common.installed) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(L.settings.webViewExtensions.repositories) })
         }

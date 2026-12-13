@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.WrapText
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -206,7 +207,7 @@ internal fun ComposerScreen(fromId: Long?) {
                 modifier = Modifier.padding(end = 6.dp)
             ) {
                 if (sending) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AppColors.onBackground)
-                else Icon(Icons.Outlined.Send, null, Modifier.size(16.dp))
+                else Icon(Icons.AutoMirrored.Outlined.Send, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(L.common.send)
             }

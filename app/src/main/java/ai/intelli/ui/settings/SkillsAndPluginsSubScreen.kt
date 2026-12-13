@@ -139,7 +139,7 @@ fun SkillsAndPluginsSubScreen(
             }
 
             // Top Navigation Tabs
-            TabRow(
+            PrimaryTabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.primary,

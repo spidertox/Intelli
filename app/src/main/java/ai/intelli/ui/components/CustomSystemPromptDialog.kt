@@ -195,7 +195,7 @@ Available slash commands: /goal, /schedule, /browser, /plan, /grill-me, /teamwor
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                TabRow(
+                PrimaryTabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                     contentColor = ClaudeTerracotta,

@@ -34,6 +34,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.*
@@ -5516,7 +5518,7 @@ private fun BackupsSubScreen(
         }
 
         BackupActionCard(
-            icon = Icons.Outlined.Chat,
+            icon = Icons.AutoMirrored.Outlined.Chat,
             title = L.settings.dialog.agentChats,
             subtitle = L.settings.dialog.antigravityClaudeCodeCodexAndOpencode,
             description = L.settings.dialog.chatsSettingsSkillsPluginsAndSign,
@@ -6192,7 +6194,7 @@ private fun ProjectsBackupRestoreDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Tab Switcher
-                TabRow(
+                PrimaryTabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                     contentColor = ClaudeTerracotta,
@@ -9803,7 +9805,7 @@ private fun AboutSubScreen(
                             border = BorderStroke(1.dp, ai.intelli.theme.AppColors.accentTeal.copy(alpha = 0.5f))
                         ) {
                             Icon(
-                                imageVector = Icons.Default.OpenInNew,
+                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                                 contentDescription = null,
                                 tint = ai.intelli.theme.AppColors.accentTeal,
                                 modifier = Modifier.size(16.dp)

@@ -11,9 +11,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -75,7 +79,7 @@ internal fun ApisTab() {
                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                     DropdownMenuItem(text = { Text(L.netcap.api.importAction) }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) },
                         onClick = { more = false; host.navigate(NetDest.ApiImport(null)) })
-                    DropdownMenuItem(text = { Text(L.netcap.api.runner) }, leadingIcon = { Icon(Icons.Outlined.PlaylistPlay, null) },
+                    DropdownMenuItem(text = { Text(L.netcap.api.runner) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistPlay, null) },
                         onClick = { more = false; host.navigate(NetDest.ApiRunner(null)) })
                     DropdownMenuItem(text = { Text(L.netcap.api.environments) }, leadingIcon = { Icon(Icons.Outlined.Tune, null) },
                         onClick = { more = false; host.navigate(NetDest.ApiEnvs) })
@@ -159,7 +163,7 @@ private fun TreeRow(line: ApiLine, onLong: () -> Unit) {
                 if (i.url.isNotEmpty()) Text(i.url, color = AppColors.textSecondary, fontFamily = Mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
-            Icon(if (ApiUi.expanded[i.id] == true) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowRight, null,
+            Icon(if (ApiUi.expanded[i.id] == true) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
                 tint = AppColors.textSecondary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(4.dp))
             Icon(if (i.kind == "collection") Icons.Outlined.Inventory2 else Icons.Outlined.Folder, null,
@@ -286,8 +290,8 @@ private fun ItemActions(item: ApiClient.Item, onDismiss: () -> Unit, ask: (Strin
             }
         }
         if (item.isRequest) {
-            row(Icons.Outlined.OpenInNew, L.common.open) { host.navigate(NetDest.ApiRequest(item.id, null)) }
-            row(Icons.Outlined.Send, L.netcap.api.sendNow) {
+            row(Icons.AutoMirrored.Outlined.OpenInNew, L.common.open) { host.navigate(NetDest.ApiRequest(item.id, null)) }
+            row(Icons.AutoMirrored.Outlined.Send, L.netcap.api.sendNow) {
                 val r = ApiClient.send(item.id, null)
                 ApiUi.lastResult[item.id] = r
                 val failed = r.tests.count { !it.ok }
@@ -310,7 +314,7 @@ private fun ItemActions(item: ApiClient.Item, onDismiss: () -> Unit, ask: (Strin
                 ask(L.netcap.api.newFolder, "") { ApiClient.saveItem("folder", JSONObject().put("name", it), parent = item.id) }
             }
             row(Icons.Outlined.Settings, L.netcap.api.folderSettingsShort) { host.navigate(NetDest.ApiFolder(item.id)) }
-            row(Icons.Outlined.PlaylistPlay, L.netcap.api.runAll) { host.navigate(NetDest.ApiRunner(item.id)) }
+            row(Icons.AutoMirrored.Outlined.PlaylistPlay, L.netcap.api.runAll) { host.navigate(NetDest.ApiRunner(item.id)) }
             if (item.kind == "collection") row(Icons.Outlined.IosShare, L.netcap.api.exportPostman) {
                 val r = ApiClient.export(item.id, "postman")
                 val name = NetDownloads.copy(context, File(r.getString("path")), r.optString("name").ifEmpty { "${item.name}.postman_collection.json" }, "application/json")
@@ -326,7 +330,7 @@ private fun ItemActions(item: ApiClient.Item, onDismiss: () -> Unit, ask: (Strin
             }
         }
         row(Icons.Outlined.ContentCopy, L.netcap.api.duplicate) { ApiClient.duplicate(item.id); ApiUi.reload() }
-        if (item.kind != "collection") row(Icons.Outlined.DriveFileMove, L.netcap.api.moveTo, close = false) { moving = true }
+        if (item.kind != "collection") row(Icons.AutoMirrored.Outlined.DriveFileMove, L.netcap.api.moveTo, close = false) { moving = true }
         row(Icons.Outlined.Delete, L.common.delete, color = AppColors.danger, close = false) { confirmDelete = true }
         Spacer(Modifier.height(24.dp))
     }
@@ -383,7 +387,7 @@ internal fun ApisFab(modifier: Modifier = Modifier) {
             Icon(Icons.Filled.Add, L.netcap.api.new, Modifier.size(28.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(L.netcap.api.newRequest) }, leadingIcon = { Icon(Icons.Outlined.Send, null) },
+            DropdownMenuItem(text = { Text(L.netcap.api.newRequest) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Send, null) },
                 onClick = { open = false; host.navigate(NetDest.ApiRequest(null, null)) })
             DropdownMenuItem(text = { Text(L.netcap.api.importAction) }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) },
                 onClick = { open = false; host.navigate(NetDest.ApiImport(null)) })

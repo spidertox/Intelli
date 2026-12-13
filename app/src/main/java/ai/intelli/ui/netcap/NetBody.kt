@@ -13,9 +13,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.automirrored.outlined.WrapText
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -392,7 +393,7 @@ private fun TreeView(flowId: Long, side: String) {
                     .padding(start = (8 + n.depth * 14).dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (container) Icon(if (n.path in open) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowRight, null, tint = AppColors.textSecondary, modifier = Modifier.size(16.dp))
+                if (container) Icon(if (n.path in open) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = AppColors.textSecondary, modifier = Modifier.size(16.dp))
                 else Spacer(Modifier.width(16.dp))
                 Text(n.key, color = c.key, fontFamily = Mono, fontSize = 12.5.sp)
                 Text(": ", color = c.punct, fontFamily = Mono, fontSize = 12.5.sp)
@@ -523,7 +524,7 @@ internal fun HeadersView(headers: List<Pair<String, String>>, emptyText: String,
         if (headers.size > 8) {
             NetSearchField(q, { q = it }, L.netcap.ui.findHeader, Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp))
         }
-        if (headers.isEmpty()) { EmptyState(Icons.Outlined.Notes, emptyText); return@Column }
+        if (headers.isEmpty()) { EmptyState(Icons.AutoMirrored.Outlined.Notes, emptyText); return@Column }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -549,7 +550,7 @@ internal fun HeadersView(headers: List<Pair<String, String>>, emptyText: String,
 @Composable
 internal fun PairsView(pairs: List<Pair<String, String>>, emptyText: String) {
     val context = LocalContext.current
-    if (pairs.isEmpty()) { EmptyState(Icons.Outlined.Notes, emptyText); return }
+    if (pairs.isEmpty()) { EmptyState(Icons.AutoMirrored.Outlined.Notes, emptyText); return }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 6.dp)) {
         items(pairs.size) { i ->
             val (k, v) = pairs[i]

@@ -29,6 +29,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -692,7 +694,7 @@ fun FileExplorer(
                                 IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = L.common.more) }
                                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(14.dp)) {
                                     DropdownMenuItem(text = { Text(L.files.fileExplorer.newFolder) }, leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) }, onClick = { menuOpen = false; newIsDir = true })
-                                    DropdownMenuItem(text = { Text(L.files.fileExplorer.newFile) }, leadingIcon = { Icon(Icons.Outlined.NoteAdd, null) }, onClick = { menuOpen = false; newIsDir = false })
+                                    DropdownMenuItem(text = { Text(L.files.fileExplorer.newFile) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.NoteAdd, null) }, onClick = { menuOpen = false; newIsDir = false })
                                     HorizontalDivider()
                                     DropdownMenuItem(text = { Text(L.common.selectAll) }, leadingIcon = { Icon(Icons.Outlined.SelectAll, null) }, onClick = { menuOpen = false; visible.forEach { selected[it.path] = it } })
                                     DropdownMenuItem(
@@ -703,7 +705,7 @@ fun FileExplorer(
                                         // TalkBack: "Show hidden files, checkbox, checked" (the Checkbox has no click of its own)
                                         modifier = Modifier.semantics { this.role = Role.Checkbox; toggleableState = ToggleableState(settings.showHidden) }
                                     )
-                                    DropdownMenuItem(text = { Text(L.files.fileExplorer.sortView) }, leadingIcon = { Icon(Icons.Outlined.Sort, null) }, onClick = { menuOpen = false; viewOptionsOpen = true })
+                                    DropdownMenuItem(text = { Text(L.files.fileExplorer.sortView) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null) }, onClick = { menuOpen = false; viewOptionsOpen = true })
                                     DropdownMenuItem(text = { Text(L.common.refresh) }, leadingIcon = { Icon(Icons.Outlined.Refresh, null) }, onClick = { menuOpen = false; reload(silent = false) })
                                     HorizontalDivider()
                                     if (onOpenFolderInIde != null && side == ExplorerSide.BRIDGE) {
@@ -1017,7 +1019,7 @@ fun FileExplorer(
     newIsDir?.let { isDir ->
         NameDialog(
             title = if (isDir) L.files.fileExplorer.newFolder else L.files.fileExplorer.newFile,
-            icon = if (isDir) Icons.Outlined.CreateNewFolder else Icons.Outlined.NoteAdd,
+            icon = if (isDir) Icons.Outlined.CreateNewFolder else Icons.AutoMirrored.Outlined.NoteAdd,
             initial = "",
             confirmLabel = L.common.create,
             selectStem = false,

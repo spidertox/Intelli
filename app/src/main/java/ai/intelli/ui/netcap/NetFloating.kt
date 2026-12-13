@@ -32,7 +32,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
@@ -578,7 +578,7 @@ object NetFloating : LifecycleOwner, SavedStateRegistryOwner {
                             netTry { NetStore.clearAll() }?.let { android.widget.Toast.makeText(context, L.netcap.ui.cleared, android.widget.Toast.LENGTH_SHORT).show() }
                         }
                     }
-                    PanelAction(Icons.Outlined.OpenInNew, L.netcap.ui.openApp, AppColors.primary) { openApp(NetDest.Home) }
+                    PanelAction(Icons.AutoMirrored.Outlined.OpenInNew, L.netcap.ui.openApp, AppColors.primary) { openApp(NetDest.Home) }
                     PanelAction(Icons.Outlined.VisibilityOff, L.netcap.ui.hideShort, AppColors.textSecondary) { hiddenByUser = true; hide() }
                 }
                 Spacer(Modifier.height(4.dp))

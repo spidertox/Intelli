@@ -19,7 +19,7 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.Rule
+import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Shield
@@ -121,7 +121,7 @@ fun openCodeModeColor(mode: String): androidx.compose.ui.graphics.Color = when (
 
 fun openCodeModeIcon(mode: String): ImageVector = when (mode) {
     OpenCodePreferences.MODE_AUTO -> Icons.Outlined.WarningAmber
-    OpenCodePreferences.MODE_DEFAULT -> Icons.Outlined.Rule
+    OpenCodePreferences.MODE_DEFAULT -> Icons.AutoMirrored.Outlined.Rule
     else -> Icons.Outlined.PanTool
 }
 

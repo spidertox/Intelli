@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -222,7 +223,7 @@ internal fun EditsCard(flowId: Long) {
                     }
                 }
             }) {
-                Icon(Icons.Outlined.Rule, null, Modifier.size(16.dp))
+                Icon(Icons.AutoMirrored.Outlined.Rule, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(L.netcap.ui.saveAsRule)
             }

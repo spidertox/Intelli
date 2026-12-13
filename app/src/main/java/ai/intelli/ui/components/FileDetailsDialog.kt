@@ -8,6 +8,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -140,7 +142,7 @@ fun FileDetailsDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (isDir) Icons.Default.Folder else Icons.Default.InsertDriveFile,
+                            imageVector = if (isDir) Icons.Default.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
                             contentDescription = null,
                             tint = if (isDir) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(24.dp)
@@ -203,7 +205,7 @@ fun FileDetailsDialog(
 
                 val parentPath = remember(path) { File(path).parent ?: "/" }
                 DetailRow(
-                    icon = Icons.Outlined.DriveFileMove,
+                    icon = Icons.AutoMirrored.Outlined.DriveFileMove,
                     label = L.components.fileDetails.parentDirectory,
                     value = parentPath,
                     isMonospace = true

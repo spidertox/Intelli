@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -217,7 +218,7 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
             } else {
                 Step(2, C.step2)
                 OutlinedButton(onClick = { NetcapCert.openSecuritySettings(context) }) {
-                    Icon(Icons.Outlined.OpenInNew, null, Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(C.openSecurity)
                 }

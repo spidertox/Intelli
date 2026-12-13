@@ -71,7 +71,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -967,7 +967,7 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
+        PrimaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
             listOf(L.common.installed, L.claude.settings.discover, L.claude.settings.marketplaces).forEachIndexed { i, t ->
                 Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t, fontSize = 13.sp) })
             }

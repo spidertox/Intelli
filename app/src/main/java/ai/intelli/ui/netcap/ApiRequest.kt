@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.*
@@ -154,7 +155,7 @@ internal fun ApiRequestScreen(id: String?, parent: String?, prefill: JSONObject?
                 contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.padding(end = 2.dp)
             ) {
                 if (sending) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                else Icon(Icons.Outlined.Send, null, Modifier.size(16.dp))
+                else Icon(Icons.AutoMirrored.Outlined.Send, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(L.netcap.api.send)
             }
@@ -184,7 +185,7 @@ internal fun ApiRequestScreen(id: String?, parent: String?, prefill: JSONObject?
         }
         if (!loaded) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Column }
         UrlBar(d)
-        ScrollableTabRow(
+        PrimaryScrollableTabRow(
             selectedTabIndex = pager.currentPage, edgePadding = 8.dp, containerColor = Color.Transparent, contentColor = AppColors.primary,
             divider = { HorizontalDivider(color = AppColors.border) }
         ) {
@@ -594,7 +595,7 @@ private fun ApiResponseTab(r: ApiClient.SendResult?, sending: Boolean) {
     val host = LocalNetHost.current
     if (r == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (sending) CircularProgressIndicator() else EmptyState(Icons.Outlined.Send, L.netcap.api.sendToSee)
+            if (sending) CircularProgressIndicator() else EmptyState(Icons.AutoMirrored.Outlined.Send, L.netcap.api.sendToSee)
         }
         return
     }

@@ -17,7 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.HeadsetMic
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -113,7 +113,7 @@ fun AgyVoiceTranscriptSheet(record: VoiceChatRecord, onDismiss: () -> Unit) {
                         l.isHandoff -> Row(
                             Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.ArrowForward, null, tint = subtle, modifier = Modifier.size(13.dp))
+                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = subtle, modifier = Modifier.size(13.dp))
                             Spacer(Modifier.width(5.dp))
                             Text(L.voice.agyVoiceTranscript.sentToTheAgentValue((time?.let { " · $it" } ?: "")), fontSize = 11.5.sp, color = subtle)
                         }

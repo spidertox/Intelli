@@ -53,8 +53,8 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -291,7 +291,7 @@ private fun CallContent(st: AgyVoiceCall.State, agentWorking: Boolean, onOpenAgy
             if (st.phase != Phase.FAILED) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     RoundControl(if (st.muted) Icons.Rounded.MicOff else Icons.Rounded.Mic, if (st.muted) L.common.unmute else L.common.mute, active = st.muted) { AgyVoiceCall.toggleMute() }
-                    RoundControl(if (st.speaker) Icons.Rounded.VolumeUp else Icons.Rounded.Hearing, if (st.speaker) L.voice.agyVoiceCallUi.speaker else L.voice.agyVoiceCallUi.earpiece, active = st.speaker, toggledOn = st.speaker, a11yLabel = L.voice.agyVoiceCallUi.speaker) { AgyVoiceCall.toggleSpeaker() }
+                    RoundControl(if (st.speaker) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.Hearing, if (st.speaker) L.voice.agyVoiceCallUi.speaker else L.voice.agyVoiceCallUi.earpiece, active = st.speaker, toggledOn = st.speaker, a11yLabel = L.voice.agyVoiceCallUi.speaker) { AgyVoiceCall.toggleSpeaker() }
                     RoundControl(if (captionsOn) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionDisabled, L.voice.agyVoiceCallUi.captions, active = captionsOn, toggledOn = captionsOn) {
                         AgyVoicePreferences.setCaptions(!captionsOn)
                     }
@@ -640,7 +640,7 @@ private fun VoicePanel(callVoice: String, callLanguage: String, inCall: Boolean,
                                     Text(v.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
                                     when {
                                         sampleLoading == v.name || samplePlaying == v.name ->
-                                            Icon(Icons.Rounded.VolumeUp, L.voice.agyVoiceCallUi.playing, tint = rgb(v.glint), modifier = Modifier.size(15.dp))
+                                            Icon(Icons.AutoMirrored.Rounded.VolumeUp, L.voice.agyVoiceCallUi.playing, tint = rgb(v.glint), modifier = Modifier.size(15.dp))
                                         inUse -> Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(15.dp)) // "In use now" below says it
                                     }
                                 }
@@ -1005,7 +1005,7 @@ fun AgyVoiceFloatingPanel(
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         RoundControl(if (st.muted) Icons.Rounded.MicOff else Icons.Rounded.Mic, if (st.muted) L.common.unmute else L.common.mute, active = st.muted) { AgyVoiceCall.toggleMute() }
-                        RoundControl(if (st.speaker) Icons.Rounded.VolumeUp else Icons.Rounded.Hearing, if (st.speaker) L.voice.agyVoiceCallUi.speaker else L.voice.agyVoiceCallUi.earpiece, active = st.speaker, toggledOn = st.speaker, a11yLabel = L.voice.agyVoiceCallUi.speaker) { AgyVoiceCall.toggleSpeaker() }
+                        RoundControl(if (st.speaker) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.Hearing, if (st.speaker) L.voice.agyVoiceCallUi.speaker else L.voice.agyVoiceCallUi.earpiece, active = st.speaker, toggledOn = st.speaker, a11yLabel = L.voice.agyVoiceCallUi.speaker) { AgyVoiceCall.toggleSpeaker() }
                         RoundControl(if (captionsOn) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionDisabled, L.voice.agyVoiceCallUi.captions, active = captionsOn, toggledOn = captionsOn) {
                             AgyVoicePreferences.setCaptions(!captionsOn)
                         }

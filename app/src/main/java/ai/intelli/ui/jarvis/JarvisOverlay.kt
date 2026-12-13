@@ -35,7 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PauseCircle
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Tune
@@ -527,7 +527,7 @@ private fun ActionButtons(phase: Phase, holding: Boolean, auto: Boolean, quiet: 
             Phase.LISTENING -> {
                 PillButton(L.common.cancel, Icons.Filled.Close, Danger, big) { JarvisController.cancelCapture() }
                 if (!holding && auto) PillButton(L.jarvis.overlay.wait, Icons.Filled.PauseCircle, Amber, big) { JarvisController.holdListening() }
-                PillButton(L.common.send, Icons.Filled.Send, Cyan, big, filled = true) { JarvisController.finishListening() }
+                PillButton(L.common.send, Icons.AutoMirrored.Filled.Send, Cyan, big, filled = true) { JarvisController.finishListening() }
             }
             Phase.SPEAKING -> {
                 if (quiet) PillButton("OK", Icons.Filled.Check, Green, big) { JarvisController.silence() }

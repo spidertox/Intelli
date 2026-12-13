@@ -2,7 +2,9 @@ package ai.intelli.data.files
 
 import android.webkit.MimeTypeMap
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.TextSnippet
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -116,7 +118,7 @@ object FileKinds {
             "js", "mjs", "cjs", "jsx", "ts", "tsx" -> Icons.Outlined.Javascript
             else -> Icons.Outlined.Code
         }
-        FileKind.TEXT -> Icons.Outlined.Article
+        FileKind.TEXT -> Icons.AutoMirrored.Outlined.Article
         FileKind.MARKDOWN -> Icons.Outlined.Description
         FileKind.DATA -> Icons.Outlined.DataObject
         FileKind.IMAGE -> Icons.Outlined.Image
@@ -124,7 +126,7 @@ object FileKinds {
         FileKind.AUDIO -> Icons.Outlined.MusicNote
         FileKind.ARCHIVE -> Icons.Outlined.FolderZip
         FileKind.PDF -> Icons.Outlined.PictureAsPdf
-        FileKind.DOCUMENT -> Icons.Outlined.TextSnippet
+        FileKind.DOCUMENT -> Icons.AutoMirrored.Outlined.TextSnippet
         FileKind.APK -> Icons.Outlined.Android
         FileKind.FONT -> Icons.Outlined.FontDownload
         FileKind.BINARY -> Icons.AutoMirrored.Outlined.InsertDriveFile

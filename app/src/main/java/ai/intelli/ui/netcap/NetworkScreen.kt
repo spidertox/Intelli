@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -508,7 +509,7 @@ private fun TabsRow(tab: NetTab, onTab: (NetTab) -> Unit, paused: Int, rules: In
             val icon = when (t) {
                 NetTab.TRAFFIC -> Icons.Outlined.SwapVert
                 NetTab.PAUSED -> Icons.Outlined.PauseCircle
-                NetTab.RULES -> Icons.Outlined.Rule
+                NetTab.RULES -> Icons.AutoMirrored.Outlined.Rule
                 NetTab.SCRIPTS -> Icons.Outlined.Code
                 NetTab.APIS -> Icons.Outlined.Api
                 NetTab.TOOLS -> Icons.Outlined.Handyman

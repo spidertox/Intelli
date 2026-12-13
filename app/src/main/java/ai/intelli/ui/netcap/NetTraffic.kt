@@ -14,7 +14,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.*
@@ -123,7 +129,7 @@ private fun FilterBar() {
             leading = { Icon(Icons.Outlined.FilterList, null, tint = AppColors.textSecondary, modifier = Modifier.size(18.dp)) },
             trailing = {
                 Icon(
-                    Icons.Outlined.HelpOutline, L.netcap.ui.filterHelp, tint = AppColors.textSecondary,
+                    Icons.AutoMirrored.Outlined.HelpOutline, L.netcap.ui.filterHelp, tint = AppColors.textSecondary,
                     modifier = Modifier.padding(start = 6.dp).size(18.dp).clip(CircleShape).clickable { ui.showFilterHelp = true }
                 )
             },
@@ -151,7 +157,7 @@ private fun GroupMenu() {
     Box {
         IconButton(onClick = { open = true }) {
             Icon(
-                when (ui.group) { GroupMode.LIST -> Icons.Outlined.ViewList; GroupMode.HOST -> Icons.Outlined.Dns; GroupMode.APP -> Icons.Outlined.Apps },
+                when (ui.group) { GroupMode.LIST -> Icons.AutoMirrored.Outlined.ViewList; GroupMode.HOST -> Icons.Outlined.Dns; GroupMode.APP -> Icons.Outlined.Apps },
                 L.netcap.ui.viewAs, tint = AppColors.onBackground
             )
         }
@@ -556,7 +562,7 @@ internal fun RowActionsSheet(r: NetRow, onDismiss: () -> Unit) {
                     Text(text, color = color, fontSize = 14.5.sp)
                 }
             }
-            item(Icons.Outlined.OpenInNew, L.common.open) { host.navigate(NetDest.Detail(r.id)) }
+            item(Icons.AutoMirrored.Outlined.OpenInNew, L.common.open) { host.navigate(NetDest.Detail(r.id)) }
             item(Icons.Outlined.Replay, L.netcap.ui.resend, enabled = http) {
                 val res = NetcapApi.post("/v1/ui/send", JSONObject().put("from", "f${r.id}"))
                 sentToast(res)
@@ -566,7 +572,7 @@ internal fun RowActionsSheet(r: NetRow, onDismiss: () -> Unit) {
             item(if (r.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (r.pinned) L.netcap.ui.unpin else L.netcap.ui.pin) {
                 NetStore.mark(listOf(r.id), pinned = !r.pinned)
             }
-            item(Icons.Outlined.StickyNote2, L.netcap.ui.note, close = false) { note = true }
+            item(Icons.AutoMirrored.Outlined.StickyNote2, L.netcap.ui.note, close = false) { note = true }
             HorizontalDivider(color = AppColors.border)
             item(Icons.Outlined.Link, L.netcap.ui.copyUrl) { copyText(context, "URL", r.url) }
             // the request as a command, every header and the body as sent (a big body is read from a file)
@@ -580,8 +586,8 @@ internal fun RowActionsSheet(r: NetRow, onDismiss: () -> Unit) {
             HorizontalDivider(color = AppColors.border)
             item(Icons.Outlined.PauseCircle, L.netcap.ui.breakHere, enabled = http) { host.navigate(NetDest.RuleEdit(ruleFrom(r, "breakpoint"))) }
             item(Icons.Outlined.TheaterComedy, L.netcap.ui.mockThis, enabled = http) { host.navigate(NetDest.RuleEdit(ruleFrom(r, "mock"))) }
-            item(Icons.Outlined.DriveFileMove, L.netcap.ui.mapLocal, enabled = http) { host.navigate(NetDest.RuleEdit(ruleFrom(r, "map_local"))) }
-            item(Icons.Outlined.AltRoute, L.netcap.ui.mapRemote, enabled = http) { host.navigate(NetDest.RuleEdit(ruleFrom(r, "map_remote"))) }
+            item(Icons.AutoMirrored.Outlined.DriveFileMove, L.netcap.ui.mapLocal, enabled = http) { host.navigate(NetDest.RuleEdit(ruleFrom(r, "map_local"))) }
+            item(Icons.AutoMirrored.Outlined.AltRoute, L.netcap.ui.mapRemote, enabled = http) { host.navigate(NetDest.RuleEdit(ruleFrom(r, "map_remote"))) }
             item(Icons.Outlined.AutoFixHigh, L.netcap.ui.rewriteThis, enabled = http) { host.navigate(NetDest.RuleEdit(ruleFrom(r, "rewrite"))) }
             item(Icons.Outlined.Block, L.netcap.ui.blockHost(r.host), color = AppColors.danger) {
                 NetcapApi.post("/v1/ui/rules", JSONObject().put("rule", JSONObject().put("name", L.netcap.ui.blockHost(r.host))
