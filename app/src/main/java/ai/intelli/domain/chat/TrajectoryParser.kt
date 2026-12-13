@@ -17,6 +17,9 @@ import ai.intelli.i18n.L
 object TrajectoryParser {
     private const val TAG = "TrajectoryParser"
 
+    private fun firstNonBlank(vararg values: String?): String =
+        values.firstOrNull { !it.isNullOrBlank() } ?: ""
+
     fun normalizeToolName(name: String): String = when (name.lowercase().trim()) {
         "web_search", "search_web", "search" -> "web_search"
         "read_url", "read_url_content", "web_reader" -> "read_url"
@@ -281,7 +284,7 @@ object TrajectoryParser {
             reqInteraction?.has("mcp") == true || step.has("mcpTool") || step.has("callMcpTool") || stepType.contains("MCP") ||
                 reqInteraction?.optString("type")?.contains("MCP", ignoreCase = true) == true -> "mcp"
             perm != null || reqInteraction?.has("permission") == true -> "permission"
-            reqInteraction?.has("approvalInteraction") == true || (step.has("generic") && perm == null) -> "approvalInteraction"
+            reqInteraction?.has("approvalInteraction") == true || step.has("generic") -> "approvalInteraction"
             reqInteraction?.has("readUrlContent") == true || step.has("readUrlContent") -> "readUrlContent"
             reqInteraction?.has("browserAction") == true -> "browserAction"
             else -> "permission"
@@ -388,14 +391,20 @@ object TrajectoryParser {
                     ?: step.optJSONObject("callMcpTool")
                     ?: step.optJSONObject("mcp")
                     ?: reqInteraction?.optJSONObject("mcp")
-                val sName = mcp?.optString("serverName", "")?.ifBlank {
-                    tcArgs?.optString("ServerName", tcArgs.optString("serverName", genericArgs?.optString("ServerName", ""))) ?: ""
-                } ?: ""
-                val tName = mcp?.optJSONObject("toolCall")?.optString("name", "")?.ifBlank {
-                    mcp?.optString("toolName", mcp?.optString("name", ""))
-                }?.ifBlank {
-                    tcArgs?.optString("ToolName", tcArgs.optString("toolName", genericArgs?.optString("ToolName", ""))) ?: ""
-                } ?: ""
+                val sName = firstNonBlank(
+                    mcp?.optString("serverName", ""),
+                    tcArgs?.optString("ServerName", ""),
+                    tcArgs?.optString("serverName", ""),
+                    genericArgs?.optString("ServerName", "")
+                )
+                val tName = firstNonBlank(
+                    mcp?.optJSONObject("toolCall")?.optString("name", ""),
+                    mcp?.optString("toolName", ""),
+                    mcp?.optString("name", ""),
+                    tcArgs?.optString("ToolName", ""),
+                    tcArgs?.optString("toolName", ""),
+                    genericArgs?.optString("ToolName", "")
+                )
                 val cmdDisplay = if (sName.isNotBlank() && tName.isNotBlank()) "$sName / $tName"
                     else if (tName.isNotBlank()) tName
                     else toolSummary.ifBlank { "MCP Tool" }
@@ -540,7 +549,7 @@ object TrajectoryParser {
                 ?: mcp.optJSONObject("args")
             val argsJsonStr = tcObj?.optString("argumentsJson", "")?.takeIf { it.isNotBlank() }
                 ?: tcObj?.optString("argsJson", "")?.takeIf { it.isNotBlank() }
-                ?: mcp.optString("argumentsJson", "")?.takeIf { it.isNotBlank() }
+                ?: mcp.optString("argumentsJson", "").takeIf { it.isNotBlank() }
 
             val parsedArgsObj = argsObj ?: if (!argsJsonStr.isNullOrBlank()) {
                 try { JSONObject(argsJsonStr) } catch (_: Exception) { null }
@@ -825,7 +834,7 @@ object TrajectoryParser {
         val stepType = step.optString("type", "")
         val isErrorStep = errObj != null || plannerErr != null || stepType.contains("ERROR", ignoreCase = true)
 
-        if (!isErrorStep && errObj == null && plannerErr == null) {
+        if (!isErrorStep) {
             return null
         }
 

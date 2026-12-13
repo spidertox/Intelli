@@ -318,7 +318,7 @@ internal object HubProtoJson {
                         ScalarType.INT64, ScalarType.UINT64 -> { tag(out, fieldTag, VARINT); varint(out, v) }
                         ScalarType.SINT64 -> { tag(out, fieldTag, VARINT); varint(out, (v shl 1) xor (v shr 63)) }
                         ScalarType.FIXED64, ScalarType.SFIXED64 -> { tag(out, fieldTag, FIXED64); out.writeLongLe(v) }
-                        else -> return false
+                        ScalarType.BOOL, ScalarType.FLOAT, ScalarType.DOUBLE, ScalarType.STRING, ScalarType.BYTES -> return false
                     }
                 }
             }
@@ -419,7 +419,8 @@ internal object HubProtoJson {
                             firstEntry = false
                             string(key?.let { mapKeyText(f.mapKey, it) } ?: defaultMapKey(f.mapKey))
                             sb.append(':')
-                            if (value == null) defaultValue(f.value) else value(f.value, value!!)
+                            val v = value
+                            if (v == null) defaultValue(f.value) else value(f.value, v)
                         }
                         sb.append('}')
                     }

@@ -842,7 +842,7 @@ object ChrootManager {
                 when (behavior) {
                     ChrootExitBehavior.STOP_BRIDGE -> stopBridge(context)
                     ChrootExitBehavior.STOP_ALL -> stop(context)
-                    else -> Unit
+                    ChrootExitBehavior.KEEP_RUNNING -> Unit
                 }
             }
         }

@@ -945,7 +945,7 @@ fun ClaudeProvider.limitsOf(model: ClaudeProviderModel?): ClaudeModelLimits = Cl
     maxOutput = model?.max_output_tokens?.takeIf { it > 0 } ?: default_max_output,
     thinkingBudget = when (model?.thinking_mode) {
         "off" -> 0
-        "budget" -> model?.thinking_budget ?: 0
+        "budget" -> model.thinking_budget
         else -> thinking_budget
     }
 )

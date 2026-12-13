@@ -7651,9 +7651,9 @@ private fun CommandsSubScreen(
     }
 
     val activeAutoExec = globalSecuritySettings.autoExecutionPolicy
-    val activeFileAccess = globalSecuritySettings?.nonWorkspaceFileAccessPolicy ?: "AGENT_SETTING_POLICY_ASK"
-    val activeArtifactReview = globalSecuritySettings?.artifactReviewMode ?: "ARTIFACT_REVIEW_MODE_ALWAYS"
-    val activeSandbox = globalSecuritySettings?.enableTerminalSandbox ?: commandSandboxEnabled
+    val activeFileAccess = globalSecuritySettings.nonWorkspaceFileAccessPolicy ?: "AGENT_SETTING_POLICY_ASK"
+    val activeArtifactReview = globalSecuritySettings.artifactReviewMode ?: "ARTIFACT_REVIEW_MODE_ALWAYS"
+    val activeSandbox = globalSecuritySettings.enableTerminalSandbox ?: commandSandboxEnabled
 
     val isDefaultMode = activeAutoExec.contains("OFF", ignoreCase = true) && activeFileAccess.contains("ASK", ignoreCase = true)
     val isMachineMode = activeAutoExec.contains("OFF", ignoreCase = true) && activeFileAccess.contains("ALLOW", ignoreCase = true)

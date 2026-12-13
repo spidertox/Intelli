@@ -169,14 +169,14 @@ object ReaWebBridge {
                 path == "/json/version" -> {
                     activity("GET /json/version")
                     val version = JSONObject(String(upstreamGet("/json/version", host), Charsets.UTF_8))
-                    val first = runBlocking { browserTargets() }.keys.firstOrNull() ?: "none"
+                    val first = browserTargetsBlocking().keys.firstOrNull() ?: "none"
                     version.put("webSocketDebuggerUrl", "ws://$host/devtools/page/$first")
                     respond(out, 200, version)
                 }
                 path == "/json" || path == "/json/list" -> {
                     activity("GET /json/list")
                     val all = JSONArray(String(upstreamGet("/json/list", host), Charsets.UTF_8))
-                    val allowed = runBlocking { browserTargets() }.keys
+                    val allowed = browserTargetsBlocking().keys
                     val list = JSONArray()
                     for (i in 0 until all.length()) {
                         val t = all.optJSONObject(i) ?: continue
@@ -274,6 +274,9 @@ object ReaWebBridge {
 
     // ---------------- tabs ----------------
 
+    private fun browserTargetsBlocking(): Map<String, BrowserTabSession> =
+        runBlocking { withTimeoutOrNull(20_000L) { browserTargets() }.orEmpty() }
+
     /** DevTools target id → browser tab, for every tab with a live WebView (Google sign-in pages are left out). */
     private suspend fun browserTargets(): Map<String, BrowserTabSession> {
         val manager = BrowserSessionManager.instance
@@ -355,7 +358,7 @@ object ReaWebBridge {
 
     /** REA's WebSocket to one browser tab, forwarded frame by frame to the WebView's page socket. */
     private fun pipePage(client: Socket, request: Request, targetId: String) {
-        val tab = runBlocking { browserTargets() }[targetId]
+        val tab = browserTargetsBlocking()[targetId]
         val out = client.getOutputStream()
         if (tab == null) {
             respond(out, 403, JSONObject().put("error", "Not a browser tab: only Intelli's browser tabs are shown to REA."))

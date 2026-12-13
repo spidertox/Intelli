@@ -9803,7 +9803,10 @@
     "browser.screen.countTrackersBlockedOnThisTab": {
       "one": "{count} tracker blocked on this tab",
       "other": "{count} trackers blocked on this tab"
-    }
+    },
+    "cloud.preview.gatewayTimeout": "Gateway Timeout",
+    "cloud.preview.timedOutWaitingForPortTargetport": "Timed out waiting for port {targetPort} in the cloud VM",
+    "cloud.preview.requestTimedOutAfter25Seconds": "Request timed out after 25 seconds."
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

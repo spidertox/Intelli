@@ -492,14 +492,13 @@ class TrajectoryEngine {
         if (effectiveError != null && isTargetInActiveTurn) {
             val existingStep = activeStepsMap[targetIdx]
             if (existingStep != null && (existingStep.error_message?.error.realError() != null || existingStep.error.realError() != null)) {
-                val curErr = existingStep.error_message?.error ?: existingStep.error
-                val baseErr = curErr ?: effectiveError
+                val baseErr = existingStep.error_message?.error ?: existingStep.error ?: effectiveError
                 val enrichedErr = baseErr.copy(
-                    full_error = if (curErr?.full_error.isNullOrBlank()) effectiveError.full_error else curErr?.full_error ?: "",
-                    short_error = if (curErr?.short_error.isNullOrBlank()) effectiveError.short_error else curErr?.short_error ?: "",
-                    user_error_message = if (curErr?.user_error_message.isNullOrBlank()) effectiveError.user_error_message else curErr?.user_error_message ?: "",
-                    error_code = curErr?.error_code ?: effectiveError.error_code,
-                    error_id = if (curErr?.error_id.isNullOrBlank()) effectiveError.error_id else curErr?.error_id ?: ""
+                    full_error = baseErr.full_error.ifBlank { effectiveError.full_error },
+                    short_error = baseErr.short_error.ifBlank { effectiveError.short_error },
+                    user_error_message = baseErr.user_error_message.ifBlank { effectiveError.user_error_message },
+                    error_code = baseErr.error_code ?: effectiveError.error_code,
+                    error_id = baseErr.error_id.ifBlank { effectiveError.error_id }
                 )
                 activeStepsMap[targetIdx] = existingStep.copy(
                     error_message = CortexStepErrorMessage(error = enrichedErr, should_show_user = true),
@@ -864,7 +863,7 @@ class TrajectoryEngine {
             if (tool.name == "subagent" && tool.linkedConversationId != null) {
                 val reply = taskResults["chat:" + tool.linkedConversationId] ?: return@map b
                 changed = true
-                return@map (b as TurnBlock.Tool).copy(toolCall = tool.copy(output = tool.output + "\n\n" + L.chat.trajectoryEngine.subagentReplyHeader + "\n" + reply))
+                return@map b.copy(toolCall = tool.copy(output = tool.output + "\n\n" + L.chat.trajectoryEngine.subagentReplyHeader + "\n" + reply))
             }
             if (tool.toolType != ToolType.BASH) return@map b
             // the "moved to the background" note is the card's first line (see extractToolCallFromStep): only the start
@@ -875,7 +874,7 @@ class TrajectoryEngine {
             if (head != L.chat.trajectoryEngine.movedToBackground(taskId)) return@map b
             val result = taskResults[taskId] ?: return@map b
             changed = true
-            (b as TurnBlock.Tool).copy(toolCall = tool.copy(
+            b.copy(toolCall = tool.copy(
                 output = tool.output + "\n\n" + L.chat.trajectoryEngine.backgroundTaskResult + "\n" + result,
                 exitCode = tool.exitCode ?: GENERIC_EXIT_CODE.find(result.take(300))?.groupValues?.get(1)?.toIntOrNull()
             ))
@@ -1788,7 +1787,7 @@ class TrajectoryEngine {
                 // the picture is kept as a file (the card shows file:// images); a data uri only if it cannot be stored
                 output = when {
                     inlineBytes != null && inlineBytes.size > 0 -> {
-                        val mime = genImg?.generated_media?.mime_type?.takeIf { it.isNotBlank() } ?: "image/png"
+                        val mime = genImg.generated_media.mime_type.takeIf { it.isNotBlank() } ?: "image/png"
                         ai.intelli.data.media.InlineMediaStore.fileForBytes(inlineBytes.toByteArray(), mime)
                             ?.let { "file://${it.absolutePath}" }
                             ?: "data:$mime;base64,${inlineBytes.base64()}"

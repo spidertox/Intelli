@@ -375,6 +375,29 @@ data class NetFlow(
     val res: NetBodyInfo
 ) {
     companion object {
+        private fun isJsonNull(v: Any?): Boolean =
+            v == null || (JSONObject.NULL?.let { it == v } == true)
+
+        internal fun sanitizeTlsEntries(entries: Iterable<Pair<String, Any?>>): Map<String, String> = buildMap {
+            for ((k, v) in entries) {
+                if (isJsonNull(v)) continue
+                val rendered = when (v) {
+                    is JSONArray -> v.strings().joinToString(", ")
+                    is Iterable<*> -> v.filterNotNull().joinToString(", ")
+                    else -> v.toString()
+                }
+                put(k, rendered)
+            }
+        }
+
+        internal fun parseTlsInfo(tls: JSONObject?): Map<String, String> {
+            val keys = tls?.keys() ?: return emptyMap()
+            val entries = buildList {
+                keys.forEach { k -> add(k to tls.opt(k)) }
+            }
+            return sanitizeTlsEntries(entries)
+        }
+
         fun parse(o: JSONObject): NetFlow {
             val f = o.optJSONObject("flow") ?: JSONObject()
             val rowJson = JSONObject(f.toString()).apply {
@@ -396,12 +419,7 @@ data class NetFlow(
                 reqTrailers = parseHeaders(f.optJSONArray("req_trailers")),
                 resTrailers = parseHeaders(f.optJSONArray("res_trailers")),
                 timings = buildMap { t?.keys()?.forEach { k -> put(k, t.optDouble(k, 0.0)) } },
-                tlsInfo = buildMap {
-                    tls?.keys()?.forEach { k ->
-                        val v = tls.opt(k)
-                        put(k, if (v is JSONArray) v.strings().joinToString(", ") else v.toString())
-                    }
-                },
+                tlsInfo = parseTlsInfo(tls),
                 endTime = f.optString("end"),
                 startTime = f.optString("start"),
                 endpoint = f.optString("endpoint"),

@@ -107,14 +107,15 @@ private class WsUnaryCall<S : Any, R : Any>(
 
                 override fun onEnd(statusCode: Int, errorCode: String?, errorMessage: String?) {
                     val status = HubWebSocket.statusOf(statusCode, errorCode)
+                    val err = decodeError
                     when {
                         status != GrpcStatus.OK -> {
                             socket.inspectorEnd(id, startedAt, statusCode, status, errorMessage ?: "HTTP $statusCode")
                             result.completeExceptionally(error(socket, statusCode, errorCode, errorMessage))
                         }
-                        decodeError != null -> {
-                            socket.inspectorEnd(id, startedAt, statusCode, GrpcStatus.INTERNAL, decodeError?.message)
-                            result.completeExceptionally(GrpcException(GrpcStatus.INTERNAL, "unreadable reply from the hub: ${decodeError?.message}", null, socket.url))
+                        err != null -> {
+                            socket.inspectorEnd(id, startedAt, statusCode, GrpcStatus.INTERNAL, err.message)
+                            result.completeExceptionally(GrpcException(GrpcStatus.INTERNAL, "unreadable reply from the hub: ${err.message}", null, socket.url))
                         }
                         else -> {
                             socket.inspectorEnd(id, startedAt, statusCode, GrpcStatus.OK, null)

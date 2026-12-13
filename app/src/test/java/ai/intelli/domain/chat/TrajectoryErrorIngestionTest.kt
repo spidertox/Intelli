@@ -97,4 +97,59 @@ class TrajectoryErrorIngestionTest {
         assertEquals("Authentication Required", agentErr!!.title)
         assertTrue(agentErr.userMessage.contains("Please log in"))
     }
+
+    @Test
+    fun testExistingStepErrorKeepsNonBlankFieldsAndFillsMissing() {
+        val engine = TrajectoryEngine()
+        engine.reset("test-conv-enrich")
+
+        val steps = listOf(
+            Step(
+                type = CortexStepType.CORTEX_STEP_TYPE_USER_INPUT,
+                status = CortexStepStatus.CORTEX_STEP_STATUS_DONE,
+                user_input = CortexStepUserInput(query = "Run task")
+            ),
+            Step(
+                type = CortexStepType.CORTEX_STEP_TYPE_ERROR_MESSAGE,
+                status = CortexStepStatus.CORTEX_STEP_STATUS_DONE,
+                error_message = CortexStepErrorMessage(
+                    error = CortexErrorDetails(
+                        user_error_message = "Primary user error",
+                        short_error = "",
+                        full_error = "",
+                        error_code = 429,
+                        error_id = ""
+                    ),
+                    should_show_user = true
+                )
+            )
+        )
+
+        engine.ingestAgentStateUpdate(
+            AgentStateUpdate(
+                conversation_id = "test-conv-enrich",
+                status = CascadeRunStatus.CASCADE_RUN_STATUS_IDLE,
+                main_trajectory_update = TrajectoryUpdate(
+                    steps_update = StepsUpdate(indices = listOf(0, 1), steps = steps, total_length = 2),
+                    last_step_error = CortexErrorDetails(
+                        user_error_message = "Fallback user message",
+                        short_error = "Fallback short",
+                        full_error = "Detailed stack trace",
+                        error_code = 500,
+                        error_id = "err-fallback"
+                    )
+                )
+            )
+        )
+
+        val msgs = engine.toChatMessages("test-conv-enrich")
+        val asstMsg = msgs.firstOrNull { it.role == MessageRole.ASSISTANT }
+        assertNotNull(asstMsg)
+        val agentErr = parseMarkdownBlocks(asstMsg!!.content).filterIsInstance<MarkdownBlock.AgentError>().firstOrNull()
+        assertNotNull(agentErr)
+        assertEquals("Primary user error", agentErr!!.userMessage)
+        assertEquals("Fallback short", agentErr.shortError)
+        assertEquals("Detailed stack trace", agentErr.fullError)
+        assertEquals(429, agentErr.errorCode)
+    }
 }

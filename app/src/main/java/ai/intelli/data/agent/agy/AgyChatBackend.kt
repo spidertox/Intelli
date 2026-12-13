@@ -223,7 +223,7 @@ class AgyChatBackend(
             val conv = _currentConversation.value?.takeIf { it.agent == AgentKind.AGY }
             val known = conv != null && (knownDaemonCascadeIds.contains(conv.id) || _conversations.value.any { it.id == conv.id })
             ai.intelli.data.remote.SlashCommandsCache.Request(
-                cascadeId = if (known) conv!!.id else "",
+                cascadeId = if (known) conv.id else "",
                 workspaceUri = conv?.workspaceUri.orEmpty(),
                 modelEnum = ai.intelli.data.remote.AgyHubClient.resolveModelEnum(_selectedModelId.value)
             )

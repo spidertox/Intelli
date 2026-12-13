@@ -344,7 +344,7 @@ object CrossAgentHandoff {
                 MessageRole.USER -> renderUserTurn(rawIdx + 1, msg)
                 MessageRole.SUMMARY -> renderSummaryTurn(rawIdx + 1, msg)
                 MessageRole.ASSISTANT -> renderAssistantTurn(rawIdx + 1, msg, budget)
-                else -> null
+                MessageRole.SYSTEM, MessageRole.TOOL -> null
             } ?: return@forEachIndexed
             out.add(
                 HistoricalItem(

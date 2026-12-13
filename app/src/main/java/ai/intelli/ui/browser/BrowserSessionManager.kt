@@ -347,7 +347,8 @@ class BrowserSessionManager private constructor() {
          */
         fun injectDesktopSpoofing(view: WebView?, url: String? = view?.url) {
             if (BrowserIdentity.isGoogleSignInUrl(url)) return
-            val fullVersion = BrowserIdentity.chromeFullVersion(WebSettings.getDefaultUserAgent(view?.context ?: return))
+            val targetView = view ?: return
+            val fullVersion = BrowserIdentity.chromeFullVersion(WebSettings.getDefaultUserAgent(targetView.context))
             val majorVersion = fullVersion.substringBefore('.')
             // With native client hints, navigator.userAgentData is already the desktop Chrome one
             val spoofUserAgentData = !BrowserIdentity.canSetClientHints()
@@ -441,7 +442,7 @@ class BrowserSessionManager private constructor() {
             })();
             """.trimIndent()
             try {
-                view?.evaluateJavascript(js, null)
+                targetView.evaluateJavascript(js, null)
             } catch (_: Exception) {}
         }
 

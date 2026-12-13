@@ -1447,8 +1447,8 @@ class ClaudeChatBackend(
                 }
                 lastSeq = seq
                 val data = frame.data
-                val isReply = data?.get("type")?.jsonPrimitive?.contentOrNull == "control_response"
-                if (isReply) deliverReply(data!!)
+                val isReply = data != null && data["type"]?.jsonPrimitive?.contentOrNull == "control_response"
+                if (isReply) deliverReply(data)
                 val type = if (data != null && !isReply) transcript.applyLive(data) else ""
                 // a queued message was delivered (its replay, or command_lifecycle started / completed / cancelled)
                 when (type) {

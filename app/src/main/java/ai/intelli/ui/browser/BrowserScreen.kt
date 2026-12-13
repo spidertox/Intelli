@@ -550,7 +550,7 @@ fun BrowserScreen(
                                         if (showHostOnly) {
                                             // Resting state shows just the site, like a modern browser; the full URL appears on tap
                                             Text(
-                                                text = browserDisplayHost(activeTab?.url.orEmpty()),
+                                                text = browserDisplayHost(activeTab.url),
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 fontSize = 14.5.sp,
                                                 fontWeight = FontWeight.Medium,
@@ -581,14 +581,14 @@ fun BrowserScreen(
                                     )
                                 }
                             } else if (hasActivePage) {
-                                val loading = activeTab?.isLoading == true
+                                val loading = activeTab.isLoading
                                 BrowserBarIconButton(
                                     icon = if (loading) Icons.Rounded.Close else Icons.Rounded.Refresh,
                                     contentDescription = if (loading) L.common.stop else L.common.reload,
                                     onClick = {
-                                        if (activeTab?.isLoading == true) {
+                                        if (activeTab.isLoading) {
                                             activeTab.stopLoading(sessionManager.getMainHandler())
-                                        } else if (activeTab != null) {
+                                        } else {
                                             sessionManager.reloadTab(activeTab.id)
                                         }
                                     },
@@ -2783,7 +2783,7 @@ fun BrowserDiagnosticOverlay(
 
     val description = when {
         isStalled -> L.browser.screen.thePageIsTakingUnusuallyLong
-        !lastErr?.description.isNullOrBlank() -> lastErr?.description ?: L.browser.screen.anUnexpectedNetworkOrConnectionError
+        !lastErr?.description.isNullOrBlank() -> lastErr.description
         else -> L.browser.screen.couldNotConnectToTheServer
     }
 

@@ -68,4 +68,23 @@ class ClaudeP4Test {
         assertEquals("a.kt (lines 40-41)", tools["rd"]!!.command)
         assertTrue(tools["bg"]!!.output, tools["bg"]!!.output.endsWith("── Result when the task ended ──\nBackground command \"sleep\" completed (exit code 0)"))
     }
+
+    @Test
+    fun limitsOfRespectsOffBudgetAndInheritedModes() {
+        val provider = ClaudeProvider(
+            default_context = 128_000L,
+            default_max_output = 8_192L,
+            thinking_budget = 4_096,
+            models = listOf(
+                ClaudeProviderModel(id = "off-model", thinking_mode = "off", thinking_budget = 999),
+                ClaudeProviderModel(id = "budget-model", context_length = 200_000L, max_output_tokens = 16_384L, thinking_mode = "budget", thinking_budget = 10_000),
+                ClaudeProviderModel(id = "inherit-model")
+            )
+        )
+
+        assertEquals(ClaudeModelLimits(128_000L, 8_192L, 0), provider.limitsOf("off-model"))
+        assertEquals(ClaudeModelLimits(200_000L, 16_384L, 10_000), provider.limitsOf("budget-model"))
+        assertEquals(ClaudeModelLimits(128_000L, 8_192L, 4_096), provider.limitsOf("inherit-model"))
+        assertEquals(ClaudeModelLimits(128_000L, 8_192L, 4_096), provider.limitsOf("missing-model"))
+    }
 }

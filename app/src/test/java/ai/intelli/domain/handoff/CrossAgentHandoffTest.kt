@@ -210,4 +210,29 @@ class CrossAgentHandoffTest {
         assertFalse(result.handoffBody.contains("<attached-files>"))
         assertTrue(result.handoffBody.contains("./gradlew test (failed, exit=1) -> Unresolved reference: foo"))
     }
+
+    @Test
+    fun skipsSystemAndToolRoleMessages() {
+        val messages = listOf(
+            ChatMessage(id = "s1", conversationId = "c1", role = MessageRole.SYSTEM, content = "hidden system prompt"),
+            ChatMessage(id = "t1", conversationId = "c1", role = MessageRole.TOOL, content = "raw tool blob"),
+            ChatMessage(id = "u1", conversationId = "c1", role = MessageRole.USER, content = "Keep this turn")
+        )
+
+        val result = CrossAgentHandoff.buildHandoff(
+            sourceAgent = AgentKind.CLAUDE,
+            targetAgent = AgentKind.CODEX,
+            conversationId = "c1",
+            conversationTitle = "Role filtering",
+            messages = messages,
+            followUpPrompt = "Next",
+            continuedPrefix = "Continued from Claude"
+        )
+
+        assertEquals(1, result.selectedTurns)
+        assertEquals(1, result.totalTurns)
+        assertTrue(result.handoffBody.contains("Keep this turn"))
+        assertFalse(result.handoffBody.contains("hidden system prompt"))
+        assertFalse(result.handoffBody.contains("raw tool blob"))
+    }
 }

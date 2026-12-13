@@ -161,7 +161,7 @@ class TermuxRelocationTest {
             log = w.run(true, "--unpack", debs[0].absolutePath, debs[1].absolutePath)
             assertEquals("ARGS: --unpack ${debs[0].absolutePath} ${debs[1].absolutePath}\n", log)
             // apt install ./mine.deb: a rewritten copy of the user's file, the file itself untouched
-            val mine = File(dir, "home/mine.deb").apply { parentFile.mkdirs(); writeText("y") }
+            val mine = File(dir, "home/mine.deb").apply { parentFile?.mkdirs(); writeText("y") }
             log = w.run(true, "--unpack", mine.absolutePath)
             assertEquals(true, log.contains("RELOCATE 1-mine.deb"))
             assertEquals(false, log.contains(mine.absolutePath))

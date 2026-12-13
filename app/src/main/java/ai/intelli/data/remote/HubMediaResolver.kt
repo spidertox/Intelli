@@ -373,10 +373,12 @@ object HubMediaResolver {
                         val ext = key.substringAfterLast('.', "jpg").lowercase()
                         val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "image/jpeg"
                         val bytes = try { Base64.decode(base64Data, Base64.DEFAULT) } catch (_: Exception) { null }
-                        val stored = bytes?.let { storeBytes(context, key, it, mime) }
-                        if (stored != null) {
-                            Log.d("ANTI_MEDIA", "HubMediaResolver: cached $rawUri (${bytes?.size} bytes)")
-                            return@withContext stored
+                        if (bytes != null) {
+                            val stored = storeBytes(context, key, bytes, mime)
+                            if (stored != null) {
+                                Log.d("ANTI_MEDIA", "HubMediaResolver: cached $rawUri (${bytes.size} bytes)")
+                                return@withContext stored
+                            }
                         }
                     }
                 }.onFailure { err ->

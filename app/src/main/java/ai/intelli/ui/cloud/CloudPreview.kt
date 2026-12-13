@@ -57,6 +57,7 @@ import ai.intelli.data.agent.agy.AgyCloud
 import ai.intelli.domain.model.ChatMessage
 import ai.intelli.theme.GeminiBlue
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import ai.intelli.i18n.L
 
 /** The address the preview page is served from; nothing goes to the internet for it (every request is intercepted). */
@@ -270,7 +271,19 @@ private class SandboxClient(private val conversationId: String, private val onLo
         // no conditional requests: a 304 cannot be handed to WebView from here
         val skip = setOf("host", "origin", "referer", "accept-encoding", "connection", "if-none-match", "if-modified-since")
         val headers = request.requestHeaders.filterKeys { it.lowercase() !in skip } + ("Accept-Encoding" to "identity")
-        val result = runBlocking { AgyCloud.fetchPort(conversationId, targetPort, path, request.method ?: "GET", headers) }
+        val result = runBlocking {
+            withTimeoutOrNull(25_000L) {
+                AgyCloud.fetchPort(conversationId, targetPort, path, request.method ?: "GET", headers)
+            }
+        }
+        if (result == null) {
+            return page(
+                504,
+                L.cloud.preview.timedOutWaitingForPortTargetport(targetPort),
+                L.cloud.preview.requestTimedOutAfter25Seconds,
+                request.isForMainFrame
+            )
+        }
         return result.fold(
             onSuccess = { r -> toResponse(r, request.isForMainFrame) },
             onFailure = { e -> page(502, L.cloud.preview.couldNotReachPortTargetportIn(targetPort), e.message ?: "", request.isForMainFrame) }
@@ -316,7 +329,7 @@ private class SandboxClient(private val conversationId: String, private val onLo
 
     private fun reason(code: Int) = when (code) {
         200 -> "OK"; 201 -> L.cloud.preview.created; 204 -> L.cloud.preview.noContent; 304 -> L.cloud.preview.notModified; 400 -> L.cloud.preview.badRequest; 401 -> L.cloud.preview.unauthorized
-        403 -> L.cloud.preview.forbidden; 404 -> L.cloud.preview.notFound; 500 -> L.cloud.preview.internalServerError; 502 -> L.cloud.preview.badGateway; else -> L.cloud.preview.status
+        403 -> L.cloud.preview.forbidden; 404 -> L.cloud.preview.notFound; 500 -> L.cloud.preview.internalServerError; 502 -> L.cloud.preview.badGateway; 504 -> L.cloud.preview.gatewayTimeout; else -> L.cloud.preview.status
     }
 
     // all of the app's WebViews share one renderer: a death left unhandled makes Chromium kill the whole app. The view

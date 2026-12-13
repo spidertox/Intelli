@@ -664,8 +664,9 @@ class AcpChatBackend(
                     put("type", "text")
                     put("text", text.ifBlank { "See attached media." })
                 })
-                atts.filter { it.isImage && !it.base64.isNullOrBlank() }.forEach { img ->
-                    val b64 = img.base64!!.substringAfter("base64,", img.base64!!)
+                atts.filter { it.isImage }.forEach { img ->
+                    val rawBase64 = img.base64?.takeIf { it.isNotBlank() } ?: return@forEach
+                    val b64 = rawBase64.substringAfter("base64,", rawBase64)
                     add(buildJsonObject {
                         put("type", "image")
                         put("mimeType", img.mimeType ?: "image/png")
