@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
+import ai.intelli.ui.components.rememberExpandedSheetState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -1262,7 +1263,7 @@ private fun BrowserMenuSheet(
     onClearBrowsingData: () -> Unit,
     onCloseBrowser: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     val scope = rememberCoroutineScope()
     val menuContext = LocalContext.current
     // Slide the sheet away first, then run the action
@@ -1572,7 +1573,7 @@ private fun BrowserContextMenuSheet(
     onShareLink: (String) -> Unit,
     onSaveImage: (String) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     val scope = rememberCoroutineScope()
     fun closeThen(action: () -> Unit) {
         scope.launch { sheetState.hide() }.invokeOnCompletion {

@@ -25,7 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import ai.intelli.ui.components.rememberExpandedSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -75,7 +75,7 @@ fun VoiceCallMarker(item: ChatFeedItem.VoiceCall, onOpen: () -> Unit) {
 @Composable
 fun AgyVoiceTranscriptSheet(record: VoiceChatRecord, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberExpandedSheetState()
     val subtle = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     val lines = remember(record) { record.lines.filter { it.isHandoff || it.text.isNotBlank() } }
     val subtitle = listOfNotNull(

@@ -196,6 +196,17 @@ fun rememberSheetStateFullUnderTalkBack(): SheetState {
 }
 
 /**
+ * A bottom sheet state that always opens straight to Expanded without a half-open anchor,
+ * using [rememberBottomSheetState] rather than deprecated `rememberModalBottomSheetState(skipPartiallyExpanded = true)`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberExpandedSheetState(): SheetState = rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+)
+
+/**
  * A native View shown through AndroidView (the terminal, the code editor): Compose's semantics don't reach inside it, so
  * while [hidden] (a drawer or panel drawn over it, or its screen hidden) it is taken out of TalkBack's reach here,
  * with everything inside it. Nothing is drawn differently.

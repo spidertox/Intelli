@@ -36,7 +36,7 @@ fun AttachmentSelectorBottomSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberExpandedSheetState(),
         containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp,
         dragHandle = { BottomSheetDefaults.DragHandle() },

@@ -38,6 +38,7 @@ import ai.intelli.data.files.*
 import kotlinx.coroutines.launch
 import ai.intelli.i18n.L
 import ai.intelli.ui.components.mergedIntoRow
+import ai.intelli.ui.components.rememberExpandedSheetState
 import ai.intelli.ui.components.toggleRowSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -72,7 +73,7 @@ internal fun PlacesSheet(
     onPick: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
             item { Text(L.files.explorerDialogs.places, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp)) }
             if (roots.isEmpty()) {
@@ -168,7 +169,7 @@ internal fun EntryActionsSheet(
     onDetails: () -> Unit,
     onDelete: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -286,7 +287,7 @@ internal fun OpenWithSheet(
     val options = remember(entry, ideAvailable, contentIsText, allowPreview) { openOptionsFor(entry, ideAvailable, contentIsText, allowPreview) }
     val ext = FileKinds.extOf(entry.name)
     var remember by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EntryIcon(entry, 44.dp, thumbnails = true)
@@ -535,7 +536,7 @@ internal fun DetailsSheet(entry: ExplorerEntry, onCopyPath: (String) -> Unit, on
     LaunchedEffect(entry.path, reload) {
         ExplorerSource.of(side).stat(entry.path).onSuccess { stat = it }.onFailure { error = it.message }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EntryIcon(entry, 56.dp, thumbnails = true, corner = 16.dp)
@@ -645,7 +646,7 @@ internal fun ArchiveSheet(entry: ExplorerEntry, onExtractHere: () -> Unit, onExt
     LaunchedEffect(entry.path) {
         ExplorerSource.of(side).archiveEntries(entry.path).onSuccess { entries = it.first; truncated = it.second }.onFailure { error = it.message }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EntryIcon(entry, 44.dp, thumbnails = false)

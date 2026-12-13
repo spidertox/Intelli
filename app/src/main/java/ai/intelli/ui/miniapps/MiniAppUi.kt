@@ -41,7 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import ai.intelli.ui.components.rememberExpandedSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -161,7 +161,7 @@ fun NativeDialogHost(d: NativeDialog) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActionSheet(title: String, items: List<NativeDialog.SheetItem>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
             if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             items.forEach { item ->
@@ -318,7 +318,7 @@ fun ConsoleSheet(appId: String, onEval: (String, (String) -> Unit) -> Unit, onDe
     var input by remember { mutableStateOf("") }
     val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
     LaunchedEffect(entries.size) { if (entries.isNotEmpty()) list.scrollToItem(entries.size - 1) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         Column(Modifier.navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(L.miniapps.miniAppUi.console, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -378,7 +378,7 @@ fun AppInfoSheet(app: MiniApp, onDismiss: () -> Unit, onClearData: () -> Unit) {
     var confirmOff by remember { mutableStateOf<String?>(null) }
     val states = remember(tick) { MiniAppPermissions.all(context, app) }
     val icon = remember(app) { MiniApps.iconBitmap(app, 160).asImageBitmap() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(icon, null, Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)))

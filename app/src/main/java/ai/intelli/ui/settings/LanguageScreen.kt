@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import ai.intelli.ui.components.rememberExpandedSheetState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -899,7 +900,7 @@ private fun LanguageDetailsSheet(
     val percent = if (total <= 0) 0 else (translated * 100L / total).toInt().coerceIn(0, 100)
     val complete = total > 0 && translated >= total
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),

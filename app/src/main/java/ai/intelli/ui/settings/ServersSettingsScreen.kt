@@ -433,7 +433,7 @@ internal fun ServersSubScreen(
         val list = remember(profileTick) { authPrefs.listProfiles(true) + authPrefs.listProfiles(false) }
         androidx.compose.material3.ModalBottomSheet(
             onDismissRequest = { showProfileMenu = false },
-            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = ai.intelli.ui.components.rememberExpandedSheetState(),
             containerColor = MaterialTheme.colorScheme.background,
             tonalElevation = 0.dp,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)

@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import ai.intelli.ui.components.rememberExpandedSheetState
 import ai.intelli.i18n.L
 
 /** What a restore puts back. */
@@ -112,7 +113,7 @@ fun CheckpointRestoreSheet(
             onFailure = { SheetState.Failed(it.message ?: L.checkpoint.restore.couldNotCompareTheFiles) }
         )
     }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     val accent = MaterialTheme.colorScheme.primary
     ModalBottomSheet(
         onDismissRequest = { if (state !is SheetState.Working) onDismiss() },

@@ -43,7 +43,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -391,7 +390,7 @@ private fun CrossAgentHandoffSheet(
     onDismiss: () -> Unit
 ) {
     val source = request.sourceConversation
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     var selectedTarget by remember(source.id, targets.map { it.agent }) {
         mutableStateOf(targets.firstOrNull()?.agent)
     }
