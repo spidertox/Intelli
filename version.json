@@ -1,11 +1,12 @@
 {
-  "version_code": 154,
-  "version_name": "2.0.9",
+  "version_code": 155,
+  "version_name": "2.0.10",
   "min_supported_version_code": 2,
   "changelog": [
-    "Fixed ACP Agents on Android: added bundled glibc loader wrapper in the ACP bridge, OpenCode (ACP) preset, updated Gemini CLI (--acp) & Qwen Code presets, and 1-tap npm/binary installers with terminal sign-in",
-    "Improved ACP Registry & diagnostics: removed 30-item cap, selected platform-matched Linux ARM64/x86_64 binaries instead of incompatible desktop npx wrappers, surfaced EBADPLATFORM / MCP-only warnings accurately, fixed slow probe hangs on crashed CLIs, and fixed unsaved acp-new-* 404s",
-    "Improved ACP empty-chat UX: replaced misleading 'Unable to load chat' errors on new ACP chats with actionable Install, Sign in in Terminal, and ACP Settings prompts"
+    "Chat composer & multi-agent UX: kept Stop reachable alongside Send/Queue while streaming, preserved drafts and attachments on rejected mid-turn sends (Local & ACP), added 1-tap Cross-Agent Handoff in the chat top bar, and added starter prompt chips on ready empty chats",
+    "Settings & Material 3 polish: added live Search & Filter in Main Settings, smoother emphasized section transitions, localized agent/theme dialog titles, and updated Material 3 sheets, primary tabs, dividers, and AutoMirrored icons",
+    "Built-in browser upgrades: optimized lifecycle/recomposition performance and added find-in-page, downloads, long-press tools, and privacy shields",
+    "Stability & reliability fixes: added ANR timeout guards, fixed TLS null parsing and idle sync error reporting"
   ],
   "is_critical": false
 }
