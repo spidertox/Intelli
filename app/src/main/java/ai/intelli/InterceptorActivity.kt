@@ -98,6 +98,9 @@ class InterceptorActivity : ComponentActivity(), NetPipHost {
             // the live list streams only while this window is on screen (or in picture-in-picture)
             val lifecycleState by lifecycle.currentStateFlow.collectAsState()
             GeminiTheme(darkTheme = useDarkTheme) {
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    ai.intelli.telemetry.IntelliTelemetry.screen("Activity/Interceptor")
+                }
                 val pip = inPip.value
                 Box(Modifier.fillMaxSize()) {
                     // the page stays built under the small window (its place and filters are kept for Expand)

@@ -176,6 +176,10 @@ open class MiniAppActivity : ComponentActivity(), MiniAppHost {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(backgroundColor))
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         applyTaskDescription()
+        ai.intelli.telemetry.IntelliTelemetry.screen(
+            "Activity/MiniApp",
+            mapOf("is_signed" to app.signed, "is_pushed" to isPushed)
+        )
 
         page = MiniAppPage(this, app, intent.getStringExtra(EXTRA_PATH) ?: app.entry)
         applySystemBars()

@@ -468,6 +468,9 @@ fun SettingsDialog(
 
     // the Language page's lists are read ahead (once, off the main thread), so it opens complete instead of filling in
     LaunchedEffect(Unit) { ai.intelli.i18n.LanguageRepo.prewarm() }
+    LaunchedEffect(currentSection) {
+        ai.intelli.telemetry.IntelliTelemetry.screen("Settings/${currentSection.name}")
+    }
 
     val isDark = isAppInDarkTheme()
     val cardBg = ai.intelli.theme.AppColors.card
@@ -1272,6 +1275,13 @@ private fun MainSettingsMenu(
                 )
             }
             val matches = filterSettingsEntries(searchable, query)
+            LaunchedEffect(query, matches.size) {
+                kotlinx.coroutines.delay(350)
+                ai.intelli.telemetry.IntelliTelemetry.capture(
+                    "settings_search_used",
+                    mapOf("has_results" to matches.isNotEmpty(), "result_count" to matches.size)
+                )
+            }
             if (matches.isEmpty()) {
                 Box(
                     modifier = Modifier

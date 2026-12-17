@@ -138,6 +138,10 @@ fun FloatingChatWindow(
         currentViewMode = AppViewMode.CHAT
     }
 
+    LaunchedEffect(currentViewMode) {
+        ai.intelli.telemetry.IntelliTelemetry.screen("FloatingChat/${currentViewMode.name}")
+    }
+
     BackHandler(enabled = currentViewMode == AppViewMode.CHAT) {
         onMinimize()
     }

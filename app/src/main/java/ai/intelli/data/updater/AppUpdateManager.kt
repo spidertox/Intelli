@@ -148,9 +148,25 @@ class AppUpdateManager(private val context: Context) {
                 // Verify that the APK asset is actually published and downloadable on GitHub
                 if (!isPublished(downloadUrl)) {
                     // Release is not yet fully published or APK is still building on CI
+                    ai.intelli.telemetry.IntelliTelemetry.capture(
+                        "app_update_checked",
+                        mapOf(
+                            "update_available" to false,
+                            "remote_version_code" to remoteVersionCode,
+                            "is_critical" to isCritical
+                        )
+                    )
                     return@withContext Result.success(null)
                 }
 
+                ai.intelli.telemetry.IntelliTelemetry.capture(
+                    "app_update_checked",
+                    mapOf(
+                        "update_available" to true,
+                        "remote_version_code" to remoteVersionCode,
+                        "is_critical" to isCritical
+                    )
+                )
                 Result.success(
                     AppUpdateInfo(
                         versionCode = remoteVersionCode,
@@ -163,6 +179,14 @@ class AppUpdateManager(private val context: Context) {
                     )
                 )
             } else {
+                ai.intelli.telemetry.IntelliTelemetry.capture(
+                    "app_update_checked",
+                    mapOf(
+                        "update_available" to false,
+                        "remote_version_code" to remoteVersionCode,
+                        "is_critical" to false
+                    )
+                )
                 Result.success(null)
             }
         } catch (e: Exception) {
@@ -248,6 +272,13 @@ class AppUpdateManager(private val context: Context) {
         onProgress: (Float, Long, Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         var targetFile: File? = null
+        ai.intelli.telemetry.IntelliTelemetry.capture(
+            "app_update_download_started",
+            mapOf(
+                "current_version_code" to BuildConfig.VERSION_CODE,
+                "apk_suffix" to BuildConfig.APK_SUFFIX
+            )
+        )
         try {
             val request = Request.Builder()
                 .url(downloadUrl)
@@ -257,6 +288,14 @@ class AppUpdateManager(private val context: Context) {
             val response = httpClient.newCall(request).execute()
             if (!response.isSuccessful) {
                 response.close()
+                ai.intelli.telemetry.IntelliTelemetry.capture(
+                    "app_update_download_failed",
+                    mapOf(
+                        "current_version_code" to BuildConfig.VERSION_CODE,
+                        "apk_suffix" to BuildConfig.APK_SUFFIX,
+                        "reason" to "http_${response.code}"
+                    )
+                )
                 return@withContext Result.failure(Exception("Download failed: HTTP ${response.code}"))
             }
 
@@ -270,6 +309,14 @@ class AppUpdateManager(private val context: Context) {
             if (totalBytes > 0) {
                 StorageSpace.shortage(targetDir, totalBytes * 2 + StorageSpace.MARGIN_BYTES, L.updater.appUpdateManager.theUpdate)?.let {
                     response.close()
+                    ai.intelli.telemetry.IntelliTelemetry.capture(
+                        "app_update_download_failed",
+                        mapOf(
+                            "current_version_code" to BuildConfig.VERSION_CODE,
+                            "apk_suffix" to BuildConfig.APK_SUFFIX,
+                            "reason" to "insufficient_storage"
+                        )
+                    )
                     return@withContext Result.failure(Exception(it))
                 }
             }
@@ -302,6 +349,14 @@ class AppUpdateManager(private val context: Context) {
             Result.success(apkFile)
         } catch (e: Exception) {
             Log.e(TAG, "Download APK error: ${e.message}", e)
+            ai.intelli.telemetry.IntelliTelemetry.capture(
+                "app_update_download_failed",
+                mapOf(
+                    "current_version_code" to BuildConfig.VERSION_CODE,
+                    "apk_suffix" to BuildConfig.APK_SUFFIX,
+                    "reason" to (if (StorageSpace.isOutOfSpace(e)) "out_of_space" else (e::class.simpleName ?: "exception"))
+                )
+            )
             if (StorageSpace.isOutOfSpace(e)) {
                 targetFile?.delete()
                 return@withContext Result.failure(Exception(StorageSpace.outOfSpaceMessage(L.updater.appUpdateManager.theUpdate)))
