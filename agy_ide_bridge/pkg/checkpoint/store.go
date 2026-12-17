@@ -135,6 +135,8 @@ type Manager struct {
 
 	gitMu    sync.Mutex
 	gitCache map[string]gitCacheEntry
+
+	warmWG sync.WaitGroup
 }
 
 type gitCacheEntry struct {
@@ -258,7 +260,7 @@ func (m *Manager) SetDecision(path, decision string) error {
 	err := m.saveSettingsLocked()
 	m.setMu.Unlock()
 	if decision == "on" {
-		go m.warm(path)
+		m.startWarm(path)
 	}
 	return err
 }
@@ -602,6 +604,20 @@ func (m *Manager) warm(path string) {
 	}
 }
 
+// startWarm runs warm asynchronously while keeping it trackable via warmWG.
+func (m *Manager) startWarm(path string) {
+	m.warmWG.Add(1)
+	go func() {
+		defer m.warmWG.Done()
+		m.warm(path)
+	}()
+}
+
+// waitWarm blocks until all in-flight startWarm goroutines finish.
+func (m *Manager) waitWarm() {
+	m.warmWG.Wait()
+}
+
 // WarmIfNeeded starts the first copy in the background when the project is tracked and has none yet.
 func (m *Manager) WarmIfNeeded(st ProjectState) {
 	if !st.Tracked {
@@ -610,7 +626,7 @@ func (m *Manager) WarmIfNeeded(st ProjectState) {
 	if _, err := os.Stat(filepath.Join(m.root, "projects", projectKey(st.Path), "index", unitKey("."))); err == nil {
 		return
 	}
-	go m.warm(st.Path)
+	m.startWarm(st.Path)
 }
 
 // ---------------------------------------------------------------------------------------------- storage list
