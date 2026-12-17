@@ -34,6 +34,8 @@ import ai.intelli.data.local.LocalServerManager
 import ai.intelli.data.local.LocalServerStatus
 import ai.intelli.data.preferences.AuthPreferences
 import ai.intelli.theme.*
+import ai.intelli.telemetry.markTelemetrySensitive
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
@@ -257,6 +259,7 @@ fun LocalServerOutputDialog(
                         AndroidView(
                             factory = { ctx ->
                                 TerminalView(ctx, null).apply {
+                                    markTelemetrySensitive()
                                     setTextSize(terminalTextSize)
                                     isFocusable = false
                                     isFocusableInTouchMode = false
@@ -331,6 +334,7 @@ fun LocalServerOutputDialog(
                                 .fillMaxSize()
                                 .clipToBounds()
                                 .background(consoleBg)
+                                .maskSensitiveTelemetry()
                                 .padding(horizontal = 4.dp, vertical = 4.dp)
                         )
                     } else if (AuthPreferences.currentRemoteMode) {

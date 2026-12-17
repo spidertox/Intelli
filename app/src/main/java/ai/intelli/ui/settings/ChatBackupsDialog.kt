@@ -61,6 +61,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -332,6 +333,6 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, label: Stri
                 )
             }
         },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
     )
 }

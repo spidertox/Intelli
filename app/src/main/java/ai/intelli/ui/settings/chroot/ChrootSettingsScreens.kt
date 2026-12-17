@@ -79,6 +79,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -712,7 +713,7 @@ private fun ChrootUserSection(install: ChrootInstall, cardBg: Color, cardBorder:
     ChrootSection(L.settings.chrootSettingsScreens.userUser(install.user), "Its uid is Intelli's own (${android.os.Process.myUid()}), so files it shares with the app belong to both",
         Icons.Outlined.Person, AppColors.accentPink, cardBg, cardBorder) {
         OutlinedTextField(password, { password = it.replace("\n", "") }, label = { Text(L.settings.chrootSettingsScreens.newPassword) }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             OutlinedButton(onClick = {
                 val p = password

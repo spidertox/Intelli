@@ -96,6 +96,7 @@ import ai.intelli.theme.QuotaGreen
 import ai.intelli.theme.QuotaRed
 import ai.intelli.ui.components.ClaudeAccent
 import ai.intelli.i18n.L
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import ai.intelli.ui.components.mergedIntoRow
 import ai.intelli.ui.components.toggleRowSemantics
 import androidx.compose.ui.semantics.Role
@@ -583,7 +584,7 @@ private fun ProviderEditor(
                         OutlinedTextField(
                             key, { key = it }, label = { Text(L.common.apiKey) }, singleLine = true,
                             placeholder = { Text(if (isNew) L.claude.providers.sk else "unchanged (${initial.api_key_hint ?: "saved"})") },
-                            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
+                            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
                         )
                         Text(L.claude.providers.howTheKeyIsSent, fontSize = 12.sp, color = muted)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

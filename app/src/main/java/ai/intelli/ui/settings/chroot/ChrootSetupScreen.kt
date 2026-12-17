@@ -85,6 +85,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -402,7 +403,7 @@ fun ChrootSetupScreen(
                                 Icon(if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, null)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)
+                        modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry(), shape = RoundedCornerShape(10.dp)
                     )
                     ChrootSwitchRow("sudo without a password", L.settings.chrootSetup.agentsCanInstallPackagesWithoutAsking,
                         sudoNoPassword) { sudoNoPassword = it }

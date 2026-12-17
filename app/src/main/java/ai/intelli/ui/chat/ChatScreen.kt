@@ -93,6 +93,7 @@ import ai.intelli.data.daemon.ProjectItem
 import ai.intelli.data.daemon.IdeDaemonManager
 import ai.intelli.domain.model.AiModel
 import ai.intelli.domain.model.ChatMessage
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import ai.intelli.domain.model.MessageRole
 import ai.intelli.domain.model.ToolType
 import ai.intelli.theme.*
@@ -2865,7 +2866,7 @@ fun ChatScreen(
                                 val chatBounce = ai.intelli.ui.components.rememberBouncyLazyScroll(listState)
                                 LazyColumn(
                                     state = listState,
-                                    modifier = Modifier.fillMaxSize().then(chatBounce.modifier),
+                                    modifier = Modifier.fillMaxSize().maskSensitiveTelemetry().then(chatBounce.modifier),
                                     contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp),
                                     userScrollEnabled = chatBounce.userScrollEnabled,
                                     overscrollEffect = chatBounce.overscrollEffect

@@ -52,6 +52,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -981,6 +982,7 @@ fun ChatInputBar(
                             .fillMaxWidth()
                             .focusRequester(focusRequester)
                             .then(pasteReceiver)
+                            .maskSensitiveTelemetry()
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
@@ -1005,6 +1007,7 @@ fun ChatInputBar(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .maskSensitiveTelemetry()
                                 .padding(horizontal = 6.dp, vertical = 4.dp)
                                 .horizontalScroll(rememberScrollState()),
                             verticalAlignment = Alignment.CenterVertically,

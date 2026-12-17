@@ -55,6 +55,8 @@ import ai.intelli.data.local.LocalTerminalManager
 import ai.intelli.data.local.TerminalExtraKeys
 import ai.intelli.data.preferences.AuthPreferences
 import ai.intelli.theme.*
+import ai.intelli.telemetry.markTelemetrySensitive
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import com.termux.terminal.KeyHandler
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
@@ -662,6 +664,7 @@ fun LocalTerminalContent(
                     AndroidView(
                         factory = { ctx ->
                             TerminalView(ctx, null).apply {
+                                markTelemetrySensitive()
                                 setTopPadding(if (customSession != null) 0 else statusBarHeightPx)
                                 setTextSize(terminalTextSize)
                                 isFocusable = true
@@ -887,7 +890,7 @@ fun LocalTerminalContent(
                             }
                             currentTerminalView = tv
                         },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().maskSensitiveTelemetry()
                     )
                 }
             }

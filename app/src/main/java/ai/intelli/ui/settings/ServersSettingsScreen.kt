@@ -84,6 +84,7 @@ import ai.intelli.data.local.LocalServerStatus
 import ai.intelli.data.preferences.AuthPreferences
 import ai.intelli.data.remote.RemoteServerManager
 import ai.intelli.data.ssh.SshSessionFactory
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import ai.intelli.theme.ClaudeTerracotta
 import ai.intelli.theme.QuotaGreen
 import kotlinx.coroutines.Dispatchers
@@ -820,7 +821,7 @@ internal fun ServersSubScreen(
                         label = { Text(L.settings.serversSettings.headerValueSecret) }, singleLine = true, shape = RoundedCornerShape(10.dp),
                         placeholder = { Text(L.settings.serversSettings.emptyOff) },
                         textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -886,7 +887,7 @@ internal fun ServersSubScreen(
                     OutlinedTextField(
                         value = sshPass, onValueChange = { sshPass = it; sshTestStatus = null; saveFeedback = null },
                         label = { Text(L.settings.serversSettings.passwordOptionalWhenAKeyIs) },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry(), singleLine = true, shape = RoundedCornerShape(10.dp),
                         visualTransformation = PasswordVisualTransformation()
                     )
                     Spacer(Modifier.height(8.dp))
@@ -894,7 +895,7 @@ internal fun ServersSubScreen(
                         value = sshKey, onValueChange = { sshKey = it; sshTestStatus = null; saveFeedback = null },
                         label = { Text(L.settings.serversSettings.privateKeyRecommended) },
                         placeholder = { Text("-----BEGIN OPENSSH PRIVATE KEY-----") },
-                        modifier = Modifier.fillMaxWidth().height(110.dp), minLines = 3, maxLines = 4, shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().height(110.dp).maskSensitiveTelemetry(), minLines = 3, maxLines = 4, shape = RoundedCornerShape(10.dp),
                         textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 10.sp)
                     )
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -916,7 +917,7 @@ internal fun ServersSubScreen(
                         OutlinedTextField(
                             value = sshPassphrase, onValueChange = { sshPassphrase = it; saveFeedback = null },
                             label = { Text(L.settings.serversSettings.keyPassphraseIfItHasOne) },
-                            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry(), singleLine = true, shape = RoundedCornerShape(10.dp),
                             visualTransformation = PasswordVisualTransformation()
                         )
                     }
@@ -1137,7 +1138,7 @@ internal fun ServersSubScreen(
 
         // ----- Security token -----
         Card(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.padding(16.dp).maskSensitiveTelemetry()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Security, null, tint = ClaudeTerracotta, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(10.dp))

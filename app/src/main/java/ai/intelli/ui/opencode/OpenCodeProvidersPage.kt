@@ -80,6 +80,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -542,7 +543,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                     // the provider shows a code to paste back
                     if (a.mode == "code" || a.paste) {
                         Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(pasted, { pasted = it }, label = { Text(L.opencode.providers.codeFromTheProvider) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(pasted, { pasted = it }, label = { Text(L.opencode.providers.codeFromTheProvider) }, singleLine = true, modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry())
                         Spacer(Modifier.height(6.dp))
                         OutlinedButton(onClick = {
                             busy = true
@@ -564,7 +565,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 OutlinedTextField(pasted, { pasted = it }, placeholder = { Text("http://127.0.0.1:…/callback?code=…") }, singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                                    modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                                 Spacer(Modifier.height(6.dp))
                                 OutlinedButton(onClick = {
                                     busy = true
@@ -598,7 +599,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                     AuthForm(m.form, answers)
                     if (m.isKey) {
                         OutlinedTextField(
-                            key, { key = it }, label = { Text(L.common.apiKey) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            key, { key = it }, label = { Text(L.common.apiKey) }, singleLine = true, modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry(),
                             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                         )
                         Spacer(Modifier.height(4.dp))
