@@ -8,16 +8,8 @@ import android.os.Build
 import ai.intelli.data.adb.AdbConnectManager
 import ai.intelli.data.updater.PluginUpdateCheckWorker
 import ai.intelli.data.updater.UpdateCheckWorker
-import com.telemetrydeck.sdk.Signal
-import com.telemetrydeck.sdk.SignalCache
-import com.telemetrydeck.sdk.TelemetryDeck
-import com.telemetrydeck.sdk.TelemetryDeckSessionManagerProvider
-import com.telemetrydeck.sdk.TelemetryDeckSignalProcessor
-import java.io.File
+import ai.intelli.telemetry.IntelliTelemetry
 import java.security.MessageDigest
-import java.util.UUID
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 // Intelli AI (ai.intelli) — Origin & maintainer provenance: KRISHNA
@@ -131,86 +123,13 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work
         ai.intelli.data.pc.PcConnect.init(this)
         // the cloud project new Antigravity chats start in (Remote Agents), before the first chat is created
         ai.intelli.data.agent.agy.AgyCloud.init(this)
-        // Official release APKs (and debug testMode builds) report install/update signals.
-        if (originSignature() != BuildConfig.BUILD_PROVENANCE) return
-        if (RELEASE_CERT_SHA256.isBlank()) return
-        if (!BuildConfig.DEBUG && !isOfficialRelease()) return
-        TelemetryDeck.start(
-            this,
-            TelemetryDeck.Builder()
-                .appID("969FBE15-172B-4C29-887D-B6136A2C5EBA")
-                .namespace("ai.intelli")
-                .defaultUser(SimpleTelemetryId.getUniqueUserId(this))
-                .testMode(BuildConfig.DEBUG)
-                .showDebugLogs(BuildConfig.DEBUG)
-                // Only installs and updates are reported (the free plan counts every signal): nothing per app open,
-                // and no session tracking (the SDK's would send a signal per open and time how long the app is used)
-                .sendNewSessionBeganSignal(false)
-                .sessionProvider(NoSessionTracking())
-                // the SDK's own file cache crashes the app when storage is full (see SafeSignalCache)
-                .signalCache(SafeSignalCache(cacheDir))
+        // Official release APKs (and debug builds with an explicit debug token) initialize PostHog analytics & error tracking.
+        IntelliTelemetry.init(
+            application = this,
+            isOfficialRelease = if (BuildConfig.DEBUG) false else isOfficialRelease(),
+            provenanceMatched = originSignature() == BuildConfig.BUILD_PROVENANCE,
+            releaseCertConfigured = RELEASE_CERT_SHA256.isNotBlank()
         )
-        reportInstallOrUpdate()
-    }
-
-    /**
-     * One signal per install ("App.installed") and per update ("App.updated"); TelemetryDeck adds the app version,
-     * Android version and device to it. The version last reported is remembered, so each one is sent only once.
-     */
-    private fun reportInstallOrUpdate() = runCatching {
-        val info = packageManager.getPackageInfo(packageName, 0)
-        val version = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode
-        else @Suppress("DEPRECATION") info.versionCode.toLong()
-        val prefs = getSharedPreferences("telemetry_device_prefs", MODE_PRIVATE)
-        val reported = prefs.getLong("reported_version_code", -1L)
-        if (reported == version) return@runCatching
-        // nothing reported yet: a fresh install, or an update from a version that didn't report updates
-        val installed = reported == -1L && info.firstInstallTime == info.lastUpdateTime
-        val params = if (reported == -1L) emptyMap() else mapOf("previousVersionCode" to reported.toString())
-        TelemetryDeck.signal(if (installed) "App.installed" else "App.updated", params, null, null)
-        prefs.edit().putLong("reported_version_code", version).apply()
-    }
-
-    /** Session tracking that does nothing: keeps one session ID per app start, sends no signals. */
-    private class NoSessionTracking : TelemetryDeckSessionManagerProvider {
-        private var sessionId: UUID = UUID.randomUUID()
-        override fun register(ctx: Context?, client: TelemetryDeckSignalProcessor) {}
-        override fun stop() {}
-        override fun getCurrentSessionID(): UUID = sessionId
-        override fun startNewSession(sessionID: UUID) { sessionId = sessionID }
-        override fun setFirstSessionID(sessionID: UUID) { sessionId = sessionID }
-    }
-
-    /**
-     * Stands in for the SDK's PersistentSignalCache, which writes cache/telemetrydeck.json at start and on every send
-     * tick without catching errors: with storage full (ENOSPC) its background timer threw and crashed the app.
-     * Same file and format (signals queued by older versions are still sent), but a failed read or write is ignored
-     * (the signals stay in memory), and the file is written only when the queue changes.
-     */
-    private class SafeSignalCache(dir: File) : SignalCache {
-        private val file = File(dir, "telemetrydeck.json")
-        private val serializer = ListSerializer(Signal.serializer())
-        private val queue: MutableList<Signal> =
-            runCatching { Json.decodeFromString(serializer, file.readText()) }.getOrDefault(emptyList()).toMutableList()
-
-        @Synchronized override fun add(signal: Signal) {
-            queue += signal
-            save()
-        }
-
-        @Synchronized override fun empty(): List<Signal> {
-            if (queue.isEmpty()) return emptyList()
-            val all = queue.toList()
-            queue.clear()
-            save()
-            return all
-        }
-
-        @Synchronized override fun count(): Int = queue.size
-
-        private fun save() {
-            runCatching { file.writeText(Json.encodeToString(serializer, queue)) }
-        }
     }
 
     private fun isOfficialRelease(): Boolean = runCatching {
