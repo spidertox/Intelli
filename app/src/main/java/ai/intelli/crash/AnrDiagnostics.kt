@@ -75,6 +75,14 @@ object AnrDiagnostics {
         target.parentFile?.mkdirs()
         target.writeText(report)
         marker.writeText(key)
+        ai.intelli.telemetry.IntelliTelemetry.captureException(
+            throwable = RuntimeException("ANR detected in ${latest.processName}"),
+            properties = mapOf(
+                "process" to latest.processName,
+                "importance" to latest.importance,
+                "reason" to (latest.description ?: "ANR")
+            )
+        )
     }
 
     /**

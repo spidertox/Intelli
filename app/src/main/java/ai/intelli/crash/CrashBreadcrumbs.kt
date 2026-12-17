@@ -38,6 +38,7 @@ object CrashBreadcrumbs {
             next = (next + 1) % SIZE
             if (count < SIZE) count++
         }
+        ai.intelli.telemetry.IntelliTelemetry.addBreadcrumb(event)
     }
 
     val isInForeground: Boolean get() = started > 0
