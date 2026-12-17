@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,7 +8,7 @@
   <meta name="keywords" content="antigem, antigem ai, com.antigem, Intelli AI, ai.intelli, Android AI IDE, documentation, architecture, plugin SDK, MCP">
   <link rel="canonical" href="https://spidertox.github.io/Intelli/guide.html">
   <meta name="author" content="KRISHNA (spidertox)">
-  <meta name="theme-color" content="#0a0d14">
+  <meta name="theme-color" content="#FEF1CF">
   <link rel="icon" type="image/png" href="readme/icon.png">
   <script type="application/ld+json">
   {
@@ -22,11 +22,15 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>
     (function () {
-      var saved = localStorage.getItem('intelli-theme');
-      if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      try {
+        var saved = localStorage.getItem('intelli-theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
     })();
   </script>
   <link rel="stylesheet" href="style.css">
@@ -102,17 +106,16 @@
       const sun = document.getElementById('themeIconSun');
       const moon = document.getElementById('themeIconMoon');
       function syncTheme() {
-        const light = root.getAttribute('data-theme') === 'light';
+        const light = root.getAttribute('data-theme') !== 'dark';
         if (sun && moon) {
-          sun.style.display = light ? 'block' : 'none';
-          moon.style.display = light ? 'none' : 'block';
+          sun.style.display = light ? 'none' : 'block';
+          moon.style.display = light ? 'block' : 'none';
         }
       }
       syncTheme();
       themeBtn?.addEventListener('click', () => {
-        const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-        if (next === 'light') root.setAttribute('data-theme', 'light');
-        else root.removeAttribute('data-theme');
+        const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
         try { localStorage.setItem('intelli-theme', next); } catch (_) {}
         syncTheme();
       });

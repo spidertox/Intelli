@@ -1,67 +1,241 @@
-/* Intelli AI Website Interactive Controller (Maintainer: KRISHNA) */
+/* Intelli AI Website Interactive Controller (Laya Liquid Glass Edition · Maintainer: KRISHNA) */
 
 document.addEventListener('DOMContentLoaded', () => {
   const root = document.documentElement;
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ==================== 1. Theme Toggle ==================== */
+  /* ==================== 1. Paper / Midnight Theme Toggle ==================== */
   const themeBtn = document.getElementById('themeToggleBtn');
   const iconSun = document.getElementById('themeIconSun');
   const iconMoon = document.getElementById('themeIconMoon');
+  const themeLabel = document.getElementById('themeToggleLabel');
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 
   function syncThemeUi() {
-    const isLight = root.getAttribute('data-theme') === 'light';
+    const isLight = root.getAttribute('data-theme') !== 'dark';
     if (iconSun && iconMoon) {
-      iconSun.style.display = isLight ? 'block' : 'none';
-      iconMoon.style.display = isLight ? 'none' : 'block';
+      iconSun.style.display = isLight ? 'none' : 'block';
+      iconMoon.style.display = isLight ? 'block' : 'none';
+    }
+    if (themeLabel) {
+      themeLabel.textContent = isLight ? 'Midnight' : 'Paper';
     }
     if (themeColorMeta) {
-      themeColorMeta.setAttribute('content', isLight ? '#f7f9fc' : '#0a0d14');
+      themeColorMeta.setAttribute('content', isLight ? '#FEF1CF' : '#061238');
     }
   }
   syncThemeUi();
 
-  if (themeBtn) {
-    themeBtn.addEventListener('click', () => {
-      const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-      if (next === 'light') {
-        root.setAttribute('data-theme', 'light');
+  themeBtn?.addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('intelli-theme', next); } catch (_) {}
+    syncThemeUi();
+  });
+
+  /* ==================== 2. Obsidian Pill Specular Sheen Tracking ==================== */
+  document.addEventListener('pointermove', (e) => {
+    const pill = e.target?.closest?.('.og-pill');
+    if (!pill) return;
+    const rect = pill.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const gx = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    const gy = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    pill.style.setProperty('--gx', `${gx.toFixed(1)}%`);
+    pill.style.setProperty('--gy', `${gy.toFixed(1)}%`);
+  }, { passive: true });
+
+  /* ==================== 3. Smooth Ambient Drizzle Canvas ==================== */
+  const ambientBtn = document.getElementById('ambientToggleBtn');
+  const ambientCanvas = document.getElementById('ambientCanvas');
+  let ambientOn = !reducedMotion;
+
+  function syncAmbientBtn() {
+    if (!ambientBtn) return;
+    ambientBtn.classList.toggle('rain-active', ambientOn);
+    ambientBtn.setAttribute('aria-pressed', String(ambientOn));
+    ambientBtn.title = ambientOn ? 'Ambient drizzle: On' : 'Ambient drizzle: Off';
+  }
+  syncAmbientBtn();
+
+  if (ambientCanvas) {
+    const ctx = ambientCanvas.getContext('2d');
+    const drops = [];
+    let rafId = 0;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ambientCanvas.width = Math.floor(w * dpr);
+      ambientCanvas.height = Math.floor(h * dpr);
+      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const targetCount = Math.min(54, Math.max(22, Math.floor(w / 26)));
+      while (drops.length < targetCount) {
+        drops.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          len: 14 + Math.random() * 22,
+          vy: 2.8 + Math.random() * 3.4,
+          vx: -0.35 - Math.random() * 0.25,
+          alpha: 0.08 + Math.random() * 0.16
+        });
+      }
+      if (drops.length > targetCount) drops.length = targetCount;
+    }
+
+    function drawFrame() {
+      if (!ctx || !ambientOn || document.hidden) {
+        rafId = 0;
+        return;
+      }
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+      const isLight = root.getAttribute('data-theme') !== 'dark';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 1.1;
+
+      for (let i = 0; i < drops.length; i++) {
+        const d = drops[i];
+        ctx.strokeStyle = isLight
+          ? `rgba(0, 50, 168, ${(d.alpha * 0.55).toFixed(3)})`
+          : `rgba(254, 241, 207, ${d.alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x + d.vx * 3, d.y + d.len);
+        ctx.stroke();
+
+        d.x += d.vx;
+        d.y += d.vy;
+        if (d.y > h + 30) {
+          d.y = -24;
+          d.x = Math.random() * (w + 60);
+        }
+        if (d.x < -20) d.x = w + 10;
+      }
+      rafId = window.requestAnimationFrame(drawFrame);
+    }
+
+    function startOrStopCanvas() {
+      if (!ctx) return;
+      if (ambientOn && !document.hidden) {
+        if (!rafId) {
+          resizeCanvas();
+          rafId = window.requestAnimationFrame(drawFrame);
+        }
       } else {
-        root.removeAttribute('data-theme');
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       }
-      try { localStorage.setItem('intelli-theme', next); } catch (_) {}
-      syncThemeUi();
+    }
+
+    window.addEventListener('resize', resizeCanvas, { passive: true });
+    document.addEventListener('visibilitychange', startOrStopCanvas);
+    ambientBtn?.addEventListener('click', () => {
+      ambientOn = !ambientOn;
+      syncAmbientBtn();
+      startOrStopCanvas();
     });
+    startOrStopCanvas();
   }
 
-  /* ==================== 2. Mobile Navigation ==================== */
+  /* ==================== 4. Mobile Navigation Bottom Sheet ==================== */
   const mobileMenuBtn = document.getElementById('mobileMenuBtn');
-  const navLinks = document.getElementById('navLinks');
+  const mobileSheetBackdrop = document.getElementById('mobileSheetBackdrop');
+  const mobileSheetClose = document.getElementById('mobileSheetClose');
 
-  function setMenuOpen(open) {
-    if (!navLinks || !mobileMenuBtn) return;
-    navLinks.classList.toggle('open', open);
+  function setSheetOpen(open) {
+    if (!mobileSheetBackdrop || !mobileMenuBtn) return;
+    mobileSheetBackdrop.classList.toggle('open', open);
     mobileMenuBtn.setAttribute('aria-expanded', String(open));
+    document.body.style.overflow = open ? 'hidden' : '';
   }
 
-  if (mobileMenuBtn && navLinks) {
-    mobileMenuBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setMenuOpen(!navLinks.classList.contains('open'));
-    });
+  mobileMenuBtn?.addEventListener('click', () => {
+    setSheetOpen(!mobileSheetBackdrop?.classList.contains('open'));
+  });
+  mobileSheetClose?.addEventListener('click', () => setSheetOpen(false));
+  mobileSheetBackdrop?.addEventListener('click', (e) => {
+    if (e.target === mobileSheetBackdrop) setSheetOpen(false);
+  });
+  mobileSheetBackdrop?.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', () => setSheetOpen(false));
+  });
 
-    navLinks.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => setMenuOpen(false));
-    });
+  /* ==================== 5. Smooth Scroll Reveal Observer ==================== */
+  const revealNodes = document.querySelectorAll('.reveal-up');
+  if (!reducedMotion && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -36px 0px' });
 
-    document.addEventListener('click', (e) => {
-      if (navLinks.classList.contains('open') && !navLinks.contains(e.target) && e.target !== mobileMenuBtn) {
-        setMenuOpen(false);
-      }
+    revealNodes.forEach((node) => {
+      if (!node.classList.contains('is-visible')) observer.observe(node);
     });
+  } else {
+    revealNodes.forEach((node) => node.classList.add('is-visible'));
   }
 
-  /* ==================== 3. Agent Workbench Switcher ==================== */
+  /* ==================== 6. Interactive Hero Live Workspace Stage ==================== */
+  const STAGE_VIEWS = {
+    workspace: {
+      img: 'readme/hero.webp',
+      alt: 'Intelli AI workspace showing code editor, browser preview, Claude Code chat, fastfetch terminal, and model picker',
+      note: 'Five surfaces inside one standalone workspace'
+    },
+    chat: {
+      img: 'readme/screens/chat_agent_working.webp',
+      alt: 'Live reasoning blocks, tool cards, and edits in Intelli AI chat',
+      note: 'Structured tool approval & streaming reasoning blocks'
+    },
+    terminal: {
+      img: 'readme/screens/terminal_fastfetch.webp',
+      alt: 'Native-speed Linux terminal running fastfetch inside Intelli AI',
+      note: 'Native Termux & Ubuntu bash without proot overhead'
+    },
+    editor: {
+      img: 'readme/screens/code_editor.webp',
+      alt: 'Multi-tab mobile code editor with syntax highlighting and Git diff',
+      note: 'Multi-tab syntax editor, Git diff & one-tap run'
+    }
+  };
+
+  const stageTabs = document.querySelectorAll('.phone-tab-btn');
+  const heroStageImg = document.getElementById('heroStageImg');
+  const heroStageNote = document.getElementById('heroStageNote');
+  const heroStageFrame = document.getElementById('heroStageFrame');
+
+  stageTabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const view = STAGE_VIEWS[btn.dataset.stage];
+      if (!view || !heroStageImg) return;
+      stageTabs.forEach((t) => {
+        const active = t === btn;
+        t.classList.toggle('active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      heroStageImg.style.opacity = '0.45';
+      heroStageImg.src = view.img;
+      heroStageImg.alt = view.alt;
+      if (heroStageNote) heroStageNote.textContent = view.note;
+      window.setTimeout(() => { heroStageImg.style.opacity = '1'; }, 120);
+    });
+  });
+
+  heroStageFrame?.addEventListener('click', () => {
+    if (heroStageImg) openSingleLightbox(heroStageImg.src, heroStageNote ? heroStageNote.textContent : 'Intelli AI Preview');
+  });
+
+  /* ==================== 7. Agent Workbench Switcher ==================== */
   const AGENTS = {
     claude: {
       title: 'Claude Code',
@@ -170,13 +344,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  if (agentPhoneFrame && agentImg) {
-    agentPhoneFrame.addEventListener('click', () => {
-      openSingleLightbox(agentImg.src, agentTitle ? agentTitle.textContent : 'Preview');
-    });
-  }
+  agentPhoneFrame?.addEventListener('click', () => {
+    if (agentImg) openSingleLightbox(agentImg.src, agentTitle ? agentTitle.textContent : 'Preview');
+  });
 
-  /* ==================== 4. Runtime Environments Switcher ==================== */
+  /* ==================== 8. Runtime Environments Switcher ==================== */
   const RUNTIMES = {
     phone: {
       badge: 'Default · ai.intelli',
@@ -249,16 +421,18 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.setAttribute('aria-selected', String(match));
     });
 
-    runtimeBadge.textContent = r.badge;
+    if (runtimeBadge) runtimeBadge.textContent = r.badge;
     runtimeTitle.textContent = r.title;
-    runtimeDesc.textContent = r.desc;
+    if (runtimeDesc) runtimeDesc.textContent = r.desc;
 
-    if (r.docHref) {
-      runtimeDocLink.href = r.docHref;
-      runtimeDocLink.textContent = r.docLabel;
-      runtimeDocLink.style.display = 'inline-flex';
-    } else {
-      runtimeDocLink.style.display = 'none';
+    if (runtimeDocLink) {
+      if (r.docHref) {
+        runtimeDocLink.href = r.docHref;
+        runtimeDocLink.textContent = r.docLabel;
+        runtimeDocLink.style.display = 'inline-flex';
+      } else {
+        runtimeDocLink.style.display = 'none';
+      }
     }
 
     runtimeFacts.replaceChildren();
@@ -281,7 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  /* ==================== 5. Built-in MCP Explorer ==================== */
+  /* ==================== 9. Built-in MCP Explorer ==================== */
   const MCP_DETAILS = {
     browser: ['Browser MCP', 'Open, switch, and inspect tabs; click or type on pages, execute JavaScript, capture screenshots, upload files, and read console errors directly inside the built-in browser.'],
     terminal: ['Terminal MCP', 'Spawn PTY terminal sessions, send shell commands, stream output, stop processes, and adjust terminal fonts and color themes.'],
@@ -310,7 +484,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  /* ==================== 6. Screenshot Gallery + Keyboard Lightbox ==================== */
+  /* ==================== 10. Screenshot Gallery + Keyboard Lightbox ==================== */
   const filterBtns = document.querySelectorAll('.filter-btn');
   const galleryCards = Array.from(document.querySelectorAll('#galleryGrid .gallery-card'));
   const galleryCount = document.getElementById('galleryCount');
@@ -321,8 +495,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   filterBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      filterBtns.forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
+      filterBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.classList.toggle('og-cobalt', active);
+        b.classList.toggle('og-smoked', !active);
+      });
       const f = btn.dataset.filter;
       galleryCards.forEach((card) => {
         card.style.display = (f === 'all' || card.dataset.category === f) ? 'flex' : 'none';
@@ -397,7 +575,6 @@ document.addEventListener('DOMContentLoaded', () => {
   lightboxClose?.addEventListener('click', closeLightbox);
   lightboxPrev?.addEventListener('click', () => stepLightbox(-1));
   lightboxNext?.addEventListener('click', () => stepLightbox(1));
-
   lightboxModal?.addEventListener('click', (e) => {
     if (e.target === lightboxModal) closeLightbox();
   });
@@ -414,47 +591,91 @@ document.addEventListener('DOMContentLoaded', () => {
   }, { passive: true });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (mobileSheetBackdrop?.classList.contains('open')) setSheetOpen(false);
+      if (lightboxModal?.classList.contains('open')) closeLightbox();
+      return;
+    }
     if (!lightboxModal?.classList.contains('open')) return;
-    if (e.key === 'Escape') closeLightbox();
-    else if (e.key === 'ArrowLeft') stepLightbox(-1);
+    if (e.key === 'ArrowLeft') stepLightbox(-1);
     else if (e.key === 'ArrowRight') stepLightbox(1);
   });
 
-  /* ==================== 7. Release Variant Picker & Live version.json ==================== */
-  let currentReleaseVersion = '2.0.7';
+  /* ==================== 11. Release Variant Picker, Magnetic Slide-to-Download & Live version.json ==================== */
+  let currentReleaseVersion = '2.0.10';
   let currentVariant = 'standard';
 
-  const VARIANT_SUFFIX = {
-    standard: '',
-    chroot: '-chroot',
-    x86_64: '-x86_64'
+  const VARIANT_META = {
+    standard: {
+      suffix: '',
+      title: 'Standard Android (Recommended)',
+      desc: 'ARM64 & ARMv7 · Built-in Termux Linux, no root'
+    },
+    chroot: {
+      suffix: '-chroot',
+      title: 'Ubuntu Chroot Edition (Rooted)',
+      desc: 'ARM64 · Bundles Linux bridge for Ubuntu rootfs'
+    },
+    x86_64: {
+      suffix: '-x86_64',
+      title: 'x86_64 Emulator & ChromeOS',
+      desc: 'x86_64 · Built-in Termux + Chroot Linux bridge'
+    }
   };
 
   const variantButtons = document.querySelectorAll('.variant-option');
+  const variantTitleText = document.getElementById('variantTitleText');
+  const variantFileText = document.getElementById('variantFileText');
+  const variantDescText = document.getElementById('variantDescText');
   const directApkBtn = document.getElementById('directApkBtn');
   const directApkLabel = document.getElementById('directApkLabel');
   const navVersionPill = document.getElementById('navVersionPill');
   const heroReleaseLabel = document.getElementById('heroReleaseLabel');
   const heroDownloadLabel = document.getElementById('heroDownloadLabel');
   const releaseHeading = document.getElementById('releaseHeading');
+  const stageVersionText = document.getElementById('stageVersionText');
+  const cornerStatusText = document.getElementById('cornerStatusText');
   const changelogVersionText = document.getElementById('changelogVersionText');
   const changelogList = document.getElementById('changelogList');
   const changelogToggle = document.getElementById('changelogToggle');
   const changelogChevron = document.getElementById('changelogChevron');
 
-  function refreshReleaseLinks() {
-    const suffix = VARIANT_SUFFIX[currentVariant] ?? '';
-    const apkName = `Intelli-v${currentReleaseVersion}${suffix}.apk`;
-    const url = `https://github.com/spidertox/Intelli/releases/download/v${encodeURIComponent(currentReleaseVersion)}/${encodeURIComponent(apkName)}`;
+  const slideTrack = document.getElementById('slideDownloadTrack');
+  const slideWake = document.getElementById('slideDownloadWake');
+  const slidePuck = document.getElementById('slideDownloadPuck');
+  const slideLabel = document.getElementById('slideDownloadLabel');
+  const copyApkBtn = document.getElementById('copyApkBtn');
+  const copyApkLabel = document.getElementById('copyApkLabel');
+  const copyApkSat = document.getElementById('copyApkSat');
+  const copyApkSatText = document.getElementById('copyApkSatText');
 
+  function getActiveApkInfo() {
+    const meta = VARIANT_META[currentVariant] || VARIANT_META.standard;
+    const apkName = `Intelli-v${currentReleaseVersion}${meta.suffix}.apk`;
+    const url = `https://github.com/spidertox/Intelli/releases/download/v${encodeURIComponent(currentReleaseVersion)}/${encodeURIComponent(apkName)}`;
+    return { apkName, url, meta };
+  }
+
+  function refreshReleaseLinks() {
+    const { apkName, url, meta } = getActiveApkInfo();
     if (directApkBtn) directApkBtn.href = url;
-    if (directApkLabel) directApkLabel.textContent = `Download ${apkName}`;
+    if (directApkLabel) directApkLabel.textContent = `Get ${apkName}`;
+    if (variantTitleText) variantTitleText.textContent = meta.title;
+    if (variantFileText) variantFileText.textContent = apkName;
+    if (variantDescText) variantDescText.textContent = meta.desc;
+    if (slideLabel && !slideTrack?.classList.contains('done')) {
+      slideLabel.textContent = `Slide to Download · ${apkName}`;
+    }
+    if (copyApkSatText) copyApkSatText.textContent = apkName;
     if (navVersionPill) navVersionPill.textContent = `v${currentReleaseVersion}`;
-    if (heroReleaseLabel) heroReleaseLabel.textContent = `Package ai.intelli · Standalone v${currentReleaseVersion}`;
+    if (heroReleaseLabel) heroReleaseLabel.textContent = `Package ai.intelli · v${currentReleaseVersion} · Standalone`;
     if (heroDownloadLabel) heroDownloadLabel.textContent = `Download Intelli AI v${currentReleaseVersion}`;
     if (releaseHeading) releaseHeading.textContent = `Intelli AI v${currentReleaseVersion}`;
+    if (stageVersionText) stageVersionText.textContent = `INTELLI · v${currentReleaseVersion}`;
+    if (cornerStatusText) cornerStatusText.textContent = `ai.intelli · v${currentReleaseVersion}`;
     if (changelogVersionText) changelogVersionText.textContent = `v${currentReleaseVersion}`;
   }
+  refreshReleaseLinks();
 
   variantButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -463,6 +684,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const active = b === btn;
         b.classList.toggle('active', active);
         b.setAttribute('aria-checked', String(active));
+        b.classList.remove('og-cobalt', 'og-ruby', 'og-smoked');
+        if (active) {
+          b.classList.add(b.dataset.variant === 'chroot' ? 'og-ruby' : 'og-cobalt');
+        } else {
+          b.classList.add('og-smoked');
+        }
       });
       refreshReleaseLinks();
     });
@@ -477,12 +704,112 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  /* Magnetic Slide-to-Download Physics */
+  if (slideTrack && slideWake && slidePuck && slideLabel) {
+    let dragging = false;
+    let startX = 0;
+    let maxTravel = 0;
+    let currentOffset = 0;
+    let done = false;
+    let resetTimer = null;
+
+    function updateSlidePosition(offsetPx) {
+      const clamped = Math.max(0, Math.min(maxTravel || 1, offsetPx));
+      currentOffset = clamped;
+      slidePuck.style.transform = `translate3d(${clamped}px, -50%, 0)`;
+      slideWake.style.width = `${Math.max(48, clamped + 48)}px`;
+      const pct = maxTravel > 0 ? Math.round((clamped / maxTravel) * 100) : 0;
+      slideTrack.setAttribute('aria-valuenow', String(pct));
+    }
+
+    function completeSlide() {
+      const { apkName, url } = getActiveApkInfo();
+      done = true;
+      maxTravel = Math.max(40, slideTrack.clientWidth - slidePuck.offsetWidth - 10);
+      updateSlidePosition(maxTravel);
+      slideTrack.classList.add('done');
+      slideLabel.textContent = `Downloading · ${apkName}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+
+      if (resetTimer) window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => {
+        done = false;
+        slideTrack.classList.remove('done');
+        slidePuck.style.transition = 'transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1)';
+        slideWake.style.transition = 'width 0.42s cubic-bezier(0.34, 1.56, 0.64, 1)';
+        updateSlidePosition(0);
+        slideLabel.textContent = `Slide to Download · ${getActiveApkInfo().apkName}`;
+        window.setTimeout(() => {
+          slidePuck.style.transition = '';
+          slideWake.style.transition = '';
+        }, 440);
+      }, 3200);
+    }
+
+    slideTrack.addEventListener('pointerdown', (e) => {
+      if (done) return;
+      dragging = true;
+      maxTravel = Math.max(40, slideTrack.clientWidth - slidePuck.offsetWidth - 10);
+      startX = e.clientX - currentOffset;
+      slidePuck.style.transition = '';
+      slideWake.style.transition = '';
+      slideTrack.setPointerCapture?.(e.pointerId);
+    });
+
+    slideTrack.addEventListener('pointermove', (e) => {
+      if (!dragging || done) return;
+      updateSlidePosition(e.clientX - startX);
+    });
+
+    const endDrag = () => {
+      if (!dragging || done) return;
+      dragging = false;
+      if (maxTravel > 0 && currentOffset >= maxTravel * 0.82) {
+        completeSlide();
+      } else {
+        slidePuck.style.transition = 'transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1)';
+        slideWake.style.transition = 'width 0.38s cubic-bezier(0.34, 1.56, 0.64, 1)';
+        updateSlidePosition(0);
+      }
+    };
+
+    slideTrack.addEventListener('pointerup', endDrag);
+    slideTrack.addEventListener('pointercancel', endDrag);
+    slideTrack.addEventListener('keydown', (e) => {
+      if (done) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        completeSlide();
+      }
+    });
+  }
+
+  /* Orbiting Copy APK URL Satellite */
+  let copyApkTimer = null;
+  copyApkBtn?.addEventListener('click', async () => {
+    const { url, apkName } = getActiveApkInfo();
+    try {
+      await navigator.clipboard.writeText(url);
+      if (copyApkSatText) copyApkSatText.textContent = apkName;
+      copyApkBtn.classList.remove('og-smoked');
+      copyApkBtn.classList.add('og-violet', 'og-show-bubbles');
+      copyApkSat?.classList.add('open');
+      if (copyApkLabel) copyApkLabel.textContent = 'Copied URL';
+      if (copyApkTimer) window.clearTimeout(copyApkTimer);
+      copyApkTimer = window.setTimeout(() => {
+        copyApkBtn.classList.remove('og-violet', 'og-show-bubbles');
+        copyApkBtn.classList.add('og-smoked');
+        copyApkSat?.classList.remove('open');
+        if (copyApkLabel) copyApkLabel.textContent = 'Copy APK URL';
+      }, 2600);
+    } catch (_) {}
+  });
+
   // Sync version number & changelog directly from spidertox/Intelli main/version.json
   fetch('https://raw.githubusercontent.com/spidertox/Intelli/main/version.json', { cache: 'no-store' })
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
       if (!data || typeof data.version_name !== 'string') return;
-      // Show stable release on the main website download card (matching GitHub "Latest")
       currentReleaseVersion = data.version_name.trim() || currentReleaseVersion;
       refreshReleaseLinks();
       if (Array.isArray(data.changelog) && data.changelog.length && changelogList) {
@@ -495,9 +822,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
     })
-    .catch(() => { /* static v2.0.7 fallback remains intact */ });
+    .catch(() => { /* static fallback remains intact */ });
 
-  /* ==================== 8. Build Terminal Tabs & Copy ==================== */
+  /* ==================== 12. Build Terminal Tabs & Copy Satellite ==================== */
   const BUILD_SNIPPETS = {
     release: `# Clone with termux-am submodule
 git clone --recurse-submodules https://github.com/spidertox/Intelli.git
@@ -529,19 +856,30 @@ cd agy_ide_bridge && go test ./...
   });
 
   document.querySelectorAll('.copy-btn').forEach((btn) => {
+    let timer = null;
     btn.addEventListener('click', async () => {
       const target = document.getElementById(btn.dataset.copyTarget);
+      const sat = btn.dataset.sat ? document.getElementById(btn.dataset.sat) : null;
+      const textEl = btn.querySelector('span');
       if (!target) return;
       try {
         await navigator.clipboard.writeText(target.textContent || '');
-        const prev = btn.textContent;
-        btn.textContent = 'Copied';
-        setTimeout(() => { btn.textContent = prev; }, 1600);
+        btn.classList.remove('og-smoked');
+        btn.classList.add('og-violet', 'og-show-bubbles');
+        sat?.classList.add('open');
+        if (textEl) textEl.textContent = 'Copied';
+        if (timer) window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          btn.classList.remove('og-violet', 'og-show-bubbles');
+          btn.classList.add('og-smoked');
+          sat?.classList.remove('open');
+          if (textEl) textEl.textContent = 'Copy';
+        }, 2200);
       } catch (_) {}
     });
   });
 
-  // 9. Interactive Promo Player Sync
+  /* ==================== 13. Interactive Promo Player Sync ==================== */
   const promoFrame = document.getElementById('promoFrame');
   if (promoFrame) {
     const stepCounter = document.getElementById('promoStepCounter');
@@ -607,6 +945,8 @@ cd agy_ide_bridge && go test ./...
       if (pauseBtn) {
         const isPaused = Boolean(data.paused);
         pauseBtn.textContent = isPaused ? 'Play' : 'Pause';
+        pauseBtn.classList.toggle('og-emerald', !isPaused);
+        pauseBtn.classList.toggle('og-cobalt', isPaused);
         pauseBtn.setAttribute('aria-pressed', String(isPaused));
       }
       if (Number.isFinite(index)) {
