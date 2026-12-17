@@ -105,6 +105,9 @@ import ai.intelli.data.daemon.ProjectItem
 import ai.intelli.data.daemon.IdeDaemonManager
 import ai.intelli.data.daemon.IdeApiClient
 import ai.intelli.i18n.L
+import ai.intelli.telemetry.IntelliTelemetry
+import ai.intelli.telemetry.TelemetryPreference
+import ai.intelli.telemetry.maskSensitiveTelemetry
 
 enum class SettingsSection(private val titleText: () -> String, private val subtitleText: () -> String) {
     MAIN({ L.settings.dialog.settingsPreferences }, { L.settings.dialog.configureYourAntigemExperience }),
@@ -468,6 +471,9 @@ fun SettingsDialog(
 
     // the Language page's lists are read ahead (once, off the main thread), so it opens complete instead of filling in
     LaunchedEffect(Unit) { ai.intelli.i18n.LanguageRepo.prewarm() }
+    LaunchedEffect(currentSection) {
+        ai.intelli.telemetry.IntelliTelemetry.screen("Settings/${currentSection.name}")
+    }
 
     val isDark = isAppInDarkTheme()
     val cardBg = ai.intelli.theme.AppColors.card
@@ -1272,6 +1278,13 @@ private fun MainSettingsMenu(
                 )
             }
             val matches = filterSettingsEntries(searchable, query)
+            LaunchedEffect(query, matches.size) {
+                kotlinx.coroutines.delay(350)
+                ai.intelli.telemetry.IntelliTelemetry.capture(
+                    "settings_search_used",
+                    mapOf("has_results" to matches.isNotEmpty(), "result_count" to matches.size)
+                )
+            }
             if (matches.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -4184,7 +4197,7 @@ private fun McpOAuthSignInDialog(
                         label = { Text(L.settings.dialog.authorizationCode) },
                         singleLine = true,
                         enabled = !session.isSubmitting,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
                     )
                     Button(
                         onClick = { onSubmitCode(code.trim()) },
@@ -4583,7 +4596,7 @@ private fun AddEditMcpServerDialog(
                         placeholder = { Text("API_KEY=xyz\nDEBUG=true") },
                         minLines = 2,
                         maxLines = 4,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
                     )
                 } else {
                     // Server URL
@@ -4614,7 +4627,7 @@ private fun AddEditMcpServerDialog(
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
                     )
                 }
 
@@ -9943,6 +9956,54 @@ private fun AboutSubScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // 4b. Telemetry & Crash Diagnostics Opt-Out
+        val telemetryEnabled by TelemetryPreference.enabled.collectAsState()
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            border = cardBorder
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleRowSemantics(
+                        telemetryEnabled,
+                        { checked -> IntelliTelemetry.setEnabled(context, checked) }
+                    )
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = L.settings.dialog.telemetryCrashDiagnostics,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = L.settings.dialog.helpImproveIntelliWithAnonymousUsage,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = telemetryEnabled,
+                    modifier = Modifier.mergedIntoRow(),
+                    onCheckedChange = { checked ->
+                        IntelliTelemetry.setEnabled(context, checked)
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = ClaudeTerracotta
+                    )
+                )
             }
         }
 

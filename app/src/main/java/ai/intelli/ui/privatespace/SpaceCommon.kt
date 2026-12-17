@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import ai.intelli.data.privatespace.PrivateSpace
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -178,7 +179,7 @@ internal fun SpaceAlertDialog(
             MarkWindowSensitive()
             confirmButton()
         },
-        modifier = Modifier.hiddenFromTools(),
+        modifier = Modifier.hiddenFromTools().maskSensitiveTelemetry(),
         dismissButton = dismissButton,
         icon = icon,
         title = title,

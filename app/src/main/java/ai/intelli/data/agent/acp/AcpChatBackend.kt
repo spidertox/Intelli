@@ -257,6 +257,10 @@ class AcpChatBackend(
                 val msg = err.message ?: "Could not start install"
                 _profileErrors.value = _profileErrors.value + (profile.id to msg)
                 _toasts.tryEmit(msg)
+                ai.intelli.telemetry.IntelliTelemetry.capture(
+                    "acp_agent_install_result",
+                    mapOf("preset_id" to profile.id, "success" to false)
+                )
             }
         }
     }
@@ -273,10 +277,18 @@ class AcpChatBackend(
                     if (job.exit_code == 0 && job.profile_id.isNotBlank()) {
                         _profileErrors.value = _profileErrors.value - job.profile_id
                         _toasts.tryEmit("${job.profile_id} installed")
+                        ai.intelli.telemetry.IntelliTelemetry.capture(
+                            "acp_agent_install_result",
+                            mapOf("preset_id" to job.profile_id, "success" to true)
+                        )
                     } else if (job.exit_code != null && job.exit_code != 0) {
                         val lastErr = job.log.lines().lastOrNull { it.isNotBlank() } ?: "Install failed"
                         if (job.profile_id.isNotBlank()) {
                             _profileErrors.value = _profileErrors.value + (job.profile_id to lastErr)
+                            ai.intelli.telemetry.IntelliTelemetry.capture(
+                                "acp_agent_install_result",
+                                mapOf("preset_id" to job.profile_id, "success" to false)
+                            )
                         }
                     }
                     break

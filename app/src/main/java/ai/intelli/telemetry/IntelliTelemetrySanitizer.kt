@@ -19,17 +19,40 @@ object IntelliTelemetrySanitizer {
         "referrer"
     )
 
+    // Exception/stack-frame keys whose exact identifiers are needed for PostHog R8 symbolication.
+    private val preservedFrameKeys = setOf(
+        "map_id",
+        "platform",
+        "mechanism",
+        "type",
+        "module",
+        "function"
+    )
+
+    private val framePathKeys = setOf(
+        "filename",
+        "abs_path"
+    )
+
     fun sanitizeProperties(properties: MutableMap<String, Any>, packageName: String? = null) {
         val keys = properties.keys.toList()
         for (key in keys) {
             val raw = properties[key] ?: continue
-            val sanitized: Any = if (key in urlKeys && raw is String) {
-                TextScrubber.stripUrlSecrets(raw)
-            } else {
-                sanitizeValue(raw, packageName) ?: continue
-            }
+            val sanitized = sanitizeEntry(key, raw, packageName) ?: continue
             properties[key] = sanitized
         }
+    }
+
+    private fun sanitizeEntry(key: String?, value: Any?, packageName: String?): Any? {
+        if (value is String && key != null) {
+            return when (key) {
+                in preservedFrameKeys -> value
+                in framePathKeys -> TextScrubber.scrubPath(value, packageName)
+                in urlKeys -> TextScrubber.scrubUrl(value, packageName)
+                else -> TextScrubber.scrub(value, packageName)
+            }
+        }
+        return sanitizeValue(value, packageName)
     }
 
     private fun sanitizeValue(value: Any?, packageName: String?): Any? = when (value) {
@@ -38,12 +61,7 @@ object IntelliTelemetrySanitizer {
         is Map<*, *> -> {
             val out = LinkedHashMap<Any?, Any?>(value.size)
             for ((k, v) in value) {
-                val keyStr = k as? String
-                out[k] = if (keyStr != null && keyStr in urlKeys && v is String) {
-                    TextScrubber.stripUrlSecrets(v)
-                } else {
-                    sanitizeValue(v, packageName)
-                }
+                out[k] = sanitizeEntry(k as? String, v, packageName)
             }
             out
         }

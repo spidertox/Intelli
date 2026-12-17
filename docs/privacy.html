@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacy Policy — Intelli AI</title>
-  <meta name="description" content="Privacy Policy for Intelli AI (ai.intelli): local-first Android coding workspace, device permissions, minimal install/update telemetry, Private Space encryption, and user-initiated OAuth/API connections.">
+  <meta name="description" content="Privacy Policy for Intelli AI (ai.intelli): local-first Android coding workspace, device permissions, opt-out anonymous telemetry and crash diagnostics, Private Space encryption, and user-initiated OAuth/API connections.">
   <meta name="keywords" content="antigem, antigem ai, com.antigem, Intelli AI, ai.intelli, privacy policy, Android IDE privacy, Private Space AES-256-GCM">
   <link rel="canonical" href="https://spidertox.github.io/Intelli/privacy.html">
   <meta name="author" content="KRISHNA (spidertox)">
@@ -15,7 +15,7 @@
   <meta property="og:url" content="https://spidertox.github.io/Intelli/privacy.html">
   <meta property="og:site_name" content="Intelli AI">
   <meta property="og:title" content="Privacy Policy — Intelli AI">
-  <meta property="og:description" content="How Intelli AI (ai.intelli) handles local data, permissions, Private Space encryption, install telemetry, and third-party AI/OAuth connections.">
+  <meta property="og:description" content="How Intelli AI (ai.intelli) handles local data, permissions, Private Space encryption, opt-out anonymous PostHog telemetry and crash diagnostics, and third-party AI/OAuth connections.">
   <meta property="og:image" content="https://spidertox.github.io/Intelli/readme/hero.webp">
   <script type="application/ld+json">
   {
@@ -78,7 +78,7 @@
         <ul class="guide-nav-list">
           <li><a href="#overview">1. Overview &amp; Scope</a></li>
           <li><a href="#local-data">2. Local-First Data &amp; Vault</a></li>
-          <li><a href="#telemetry">3. Install &amp; Update Signals</a></li>
+          <li><a href="#telemetry">3. Anonymous Telemetry &amp; Replay</a></li>
           <li><a href="#third-party">4. AI Providers &amp; OAuth</a></li>
           <li><a href="#permissions">5. Device Permissions</a></li>
           <li><a href="#diagnostics">6. Diagnostic Reports</a></li>
@@ -100,10 +100,10 @@
 
     <article class="markdown-article">
       <h1>Privacy Policy for Intelli AI</h1>
-      <p><strong>Effective Date:</strong> December 2, 2026 &middot; <strong>Package ID:</strong> <code>ai.intelli</code> (debug variant: <code>ai.intldev</code>) &middot; <strong>Maintainer:</strong> KRISHNA (<code>spidertox</code>)</p>
+      <p><strong>Effective Date:</strong> December 17, 2026 &middot; <strong>Package ID:</strong> <code>ai.intelli</code> (debug variant: <code>ai.intldev</code>) &middot; <strong>Maintainer:</strong> KRISHNA (<code>spidertox</code>)</p>
 
       <blockquote>
-        <p><strong>Summary:</strong> Intelli AI is open-source, local-first software licensed under GNU GPLv3. Your code, chats, terminal files, SSH keys, and API credentials stay on your device unless you actively connect to an external AI provider, MCP server, GitHub account, or remote host. Intelli AI contains no ads, does not sell personal data, and sends only minimal anonymized install/update counters from official release builds.</p>
+        <p><strong>Summary:</strong> Intelli AI is open-source, local-first software licensed under GNU GPLv3. Your code, chats, terminal files, SSH keys, and API credentials stay on your device unless you actively connect to an external AI provider, MCP server, GitHub account, or remote host. Intelli AI contains no ads, does not sell personal data, and official release builds send only anonymous, scrubbed product telemetry, error reports, and strictly masked session replays with a one-tap opt-out toggle in Settings.</p>
       </blockquote>
 
       <h2 id="overview">1. Overview &amp; Scope</h2>
@@ -120,14 +120,17 @@
         <li><strong>Connect to PC &amp; Server Mode:</strong> Pairing with VS Code on your own PC uses local network mDNS discovery, zero-knowledge <strong>SPAKE2</strong> code verification, and scoped SSH keys directly between your devices—no relay server sees your code or chats.</li>
       </ul>
 
-      <h2 id="telemetry">3. Minimal Install &amp; Update Telemetry</h2>
+      <h2 id="telemetry">3. Anonymous Telemetry, Error Tracking &amp; Masked Replay</h2>
       <p>
-        Official release builds use <strong>TelemetryDeck</strong> strictly to count aggregate app installs and version updates (<code>App.installed</code> and <code>App.updated</code>, with optional <code>previousVersionCode</code>).
+        Official release builds use <strong>PostHog</strong> (US Cloud, <code>us.i.posthog.com</code>) for anonymous product analytics, feature flags, scrubbed error tracking, and mobile session replay so crashes and UI regressions can be diagnosed across Android devices.
       </p>
       <ul>
-        <li><strong>No Session or Behavioral Tracking:</strong> Per-launch session tracking is explicitly disabled (<code>NoSessionTracking</code>). Signals are not sent on every app open, and usage duration, prompts, code, file names, or crash contents are not collected.</li>
-        <li><strong>No Raw Device Identifiers:</strong> Your raw Android ID is never transmitted. Intelli AI hashes the device ID together with hardware model metadata and an app salt locally using <strong>SHA-256</strong> before passing the anonymized digest to TelemetryDeck.</li>
-        <li><strong>No Ads or Data Brokers:</strong> Intelli AI does not include advertising SDKs, advertising IDs, or cross-app tracking.</li>
+        <li><strong>Anonymous Deterministic Install ID:</strong> Your raw Android ID, name, and email are never transmitted. Intelli AI hashes device metadata locally using <strong>SHA-256</strong> and derives a deterministic anonymous UUID, with person profiles restricted to explicit identification only (never automatic).</li>
+        <li><strong>Build Provenance &amp; Debug Gating:</strong> Release telemetry runs only on official release builds verified against the maintainer certificate digest (<code>RELEASE_CERT_SHA256</code>) and build provenance. Debug builds and third-party/repacked builds do not send release telemetry.</li>
+        <li><strong>Automatic Secret Scrubbing:</strong> Every telemetry event, screen name, error stack trace, and breadcrumb passes through <code>IntelliBeforeSend</code> and <code>TextScrubber</code> on-device before upload, stripping URL query parameters and userinfo as well as API keys, OAuth/JWT tokens, email addresses, private file paths, and IP addresses.</li>
+        <li><strong>Strictly Masked Session Replay:</strong> Mobile session replay configures <code>maskAllTextInputs = true</code>, <code>maskAllImages = true</code>, and <code>captureLogcat = false</code>. Sensitive surfaces—including <strong>Private Space</strong> (<code>FLAG_SECURE</code>), server/provider/GitHub credential and SSH/passphrase forms, chat message history and composers, and terminal/server output views—are explicitly tagged <code>ph-no-capture</code> and remain blacked out, while non-sensitive IDE, Notes, Files, Run, and Network Inspector UI layout stays visible for visual debugging.</li>
+        <li><strong>Instant Opt-Out Anytime:</strong> Open <strong>Settings &rarr; About &rarr; Telemetry &amp; Crash Diagnostics</strong> to disable all PostHog analytics, crash uploads, feature flag fetches, and session replays at any time.</li>
+        <li><strong>No Ads or Data Brokers:</strong> Intelli AI does not include advertising SDKs, advertising IDs, surveys, or cross-app tracking.</li>
       </ul>
 
       <h2 id="third-party">4. User-Initiated AI Providers, OAuth &amp; External Services</h2>
@@ -198,7 +201,7 @@
 
       <h2 id="diagnostics">6. Troubleshooting &amp; Diagnostic Reports</h2>
       <p>
-        If you generate a troubleshooting report inside the app, Intelli AI automatically redacts security tokens, CSRF values, API keys, email addresses, and public IP addresses. Because logs may still reflect commands or filenames from your workspace, please review any generated report before sharing it publicly (for example, on GitHub Issues).
+        If you generate a troubleshooting report inside the app—or leave automated crash diagnostics enabled in <strong>Settings &rarr; About</strong>—Intelli AI passes crash traces, breadcrumbs, and logs through the shared <code>TextScrubber</code> and <code>IntelliBeforeSend</code> pipeline to redact security tokens, OAuth/JWT strings, API keys, email addresses, URL credentials/queries, private file paths, and public IP addresses. Because manual logs may still reflect commands or filenames from your workspace, please review any manually exported report before sharing it publicly (for example, on GitHub Issues).
       </p>
 
       <h2 id="retention">7. Data Retention, Access &amp; Deletion</h2>

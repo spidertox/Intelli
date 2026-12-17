@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import ai.intelli.theme.ClaudeTerracotta
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import org.json.JSONArray
 import org.json.JSONObject
 import ai.intelli.i18n.L
@@ -63,6 +64,7 @@ fun RawPayloadDialog(
                 .fillMaxWidth(0.98f)
                 .fillMaxHeight(0.86f)
                 .padding(8.dp)
+                .maskSensitiveTelemetry()
         ) {
             Column(
                 modifier = Modifier

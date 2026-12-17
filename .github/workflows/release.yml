@@ -92,6 +92,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest \
+            --tests "ai.intelli.telemetry.*" \
             --tests "ai.intelli.crash.*" \
             --tests "ai.intelli.data.local.*" \
             --tests "ai.intelli.data.netcap.*" \
@@ -109,6 +110,8 @@ jobs:
             --tests "ai.intelli.ui.main.*"
 
       - name: Build Release APKs
+        env:
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
         run: |
           chmod +x gradlew scripts/build_all_apks.sh
           ./scripts/build_all_apks.sh --release
@@ -122,6 +125,8 @@ jobs:
       # APK above leaves that bridge out and installs this one over itself from its chroot page; the chroot app's
       # updater downloads this file.
       - name: Build chroot Release APK
+        env:
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
         run: ./scripts/build_all_apks.sh --release --chroot
 
       - name: Save chroot R8 mapping
@@ -131,10 +136,40 @@ jobs:
       # bridge too; the x86_64 app's updater downloads this one. Its bridge links through the Android NDK's clang,
       # which the runner has (ANDROID_NDK_HOME).
       - name: Build x86_64 Release APK
+        env:
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
         run: ./scripts/build_all_apks.sh --release --x86_64
 
       - name: Save x86_64 R8 mapping
         run: zip -j "output/Intelli-${{ steps.version.outputs.tag }}-x86_64-mapping.zip" app/build/outputs/mapping/release/mapping.txt
+
+      - name: Upload R8 mappings to PostHog
+        if: ${{ secrets.POSTHOG_CLI_API_KEY != '' && secrets.POSTHOG_PROJECT_ID != '' }}
+        env:
+          POSTHOG_CLI_HOST: https://us.posthog.com
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+          POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+        run: |
+          VER_NAME=$(python3 scripts/release_version.py name)
+          VER_CODE=$(python3 scripts/release_version.py code)
+          TAG="${{ steps.version.outputs.tag }}"
+          upload_map() {
+            local zip_file="$1"
+            local suffix="$2"
+            local map_dir="$RUNNER_TEMP/posthog-map${suffix}"
+            rm -rf "$map_dir" && mkdir -p "$map_dir"
+            unzip -q "$zip_file" mapping.txt -d "$map_dir" || return 0
+            npx -y @posthog/cli@0.20.3 proguard upload \
+              --path "$map_dir/mapping.txt" \
+              --map-id "ai.intelli${suffix}@${VER_NAME}+${VER_CODE}" \
+              --release-name "ai.intelli${suffix}" \
+              --release-version "${VER_NAME}" \
+              --build "${VER_CODE}" \
+              --skip-on-conflict || echo "::warning::PostHog mapping upload failed for ai.intelli${suffix}"
+          }
+          upload_map "output/Intelli-${TAG}-mapping.zip" ""
+          upload_map "output/Intelli-${TAG}-chroot-mapping.zip" "-chroot"
+          upload_map "output/Intelli-${TAG}-x86_64-mapping.zip" "-x86_64"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

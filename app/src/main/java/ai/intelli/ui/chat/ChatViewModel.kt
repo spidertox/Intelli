@@ -97,9 +97,22 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         // the open chat's agent, for the crash report (only when it changes)
+        var previousAgent: String? = null
         viewModelScope.launch {
             store.currentConversation.map { it?.agent?.name ?: "none" }.distinctUntilChanged()
-                .collect { ai.intelli.crash.CrashBreadcrumbs.chatAgent = it }
+                .collect { agentName ->
+                    ai.intelli.crash.CrashBreadcrumbs.chatAgent = agentName
+                    if (agentName != "none") {
+                        val prev = previousAgent
+                        if (prev != null && prev != agentName) {
+                            ai.intelli.telemetry.IntelliTelemetry.capture(
+                                "agent_selected",
+                                mapOf("agent_kind" to agentName, "previous_agent" to prev)
+                            )
+                        }
+                        previousAgent = agentName
+                    }
+                }
         }
     }
 
@@ -735,6 +748,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (isLocalActive) {
             val toSend = if (pendingHandoff != null) wrapHandoff(content, content) else content
             if (!localBackend.trySendMessage(toSend)) return false
+            ai.intelli.telemetry.IntelliTelemetry.capture(
+                "chat_message_dispatched",
+                mapOf(
+                    "agent_kind" to AgentKind.LOCAL.name,
+                    "mid_turn_mode" to ai.intelli.ui.components.midTurnSendModeOf(AgentKind.LOCAL).name,
+                    "has_attachments" to false,
+                    "attachment_count" to 0,
+                    "from_handoff" to (pendingHandoff != null)
+                )
+            )
             if (pendingHandoff != null) _pendingHandoff.value = null
             return true
         }
@@ -774,6 +797,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             syncAccepted = tryDispatch(finalPrompt)
             if (syncAccepted) {
+                val dispatchedAgent = currentConversation.value?.agent ?: activeAgent.value
+                ai.intelli.telemetry.IntelliTelemetry.capture(
+                    "chat_message_dispatched",
+                    mapOf(
+                        "agent_kind" to dispatchedAgent.name,
+                        "mid_turn_mode" to ai.intelli.ui.components.midTurnSendModeOf(dispatchedAgent).name,
+                        "has_attachments" to refs.isNotEmpty(),
+                        "attachment_count" to refs.size,
+                        "from_handoff" to (pendingHandoff != null)
+                    )
+                )
                 rememberCopies(chatId, refs)
                 if (pendingHandoff != null) _pendingHandoff.value = null
             }
@@ -1174,6 +1208,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             estimatedTokens = result.estimatedTokens
         )
         _handoffRequest.value = null
+        ai.intelli.telemetry.IntelliTelemetry.capture(
+            "cross_agent_handoff_triggered",
+            mapOf(
+                "from_agent" to source.agent.name,
+                "to_agent" to targetAgent.name,
+                "manual" to true,
+                "send_immediately" to sendImmediately
+            )
+        )
 
         if (sendImmediately) {
             if (req.initialFollowUp.isNotBlank() && effectiveFollowUp == req.initialFollowUp.trim()) {
@@ -1228,13 +1271,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _showArchivedChats = MutableStateFlow(false)
     val showArchivedChats: StateFlow<Boolean> = _showArchivedChats.asStateFlow()
     fun setShowArchivedChats(on: Boolean) { _showArchivedChats.value = on }
-    fun stopStreaming() = when {
-        isClaudeActive -> claudeBackend.stopStreaming()
-        isOpenCodeActive -> openCodeBackend.stopStreaming()
-        isCodexActive -> codexBackend.stopStreaming()
-        isLocalActive -> localBackend.stopStreaming()
-        isAcpActive -> acpBackend.stopStreaming()
-        else -> agyBackend.stopStreaming()
+    fun stopStreaming() {
+        ai.intelli.telemetry.IntelliTelemetry.capture(
+            "chat_turn_stopped",
+            mapOf("agent_kind" to activeAgent.value.name)
+        )
+        when {
+            isClaudeActive -> claudeBackend.stopStreaming()
+            isOpenCodeActive -> openCodeBackend.stopStreaming()
+            isCodexActive -> codexBackend.stopStreaming()
+            isLocalActive -> localBackend.stopStreaming()
+            isAcpActive -> acpBackend.stopStreaming()
+            else -> agyBackend.stopStreaming()
+        }
     }
 
     /** Messages sent while the agent was working, waiting to be delivered (queued-messages card). */

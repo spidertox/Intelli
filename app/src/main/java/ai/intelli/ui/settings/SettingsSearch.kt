@@ -70,5 +70,5 @@ private val SECTION_KEYWORDS: Map<String, List<String>> = mapOf(
     "DATA_PROTECTION" to listOf("uninstall shield", "device admin", "data", "protection", "security"),
     "UPDATES" to listOf("update", "beta", "ota", "version", "release"),
     "TROUBLESHOOT" to listOf("troubleshoot", "logs", "reset", "repair", "fix"),
-    "ABOUT" to listOf("about", "version", "changelog", "what's new", "license")
+    "ABOUT" to listOf("about", "version", "changelog", "what's new", "license", "telemetry", "analytics", "posthog", "privacy", "crash")
 )

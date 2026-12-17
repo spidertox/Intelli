@@ -365,6 +365,7 @@ class MainActivity : ComponentActivity() {
             // Jarvis (voice mode) needs to know which screen the user is on
             LaunchedEffect(currentViewMode) {
                 ai.intelli.data.jarvis.JarvisController.screen.value = currentViewMode.name.lowercase()
+                ai.intelli.telemetry.IntelliTelemetry.screen("Main/${currentViewMode.name}")
             }
 
             // Any page change (a pill's icon panel, a notification, a screen's own button) closes the page overview
@@ -1186,6 +1187,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIncomingFileIntent(intent)
         handleJarvisIntent(intent)
         handleVoiceCallIntent(intent)

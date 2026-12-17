@@ -34,6 +34,9 @@ class TerminalActivity : ComponentActivity() {
             }
 
             GeminiTheme(darkTheme = useDarkTheme) {
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    ai.intelli.telemetry.IntelliTelemetry.screen("Activity/Terminal")
+                }
                 LocalTerminalDialog(
                     onDismiss = { finish() }
                 )

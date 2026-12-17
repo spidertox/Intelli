@@ -753,7 +753,7 @@
     "androiddev.manager.emptyResponseUrl": "Empty response: {url}",
     "androiddev.manager.theseSetupFilesVersionAreFrom": "These setup files ({version}) are from before the Ubuntu chroot was supported. Get the setup files again once their source has version 1.1.0 or newer.",
     "androiddev.manager.unknownVersion": "unknown version",
-    "app.antiGemApplication.unofficialBuildAnalyticsDisabled": "Unofficial build: analytics disabled. Developer: set your own TelemetryDeck app ID and RELEASE_CERT_SHA256 in IntelliApplication.kt.",
+    "app.antiGemApplication.unofficialBuildAnalyticsDisabled": "Unofficial build: telemetry disabled. Developer: configure POSTHOG_PROJECT_TOKEN (Gradle/env) and RELEASE_CERT_SHA256 in IntelliApplication.kt.",
     "app.mainActivity.couldNotOpenName": "Could not open {name}",
     "browser.extensionManager.noOutput": "; no output",
     "browser.identity.linux": "Linux",
@@ -9822,7 +9822,9 @@
     "chat.screen.reviewChanges": "Review changes",
     "chat.screen.reviewRecentCodeChangesForBugs": "Review recent code changes for bugs and edge cases.",
     "chat.screen.writeTests": "Write tests",
-    "chat.screen.writeUnitTestsCoveringTheImportant": "Write unit tests covering the important behavior and edge cases."
+    "chat.screen.writeUnitTestsCoveringTheImportant": "Write unit tests covering the important behavior and edge cases.",
+    "settings.dialog.telemetryCrashDiagnostics": "Telemetry & Crash Diagnostics",
+    "settings.dialog.helpImproveIntelliWithAnonymousUsage": "Help improve Intelli with anonymous usage analytics, scrubbed crash reports, and masked session replays. Private Space, credentials, chat messages, and terminal content stay masked."
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

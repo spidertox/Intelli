@@ -18,6 +18,7 @@ object TelemetryPreference {
     private val _enabled = MutableStateFlow(true)
     val enabled: StateFlow<Boolean> = _enabled
 
+    @Synchronized
     fun init(context: Context) {
         if (sp != null) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

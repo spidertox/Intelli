@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import ai.intelli.data.privatespace.PasswordTools
 import ai.intelli.data.privatespace.PinResult
 import ai.intelli.data.privatespace.PrivateSpace
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import ai.intelli.data.privatespace.QuickNotice
 import ai.intelli.data.privatespace.QuickUnlockState
 import ai.intelli.data.privatespace.SpaceHardwareKeys
@@ -115,7 +116,7 @@ fun PrivateSpaceScreen(onClose: () -> Unit, modifier: Modifier = Modifier) {
     val spaceClipboard = remember(platformClipboard) { SpaceClipboard(context.applicationContext, platformClipboard) }
     CompositionLocalProvider(LocalClipboard provides spaceClipboard, LocalSpaceHideFromTools provides hideFromTools) {
         InterceptPlatformTextInput(NoLearningTextInput) {
-            Surface(modifier.fillMaxSize().hiddenFromTools(), color = MaterialTheme.colorScheme.background) {
+            Surface(modifier.fillMaxSize().maskSensitiveTelemetry().hiddenFromTools(), color = MaterialTheme.colorScheme.background) {
                 when {
                     status == SpaceStatus.NOT_SET_UP || setupActive -> SetupFlow(
                         onClose = onClose,

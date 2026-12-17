@@ -43,6 +43,7 @@ import ai.intelli.data.miniapps.MiniApp
 import ai.intelli.data.miniapps.MiniAppError
 import ai.intelli.data.miniapps.MiniAppInstaller
 import ai.intelli.data.miniapps.MiniAppPermissions
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import ai.intelli.data.miniapps.MiniAppSigning
 import ai.intelli.data.miniapps.MiniApps
 import kotlinx.coroutines.Dispatchers
@@ -316,7 +317,8 @@ internal fun AskText(title: String, message: String, password: Boolean, confirm:
         text = {
             Column {
                 Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
-                OutlinedTextField(value, { value = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                OutlinedTextField(value, { value = it }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().then(if (password) Modifier.maskSensitiveTelemetry() else Modifier),
                     visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
                     keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else KeyboardType.Text))
             }
@@ -339,9 +341,9 @@ private fun BackupKeyDialog(afterCreate: Boolean, onResult: (String?) -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(L.miniapps.miniAppInstallUi.theKeyIsSavedLockedWith,
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
-                OutlinedTextField(pw, { pw = it }, singleLine = true, label = { Text(L.miniapps.miniAppInstallUi.password8Characters) }, modifier = Modifier.fillMaxWidth(),
+                OutlinedTextField(pw, { pw = it }, singleLine = true, label = { Text(L.miniapps.miniAppInstallUi.password8Characters) }, modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry(),
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                OutlinedTextField(again, { again = it }, singleLine = true, label = { Text(L.miniapps.miniAppInstallUi.repeatThePassword) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                OutlinedTextField(again, { again = it }, singleLine = true, label = { Text(L.miniapps.miniAppInstallUi.repeatThePassword) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).maskSensitiveTelemetry(),
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     isError = again.isNotEmpty() && again != pw)
                 Text(L.miniapps.miniAppInstallUi.youNeedThisPasswordToRestore,
