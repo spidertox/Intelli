@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Intelli AI — Coding Agents, Native Linux Terminal &amp; Mobile IDE for Android</title>
 
-  <meta name="title" content="Intelli AI — Coding Agents, Native Linux Terminal & Mobile IDE for Android">
+  <meta name="title" content="Intelli AI — Coding Agents, Native Linux Terminal &amp; Mobile IDE for Android">
   <meta name="description" content="Intelli AI: Run Antigravity (agy), Claude Code, OpenCode, and Codex on Android with a real Termux-based Linux terminal, code editor, browser automation, and an embedded Go IDE bridge.">
   <meta name="keywords" content="antigem, antigem ai, com.antigem, Intelli AI, Intelli, ai.intelli, Android IDE, Claude Code Android, OpenCode Android, Codex Android, Antigravity agy, Termux Linux, Mobile Code Editor, Ubuntu Chroot">
   <meta name="author" content="KRISHNA (spidertox)">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
-  <meta name="theme-color" content="#0a0d14">
+  <meta name="theme-color" content="#FEF1CF">
 
   <link rel="canonical" href="https://spidertox.github.io/Intelli/">
   <meta name="google-site-verification" content="zBnJ1iVESAD_3KSxmj2rT-AOWetMWXAr00X3F3q7Isc" />
@@ -35,7 +35,7 @@
     "@type": "SoftwareApplication",
     "name": "Intelli AI",
     "alternateName": ["Intelli", "antigem", "AntiGem", "antigem ai", "AntiGem AI", "com.antigem", "ai.intelli"],
-    "softwareVersion": "2.0.7",
+    "softwareVersion": "2.0.10",
     "headline": "Mobile AI Coding Workspace & Native Linux IDE",
     "operatingSystem": "Android 7.0+",
     "applicationCategory": "DeveloperApplication",
@@ -68,637 +68,784 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <script>
     (function () {
-      var saved = localStorage.getItem('intelli-theme');
-      if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      try {
+        var saved = localStorage.getItem('intelli-theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
     })();
   </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <!-- Navigation -->
-  <nav class="navbar">
-    <div class="container nav-inner">
-      <a href="#" class="nav-brand">
-        <img src="readme/icon.png" alt="Intelli AI logo" class="brand-logo" width="30" height="30">
-        <span>Intelli AI</span>
-        <span class="version-pill" id="navVersionPill">v2.0.7</span>
+  <!-- Atmospheric Stage Backdrop & Subtle Ambient Canvas -->
+  <div class="ambient-stage-photo" aria-hidden="true">
+    <img src="readme/hero.webp" alt="">
+    <div class="ambient-stage-scrim"></div>
+    <canvas id="ambientCanvas" class="rain-canvas"></canvas>
+  </div>
+  <div class="studio-grain" aria-hidden="true"></div>
+
+  <!-- Floating Liquid-Glass Pill Navigation -->
+  <header class="site-header">
+    <nav class="nav-pill liquid-glass" aria-label="Primary navigation">
+      <a href="#top" class="brand-lockup">
+        <img src="readme/icon.png" alt="Intelli AI logo" class="brand-emblem" width="32" height="32">
+        <span class="brand-word">INTELLI</span>
       </a>
 
-      <ul class="nav-links" id="navLinks">
-        <li><a href="#agents">Agents</a></li>
-        <li><a href="#architecture">Runtimes</a></li>
-        <li><a href="#features">Capabilities</a></li>
-        <li><a href="#promo">Promo</a></li>
-        <li><a href="#showcase">Screens</a></li>
-        <li><a href="#download">Download</a></li>
-        <li><a href="#guides">Guides</a></li>
-      </ul>
+      <div class="nav-links" id="navLinks">
+        <a href="#agents" class="nav-link">Agents</a>
+        <a href="#architecture" class="nav-link">Runtimes</a>
+        <a href="#features" class="nav-link">Capabilities</a>
+        <a href="#promo" class="nav-link">Promo</a>
+        <a href="#showcase" class="nav-link">Screens</a>
+        <a href="#download" class="nav-link">Download</a>
+        <a href="#guides" class="nav-link">Guides</a>
+      </div>
 
       <div class="nav-actions">
-        <button class="icon-btn" id="themeToggleBtn" aria-label="Toggle light or dark theme" title="Toggle theme">
-          <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-          <svg id="themeIconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <button
+          type="button"
+          class="og-pill og-smoked og-pill-compact icon-pill-btn rain-active"
+          id="ambientToggleBtn"
+          aria-label="Toggle ambient drizzle overlay"
+          aria-pressed="true"
+          title="Ambient drizzle: On"
+        >
+          <span class="og-rain-dot" aria-hidden="true"></span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>
+          <span class="theme-label">Ambience</span>
         </button>
-        <a href="https://github.com/spidertox/Intelli" target="_blank" rel="noopener noreferrer" class="btn btn-secondary nav-cta-github">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-          <span>GitHub</span>
+
+        <button
+          type="button"
+          class="og-pill og-smoked og-pill-compact icon-pill-btn"
+          id="themeToggleBtn"
+          aria-label="Toggle Paper light or Midnight dark theme"
+          title="Switch Paper / Midnight theme"
+        >
+          <span class="og-solar-halo" aria-hidden="true">
+            <svg id="themeIconSun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            <svg id="themeIconMoon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </span>
+          <span class="theme-label" id="themeToggleLabel">Midnight</span>
+        </button>
+
+        <a href="#download" class="og-pill og-emerald og-pill-compact nav-cta-desktop">
+          <span class="og-bubbles" aria-hidden="true">
+            <span class="og-bubble og-bubble-lg emerald"></span>
+            <span class="og-bubble og-bubble-md emerald"></span>
+            <span class="og-bubble og-bubble-sm emerald"></span>
+          </span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span id="navVersionPill">v2.0.10</span>
         </a>
-        <a href="#download" class="btn btn-primary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Get APK</span>
-        </a>
-        <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Open navigation menu" aria-expanded="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+
+        <button
+          type="button"
+          class="og-pill og-smoked og-pill-compact icon-pill-btn mobile-menu-btn"
+          id="mobileMenuBtn"
+          aria-label="Open navigation menu"
+          aria-expanded="false"
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
         </button>
       </div>
-    </div>
-  </nav>
-
-  <!-- Hero -->
-  <header class="hero">
-    <div class="container">
-      <div class="hero-top">
-        <div class="hero-emblem-row">
-          <img src="readme/icon.png" alt="" class="hero-emblem-icon" width="24" height="24">
-          <span class="status-dot"></span>
-          <span id="heroReleaseLabel">Package ai.intelli · Standalone v2.0.7</span>
-        </div>
-
-        <h1 class="hero-title">
-          Four AI coding agents and a real Linux workspace
-          <span class="hero-title-accent">on your phone.</span>
-        </h1>
-
-        <p class="hero-lead">
-          Intelli AI pairs Antigravity, Claude Code, OpenCode, and Codex with a native-speed Linux userland, multi-tab code editor, and controllable browser—backed by an embedded Go bridge.
-        </p>
-
-        <div class="hero-cta">
-          <a href="#download" class="btn btn-primary btn-lg" id="heroDownloadBtn">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span id="heroDownloadLabel">Download Intelli AI v2.0.7</span>
-          </a>
-          <a href="#promo" class="btn btn-secondary btn-lg">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-            <span>Watch Promo</span>
-          </a>
-          <a href="guide.html?doc=jarvis" class="btn btn-secondary btn-lg">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-            <span>Read the Docs</span>
-          </a>
-          <a href="https://dev.to/spidertox/how-i-built-a-mobile-workspace-to-run-claude-code-and-ai-agents-on-android-4p14" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-lg">
-            <span>Dev.to Story &rarr;</span>
-          </a>
-          <a href="https://github.com/spidertox/Intelli" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-lg">
-            <span>View Source &rarr;</span>
-          </a>
-        </div>
-
-        <div class="hero-meta-strip">
-          <span>Package: ai.intelli</span>
-          <span>&bull;</span>
-          <span>Kotlin &amp; Jetpack Compose</span>
-          <span>&bull;</span>
-          <span>Embedded Go Bridge</span>
-          <span>&bull;</span>
-          <span>ARM64 / ARMv7 / x86_64</span>
-          <span>&bull;</span>
-          <span>GNU GPLv3</span>
-        </div>
-      </div>
-
-      <div class="hero-showcase">
-        <img src="readme/hero.webp" alt="Intelli AI running on a phone: code editor, browser preview, Claude Code chat, fastfetch terminal, and model picker">
-        <div class="hero-showcase-caption">
-          <span><strong>One workspace, five surfaces:</strong> Code editor, live localhost browser preview, structured agent chat, fastfetch PTY terminal, and model quota switcher.</span>
-          <span style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--text-muted);">No root required &middot; Installs alongside Termux</span>
-        </div>
-      </div>
-    </div>
+    </nav>
   </header>
 
-  <!-- Interactive Four-Agent Workbench -->
-  <section id="agents">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-kicker">Structured Agent Support</span>
-        <h2 class="section-title">Four coding engines, one native chat UI.</h2>
-        <p class="section-desc">
-          Intelli AI reads each agent's structured protocol instead of scraping raw terminal ANSI text—so tool approvals, thinking blocks, diffs, subagents, and quota meters render cleanly.
-        </p>
+  <!-- Mobile Bottom Sheet -->
+  <div class="mobile-sheet-backdrop" id="mobileSheetBackdrop" role="dialog" aria-modal="true" aria-label="Mobile navigation">
+    <div class="mobile-sheet liquid-glass">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="mobile-sheet-head">
+        <span class="brand-word">INTELLI AI · MENU</span>
+        <button type="button" class="og-pill og-smoked og-pill-compact icon-pill-btn" id="mobileSheetClose" aria-label="Close navigation menu">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
-
-      <div class="agent-workbench">
-        <div class="agent-tabs" role="tablist" aria-label="Supported AI Coding Agents">
-          <button class="agent-tab active" role="tab" aria-selected="true" data-agent="claude">
-            <div class="agent-tab-top">
-              <span class="agent-tab-name">Claude Code</span>
-              <span class="agent-tab-proto">stream-json</span>
-            </div>
-            <p class="agent-tab-summary">Anthropic's official CLI plus OpenRouter, DeepSeek, Kimi &amp; GLM presets.</p>
-          </button>
-
-          <button class="agent-tab" role="tab" aria-selected="false" data-agent="agy">
-            <div class="agent-tab-top">
-              <span class="agent-tab-name">Antigravity (agy)</span>
-              <span class="agent-tab-proto">Wire gRPC</span>
-            </div>
-            <p class="agent-tab-summary">Google's agy CLI via direct gRPC hub mode, live quota, and Cloud Agents.</p>
-          </button>
-
-          <button class="agent-tab" role="tab" aria-selected="false" data-agent="opencode">
-            <div class="agent-tab-top">
-              <span class="agent-tab-name">OpenCode</span>
-              <span class="agent-tab-proto">200+ providers</span>
-            </div>
-            <p class="agent-tab-summary">Connect Ollama, LM Studio, Copilot, OpenRouter, or custom endpoints.</p>
-          </button>
-
-          <button class="agent-tab" role="tab" aria-selected="false" data-agent="codex">
-            <div class="agent-tab-top">
-              <span class="agent-tab-name">Codex</span>
-              <span class="agent-tab-proto">app-server</span>
-            </div>
-            <p class="agent-tab-summary">OpenAI's CLI with ChatGPT auth, plan mode, /review, and queued turns.</p>
-          </button>
-        </div>
-
-        <div class="agent-stage" id="agentStage">
-          <div class="agent-stage-copy">
-            <h3 id="agentTitle">Claude Code</h3>
-            <p class="agent-stage-lead" id="agentLead">Runs Anthropic's official <code>claude</code> CLI inside your Linux workspace with one process per chat and live stream-json events.</p>
-            <ul class="check-list" id="agentPoints"></ul>
-            <div class="agent-stage-note" id="agentNote"></div>
-          </div>
-
-          <div class="phone-frame" id="agentPhoneFrame" title="Click to enlarge screenshot">
-            <img id="agentImg" src="readme/screens/chat_agent_working.webp" alt="Claude Code running inside Intelli AI">
-            <span class="phone-zoom-chip">Inspect</span>
-          </div>
-        </div>
+      <div class="mobile-sheet-list">
+        <a href="#agents" class="mobile-sheet-link"><span>Coding Agents</span><span>&rarr;</span></a>
+        <a href="#architecture" class="mobile-sheet-link"><span>Runtimes &amp; Bridge</span><span>&rarr;</span></a>
+        <a href="#features" class="mobile-sheet-link"><span>Capabilities &amp; MCP</span><span>&rarr;</span></a>
+        <a href="#promo" class="mobile-sheet-link"><span>Promo Walkthrough</span><span>&rarr;</span></a>
+        <a href="#showcase" class="mobile-sheet-link"><span>Feature Tour</span><span>&rarr;</span></a>
+        <a href="#download" class="mobile-sheet-link"><span>Download APK</span><span>&rarr;</span></a>
+        <a href="#guides" class="mobile-sheet-link"><span>Guides &amp; Privacy</span><span>&rarr;</span></a>
       </div>
     </div>
-  </section>
+  </div>
 
-  <!-- Interactive Runtime Switcher & Bridge Architecture -->
-  <section id="architecture">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-kicker">Execution Environments</span>
-        <h2 class="section-title">Run tools on the phone, in Ubuntu, on a VPS, or on your PC.</h2>
-        <p class="section-desc">
-          Switch where your bridge, shell, and coding agents live in <code>Settings &rarr; Where agents run</code> without leaving the same interface.
-        </p>
+  <main>
+    <!-- Hero -->
+    <section id="top" class="hero-section">
+      <div class="hero-backdrop" aria-hidden="true">
+        <img src="readme/hero.webp" alt="">
       </div>
 
-      <div class="runtime-switcher">
-        <div class="runtime-tabs" role="tablist" aria-label="Execution environments">
-          <button class="runtime-tab active" role="tab" aria-selected="true" data-runtime="phone">
-            <span class="runtime-tab-title">Built-in Linux</span>
-            <span class="runtime-tab-sub">No root &middot; Native speed</span>
-          </button>
-          <button class="runtime-tab" role="tab" aria-selected="false" data-runtime="chroot">
-            <span class="runtime-tab-title">Ubuntu Chroot</span>
-            <span class="runtime-tab-sub">Rooted &middot; Real glibc &amp; apt</span>
-          </button>
-          <button class="runtime-tab" role="tab" aria-selected="false" data-runtime="server">
-            <span class="runtime-tab-title">Server Mode</span>
-            <span class="runtime-tab-sub">VPS / Home Linux + SSH</span>
-          </button>
-          <button class="runtime-tab" role="tab" aria-selected="false" data-runtime="pc">
-            <span class="runtime-tab-title">Connect to PC</span>
-            <span class="runtime-tab-sub">VS Code &middot; SPAKE2 SSH</span>
-          </button>
-        </div>
+      <div class="container">
+        <div class="hero-grid">
+          <div class="reveal-up is-visible">
+            <div class="hero-eyebrow">
+              <img src="readme/icon.png" alt="" class="hero-emblem-icon" width="22" height="22">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="heroReleaseLabel">Package ai.intelli · v2.0.10 · Standalone</span>
+            </div>
 
-        <div class="runtime-body">
-          <div class="runtime-copy">
-            <span class="runtime-badge" id="runtimeBadge">Default &middot; ai.intelli</span>
-            <h3 id="runtimeTitle">Termux packages at native speed—with no proot overhead.</h3>
-            <p id="runtimeDesc">
-              Instead of faking paths with proot, Intelli AI patches <code>com.termux</code> to <code>ai.intelli</code> in place (both are 10 bytes) across bootstrap files, dpkg hooks, and binaries. You get real <code>pkg</code>/<code>apt</code>, Python, Node.js, Go, and Git while keeping Termux itself installable right beside it.
+            <h1 class="hero-title">
+              Four AI coding agents, a real Linux workspace <em>on your phone.</em>
+            </h1>
+
+            <p class="hero-copy">
+              Intelli AI pairs Antigravity (<code>agy</code>), Claude Code, OpenCode, and Codex with a native-speed Linux environment, multi-tab code editor, and controllable browser—backed by an embedded Go bridge.
             </p>
-            <a href="guide.html?doc=chroot" class="bento-link" id="runtimeDocLink" style="display:none;">Read setup guide &rarr;</a>
-          </div>
-          <div class="runtime-facts" id="runtimeFacts"></div>
-        </div>
-      </div>
 
-      <!-- Topology Strip -->
-      <div class="topology-strip" aria-label="Bridge architecture topology">
-        <div class="topo-node">
-          <div class="topo-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-          </div>
-          <div>
-            <h4>Intelli AI Android UI</h4>
-            <p>Jetpack Compose &middot; Native PTY &middot; FileProvider</p>
-          </div>
-        </div>
+            <div class="hero-cta-row">
+              <a href="#download" class="og-pill og-emerald" id="heroDownloadBtn">
+                <span class="og-bubbles" aria-hidden="true">
+                  <span class="og-bubble og-bubble-lg emerald"></span>
+                  <span class="og-bubble og-bubble-md emerald"></span>
+                  <span class="og-bubble og-bubble-sm emerald"></span>
+                </span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span id="heroDownloadLabel">Download Intelli AI v2.0.10</span>
+              </a>
 
-        <div class="topo-link">
-          <span>Wire gRPC</span>
-          <svg width="26" height="14" viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h22m-4-4 4 4-4 4"/></svg>
-          <span>WS / IPC</span>
-        </div>
+              <a href="#promo" class="og-pill og-cobalt">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                <span>Watch Promo</span>
+              </a>
 
-        <div class="topo-node">
-          <div class="topo-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-          </div>
-          <div>
-            <h4>agy_ide_bridge (Go)</h4>
-            <p>Daemon control &middot; Streams &middot; Checkpoints</p>
-          </div>
-        </div>
+              <a href="guide.html?doc=jarvis" class="og-pill og-smoked">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+                <span>Read Docs</span>
+              </a>
 
-        <div class="topo-link">
-          <span>Proto &amp; CLI</span>
-          <svg width="26" height="14" viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h22m-4-4 4 4-4 4"/></svg>
-          <span>MCP</span>
-        </div>
-
-        <div class="topo-node">
-          <div class="topo-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-          </div>
-          <div>
-            <h4>Agents &amp; Tooling</h4>
-            <p>4 CLIs &middot; 10 MCPs &middot; X11 Desktop</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Asymmetric Bento Capabilities -->
-  <section id="features">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-kicker">Built Into One App</span>
-        <h2 class="section-title">Designed for real daily coding—not just chat prompts.</h2>
-        <p class="section-desc">
-          From MCP automation and encrypted storage to on-device Android app builds, each component plugs straight into your agents and terminal.
-        </p>
-      </div>
-
-      <div class="bento-grid">
-        <!-- Wide MCP Card -->
-        <div class="bento-card bento-span-2">
-          <div class="bento-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/><circle cx="12" cy="12" r="3"/></svg>
-          </div>
-          <h3>10 Built-In MCP Servers</h3>
-          <p>Turn on ready-made MCP servers from <code>Settings &rarr; MCP Servers</code> across every agent. Click any server below to inspect what it gives the agent:</p>
-          <div class="mcp-pills" id="mcpPills">
-            <button class="mcp-pill active" data-mcp="browser">Browser</button>
-            <button class="mcp-pill" data-mcp="terminal">Terminal</button>
-            <button class="mcp-pill" data-mcp="android">Android Automation</button>
-            <button class="mcp-pill" data-mcp="jarvis">Jarvis</button>
-            <button class="mcp-pill" data-mcp="notes">Notes &amp; To-dos</button>
-            <button class="mcp-pill" data-mcp="plugins">Custom Plugins</button>
-            <button class="mcp-pill" data-mcp="plugindev">Plugin Developer</button>
-            <button class="mcp-pill" data-mcp="theme">Themes</button>
-            <button class="mcp-pill" data-mcp="stitch">Google Stitch</button>
-            <button class="mcp-pill" data-mcp="rea">REA (APK Analysis)</button>
-          </div>
-          <div class="mcp-detail-box" id="mcpDetailBox">
-            <strong>Browser MCP:</strong> Open, switch, and inspect tabs; click/type on pages, execute JavaScript, capture screenshots, upload files, and read console errors directly inside the built-in browser.
-          </div>
-        </div>
-
-        <!-- Jarvis Voice Card -->
-        <div class="bento-card">
-          <div class="bento-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-          </div>
-          <h3>Jarvis Voice Assistant</h3>
-          <p>Off by default. Hand off multi-step tasks hands-free, switch models or themes by voice, and hear tool approvals read aloud with configurable safety rules.</p>
-          <a href="guide.html?doc=jarvis" class="bento-link">Read Jarvis guide &rarr;</a>
-        </div>
-
-        <!-- Private Space -->
-        <div class="bento-card">
-          <div class="bento-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </div>
-          <h3>Private Space Vault</h3>
-          <p>Keep secrets, notes, and backups locked with AES-256-GCM, Argon2id key derivation, hardware-backed Keystore PIN/biometrics, and screenshot blocking. Hidden from agents and terminal scripts.</p>
-        </div>
-
-        <!-- Mobile IDE + On-device Builds -->
-        <div class="bento-card">
-          <div class="bento-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-          </div>
-          <h3>IDE, Git &amp; On-Phone App Builds</h3>
-          <p>Multi-tab syntax editor, Git diff &amp; GitHub CLI integration, plus an Android build setup for compiling Kotlin/Jetpack Compose, Flutter, and React Native apps directly on ARM64 phones.</p>
-        </div>
-
-        <!-- Device Access + Home Screen Scripts -->
-        <div class="bento-card">
-          <div class="bento-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>
-          </div>
-          <h3>ADB, Shizuku, Root &amp; Home Scripts</h3>
-          <p>Choose Wireless ADB, Shizuku (<code>rish</code>), or <code>su</code> explicitly in ADB Connect, pin <code>~/.shortcuts</code> scripts as launcher widgets or Android 11+ Device Controls, and optionally launch an XFCE/LXQt desktop via Termux:X11.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Interactive Promo Walkthrough -->
-  <section id="promo">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-kicker">Interactive Promo Reel</span>
-        <h2 class="section-title">Watch Intelli AI in motion.</h2>
-        <p class="section-desc">
-          A 13-scene animated product reel built directly from real device screenshots on this site. Tap any scene to jump, pause, or open the 9:16 fullscreen player.
-        </p>
-      </div>
-
-      <div class="promo-grid">
-        <div class="promo-panel">
-          <div class="promo-now">
-            <span class="promo-step-badge" id="promoStepCounter">Scene 1 / 13</span>
-            <h3 id="promoSceneTitle">Intelli AI</h3>
-          </div>
-
-          <div class="promo-controls">
-            <button type="button" class="btn btn-secondary" id="promoPrevBtn">&larr; Prev</button>
-            <button type="button" class="btn btn-primary" id="promoPauseBtn">Pause</button>
-            <button type="button" class="btn btn-secondary" id="promoNextBtn">Next &rarr;</button>
-            <button type="button" class="btn btn-ghost" id="promoRestartBtn">Restart</button>
-          </div>
-
-          <div class="promo-chapters" id="promoChapters" role="group" aria-label="Promo reel scenes">
-            <button type="button" class="promo-chapter-btn active" data-slide="0">1. Intro</button>
-            <button type="button" class="promo-chapter-btn" data-slide="1">2. Workspace</button>
-            <button type="button" class="promo-chapter-btn" data-slide="2">3. 4 Agents</button>
-            <button type="button" class="promo-chapter-btn" data-slide="3">4. Live Reasoning</button>
-            <button type="button" class="promo-chapter-btn" data-slide="4">5. Plan Quota</button>
-            <button type="button" class="promo-chapter-btn" data-slide="5">6. Code Editor</button>
-            <button type="button" class="promo-chapter-btn" data-slide="6">7. Linux Terminal</button>
-            <button type="button" class="promo-chapter-btn" data-slide="7">8. Browser Preview</button>
-            <button type="button" class="promo-chapter-btn" data-slide="8">9. One-Prompt App</button>
-            <button type="button" class="promo-chapter-btn" data-slide="9">10. Run Anywhere</button>
-            <button type="button" class="promo-chapter-btn" data-slide="10">11. Daily Coding</button>
-            <button type="button" class="promo-chapter-btn" data-slide="11">12. Themes</button>
-            <button type="button" class="promo-chapter-btn" data-slide="12">13. Get Intelli</button>
-          </div>
-
-          <div class="promo-links">
-            <a href="promo.html" class="btn btn-secondary">Open Fullscreen Promo &rarr;</a>
-            <a href="promo.html?clean" target="_blank" rel="noopener noreferrer" class="btn btn-ghost">Clean Recording Mode</a>
-          </div>
-        </div>
-
-        <div class="promo-phone-wrap">
-          <div class="promo-phone-shell">
-            <iframe
-              id="promoFrame"
-              src="promo.html?embed=1"
-              title="Intelli AI animated promo walkthrough"
-              loading="lazy"
-            ></iframe>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Showcase Gallery -->
-  <section id="showcase">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-kicker">Feature Tour</span>
-        <h2 class="section-title">See Intelli in action.</h2>
-        <p class="section-desc">From four agents and live reasoning to plan quotas, a real Linux terminal, browser automation and one-prompt app builds.</p>
-      </div>
-
-      <div class="gallery-toolbar">
-        <div class="filter-pills" role="group" aria-label="Filter screenshots">
-          <button class="filter-btn active" data-filter="all">All Highlights</button>
-          <button class="filter-btn" data-filter="agents">Agents &amp; Chat</button>
-          <button class="filter-btn" data-filter="workspace">Build &amp; Run</button>
-        </div>
-        <span class="gallery-count" id="galleryCount">8 highlights</span>
-      </div>
-
-      <div class="gallery-grid banner-grid" id="galleryGrid">
-        <div class="gallery-card banner-card" data-category="agents">
-          <div class="gallery-thumb"><img src="readme/banners/4-agents.jpg" alt="Intelli AI with four coding agents: Antigravity, Claude Code, OpenCode and Codex" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Four Agents, One App</h4><p>Switch cleanly between Antigravity, Claude Code, OpenCode, and Codex.</p></div>
-        </div>
-        <div class="gallery-card banner-card" data-category="agents">
-          <div class="gallery-thumb"><img src="readme/banners/live-reasoning.jpg" alt="Live reasoning and to-dos while the agent works" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Live Reasoning &amp; To-dos</h4><p>See what the agent is thinking, with thinking blocks and live file edits.</p></div>
-        </div>
-        <div class="gallery-card banner-card" data-category="agents">
-          <div class="gallery-thumb"><img src="readme/banners/agent-summary.jpg" alt="Agent summary with tool cards and token usage" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Agent Summary</h4><p>Tool cards, token usage and a clean summary after every task.</p></div>
-        </div>
-        <div class="gallery-card banner-card" data-category="agents">
-          <div class="gallery-thumb"><img src="readme/banners/models-quota.jpg" alt="Models and 5-hour / 7-day plan quota" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Models &amp; Plan Quota</h4><p>Live 5-hour and 7-day usage meters right inside the model picker.</p></div>
-        </div>
-        <div class="gallery-card banner-card" data-category="workspace">
-          <div class="gallery-thumb"><img src="readme/banners/code-editor.jpg" alt="Multi-tab code editor with syntax highlighting" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Multi-Tab Code Editor</h4><p>Syntax highlighting, tabs and Git diff on your phone.</p></div>
-        </div>
-        <div class="gallery-card banner-card" data-category="workspace">
-          <div class="gallery-thumb"><img src="readme/banners/linux-terminal.jpg" alt="Native Linux terminal with pkg, Python, Node, Go and Git" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Native Linux Terminal</h4><p>Real Termux at native speed, with pkg, Python, Node, Go and Git.</p></div>
-        </div>
-        <div class="gallery-card banner-card" data-category="workspace">
-          <div class="gallery-thumb"><img src="readme/banners/browser-mcp.jpg" alt="Built-in browser and MCP automation" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Built-In Browser &amp; MCP</h4><p>Preview local apps, automate the browser with MCP and open tabs inside Intelli.</p></div>
-        </div>
-        <div class="gallery-card banner-card" data-category="workspace">
-          <div class="gallery-thumb"><img src="readme/banners/one-prompt.jpg" alt="Build an app from one prompt" loading="lazy"></div>
-          <div class="gallery-meta"><h4>Built From One Prompt</h4><p>Prompt to a live, interactive web app on your phone in seconds.</p></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Interactive APK Release Picker + Build from Source -->
-  <section id="download">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-kicker">Install &amp; Build</span>
-        <h2 class="section-title">Download the APK or compile from source.</h2>
-        <p class="section-desc">
-          Pick the build that matches your device. All editions share package ID <code>ai.intelli</code> and keep your data when upgrading.
-        </p>
-      </div>
-
-      <div class="download-grid">
-        <!-- Variant Selector Card -->
-        <div class="release-panel">
-          <div class="release-header">
-            <h3 id="releaseHeading">Intelli AI v2.0.7</h3>
-            <span class="pkg-chip">id: ai.intelli</span>
-          </div>
-
-          <div class="variant-list" role="radiogroup" aria-label="APK variant selection">
-            <button class="variant-option active" role="radio" aria-checked="true" data-variant="standard">
-              <div>
-                <div class="variant-title">Standard Android (Recommended)</div>
-                <div class="variant-desc">For ARM64 &amp; ARMv7 phones. Built-in Termux Linux environment, no root required.</div>
-              </div>
-              <span class="variant-tag">ARM64 / v7</span>
-            </button>
-
-            <button class="variant-option" role="radio" aria-checked="false" data-variant="chroot">
-              <div>
-                <div class="variant-title">Ubuntu Chroot Edition</div>
-                <div class="variant-desc">For rooted phones (Magisk / KernelSU / APatch). Bundles the Linux bridge for Ubuntu chroot.</div>
-              </div>
-              <span class="variant-tag">-chroot.apk</span>
-            </button>
-
-            <button class="variant-option" role="radio" aria-checked="false" data-variant="x86_64">
-              <div>
-                <div class="variant-title">x86_64 Edition</div>
-                <div class="variant-desc">For Android emulators, ChromeOS Flex, and Intel/AMD Chromebooks (includes chroot bridge).</div>
-              </div>
-              <span class="variant-tag">-x86_64.apk</span>
-            </button>
-          </div>
-
-          <div class="release-actions">
-            <a href="https://github.com/spidertox/Intelli/releases/download/v2.0.7/Intelli-v2.0.7.apk" class="btn btn-primary btn-lg" id="directApkBtn" target="_blank" rel="noopener noreferrer">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span id="directApkLabel">Download Intelli-v2.0.7.apk</span>
-            </a>
-            <a href="https://github.com/spidertox/Intelli/releases" class="btn btn-secondary btn-lg" target="_blank" rel="noopener noreferrer">
-              All Releases
-            </a>
-          </div>
-
-          <div class="changelog-box">
-            <button class="changelog-toggle" id="changelogToggle" aria-expanded="false">
-              <span>What's new in <span id="changelogVersionText">v2.0.7</span></span>
-              <span id="changelogChevron">+</span>
-            </button>
-            <ul class="changelog-list" id="changelogList" style="display:none;">
-              <li>Added OAuth sign-in, code completion, and disconnect support for Antigravity remote MCP servers</li>
-              <li>Added wallpaper themes, custom chat wallpapers, On-device GPU models, and Network Interceptor (VPN / Root)</li>
-              <li>Upgraded tool/diff/cost cards, multi-agent chat backups, Prompts chip, and Jarvis custom avatars</li>
-            </ul>
-          </div>
-        </div>
-
-        <!-- Build Terminal & Prerequisites -->
-        <div>
-          <div class="terminal-card">
-            <div class="terminal-top">
-              <div class="terminal-mode-tabs">
-                <button class="term-tab active" data-term="release">Build Release APKs</button>
-                <button class="term-tab" data-term="tests">Debug &amp; Tests</button>
-              </div>
-              <button class="copy-btn" data-copy-target="buildSnippet">Copy</button>
+              <a href="https://github.com/spidertox/Intelli" target="_blank" rel="noopener noreferrer" class="og-pill og-smoked">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+                <span>Source</span>
+              </a>
             </div>
-            <pre class="terminal-code" id="buildSnippet"># Clone with termux-am submodule
+
+            <div class="hero-meta-strip">
+              <div>
+                <div class="meta-stat-value">4 Agents</div>
+                <div class="meta-stat-label">Structured protocols</div>
+              </div>
+              <div>
+                <div class="meta-stat-value">10 MCPs</div>
+                <div class="meta-stat-label">Browser, PTY &amp; ADB</div>
+              </div>
+              <div>
+                <div class="meta-stat-value">Native PTY</div>
+                <div class="meta-stat-label">Zero proot overhead</div>
+              </div>
+              <div>
+                <div class="meta-stat-value">GNU GPLv3</div>
+                <div class="meta-stat-label">ARM64 / ARMv7 / x86_64</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Live Workspace Phone Stage -->
+          <div class="phone-stage-wrap reveal-up is-visible">
+            <div class="phone-chassis" aria-label="Interactive Intelli AI surface preview">
+              <div class="phone-screen">
+                <div class="phone-top-bar">
+                  <span id="stageVersionText">INTELLI · v2.0.10</span>
+                  <div class="phone-camera-pill" aria-hidden="true"></div>
+                  <span>Android 7.0+</span>
+                </div>
+
+                <div class="phone-tabs" role="tablist" aria-label="Workspace preview surfaces">
+                  <button type="button" class="phone-tab-btn active" role="tab" aria-selected="true" data-stage="workspace">Workspace</button>
+                  <button type="button" class="phone-tab-btn" role="tab" aria-selected="false" data-stage="chat">Agent Chat</button>
+                  <button type="button" class="phone-tab-btn" role="tab" aria-selected="false" data-stage="terminal">Linux PTY</button>
+                  <button type="button" class="phone-tab-btn" role="tab" aria-selected="false" data-stage="editor">Editor</button>
+                </div>
+
+                <div class="stage-preview-frame" id="heroStageFrame" title="Click to enlarge screenshot">
+                  <img id="heroStageImg" src="readme/hero.webp" alt="Intelli AI running on a phone: code editor, browser preview, Claude Code chat, fastfetch terminal, and model picker">
+                  <span class="phone-zoom-chip">Inspect</span>
+                </div>
+
+                <div class="phone-mini-bar">
+                  <span id="heroStageNote">Five surfaces inside one standalone workspace</span>
+                  <a href="https://dev.to/spidertox/how-i-built-a-mobile-workspace-to-run-claude-code-and-ai-agents-on-android-4p14" target="_blank" rel="noopener noreferrer" style="color: var(--accent-crimson); font-weight: 600; white-space: nowrap;">Story &rarr;</a>
+                </div>
+              </div>
+            </div>
+            <p class="stage-caption">Interactive preview &middot; Switch surfaces above or tap to zoom</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Four-Agent Workbench -->
+    <section id="agents" class="section-band">
+      <div class="container">
+        <div class="section-head reveal-up">
+          <span class="section-kicker">Structured Agent Support</span>
+          <h2 class="section-title">Four coding engines, <em>one native</em> chat UI.</h2>
+          <p class="section-desc">
+            Intelli AI reads each agent's structured protocol instead of scraping raw terminal ANSI text—so tool approvals, thinking blocks, diffs, subagents, and quota meters render cleanly.
+          </p>
+        </div>
+
+        <div class="agent-workbench reveal-up">
+          <div class="agent-tabs" role="tablist" aria-label="Supported AI Coding Agents">
+            <button type="button" class="agent-tab active" role="tab" aria-selected="true" data-agent="claude">
+              <div class="agent-tab-top">
+                <span class="agent-tab-name">Claude Code</span>
+                <span class="agent-tab-proto">stream-json</span>
+              </div>
+              <p class="agent-tab-summary">Anthropic's official CLI plus OpenRouter, DeepSeek, Kimi &amp; GLM presets.</p>
+            </button>
+
+            <button type="button" class="agent-tab" role="tab" aria-selected="false" data-agent="agy">
+              <div class="agent-tab-top">
+                <span class="agent-tab-name">Antigravity (agy)</span>
+                <span class="agent-tab-proto">Wire gRPC</span>
+              </div>
+              <p class="agent-tab-summary">Google's agy CLI via direct gRPC hub mode, live quota, and Cloud Agents.</p>
+            </button>
+
+            <button type="button" class="agent-tab" role="tab" aria-selected="false" data-agent="opencode">
+              <div class="agent-tab-top">
+                <span class="agent-tab-name">OpenCode</span>
+                <span class="agent-tab-proto">200+ providers</span>
+              </div>
+              <p class="agent-tab-summary">Connect Ollama, LM Studio, Copilot, OpenRouter, or custom endpoints.</p>
+            </button>
+
+            <button type="button" class="agent-tab" role="tab" aria-selected="false" data-agent="codex">
+              <div class="agent-tab-top">
+                <span class="agent-tab-name">Codex</span>
+                <span class="agent-tab-proto">app-server</span>
+              </div>
+              <p class="agent-tab-summary">OpenAI's CLI with ChatGPT auth, plan mode, /review, and queued turns.</p>
+            </button>
+          </div>
+
+          <div class="editorial-card agent-stage" id="agentStage">
+            <div class="agent-stage-copy">
+              <h3 id="agentTitle">Claude Code</h3>
+              <p class="agent-stage-lead" id="agentLead">Runs Anthropic's official <code>claude</code> CLI inside your Linux workspace with one process per chat and live stream-json events.</p>
+              <ul class="check-list" id="agentPoints"></ul>
+              <div class="agent-stage-note" id="agentNote"></div>
+            </div>
+
+            <div class="phone-frame" id="agentPhoneFrame" title="Click to enlarge screenshot">
+              <img id="agentImg" src="readme/screens/chat_agent_working.webp" alt="Claude Code running inside Intelli AI">
+              <span class="phone-zoom-chip">Inspect</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Runtime Switcher & Bridge Architecture -->
+    <section id="architecture" class="section-band">
+      <div class="container">
+        <div class="section-head reveal-up">
+          <span class="section-kicker">Execution Environments</span>
+          <h2 class="section-title">Run tools on phone, Ubuntu, VPS, or <em>your PC.</em></h2>
+          <p class="section-desc">
+            Switch where your bridge, shell, and coding agents live in <code>Settings &rarr; Where agents run</code> without leaving the same interface.
+          </p>
+        </div>
+
+        <div class="editorial-card runtime-switcher reveal-up">
+          <div class="runtime-tabs" role="tablist" aria-label="Execution environments">
+            <button type="button" class="runtime-tab active" role="tab" aria-selected="true" data-runtime="phone">
+              <span class="runtime-tab-title">Built-in Linux</span>
+              <span class="runtime-tab-sub">No root &middot; Native speed</span>
+            </button>
+            <button type="button" class="runtime-tab" role="tab" aria-selected="false" data-runtime="chroot">
+              <span class="runtime-tab-title">Ubuntu Chroot</span>
+              <span class="runtime-tab-sub">Rooted &middot; Real glibc &amp; apt</span>
+            </button>
+            <button type="button" class="runtime-tab" role="tab" aria-selected="false" data-runtime="server">
+              <span class="runtime-tab-title">Server Mode</span>
+              <span class="runtime-tab-sub">VPS / Home Linux + SSH</span>
+            </button>
+            <button type="button" class="runtime-tab" role="tab" aria-selected="false" data-runtime="pc">
+              <span class="runtime-tab-title">Connect to PC</span>
+              <span class="runtime-tab-sub">VS Code &middot; SPAKE2 SSH</span>
+            </button>
+          </div>
+
+          <div class="runtime-body">
+            <div class="runtime-copy">
+              <span class="runtime-badge" id="runtimeBadge">Default &middot; ai.intelli</span>
+              <h3 id="runtimeTitle">Termux packages at native speed—with no proot overhead.</h3>
+              <p id="runtimeDesc">
+                Instead of faking paths with proot, Intelli AI patches <code>com.termux</code> to <code>ai.intelli</code> in place across bootstrap files, dpkg hooks, and binaries.
+              </p>
+              <a href="guide.html?doc=chroot" class="bento-link" id="runtimeDocLink" style="display:none;">Read setup guide &rarr;</a>
+            </div>
+            <div class="runtime-facts" id="runtimeFacts"></div>
+          </div>
+        </div>
+
+        <div class="editorial-card topology-strip reveal-up" aria-label="Bridge architecture topology">
+          <div class="topo-node">
+            <div class="topo-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            </div>
+            <div>
+              <h4>Intelli AI Android UI</h4>
+              <p>Jetpack Compose &middot; Native PTY</p>
+            </div>
+          </div>
+
+          <div class="topo-link">
+            <span>Wire gRPC</span>
+            <svg width="26" height="14" viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h22m-4-4 4 4-4 4"/></svg>
+            <span>WS / IPC</span>
+          </div>
+
+          <div class="topo-node">
+            <div class="topo-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
+            <div>
+              <h4>agy_ide_bridge (Go)</h4>
+              <p>Daemon control &middot; Streams</p>
+            </div>
+          </div>
+
+          <div class="topo-link">
+            <span>Proto &amp; CLI</span>
+            <svg width="26" height="14" viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h22m-4-4 4 4-4 4"/></svg>
+            <span>MCP</span>
+          </div>
+
+          <div class="topo-node">
+            <div class="topo-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            </div>
+            <div>
+              <h4>Agents &amp; Tooling</h4>
+              <p>4 CLIs &middot; 10 MCPs &middot; X11 Desktop</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Asymmetric Bento Capabilities -->
+    <section id="features" class="section-band">
+      <div class="container">
+        <div class="section-head reveal-up">
+          <span class="section-kicker">Built Into One App</span>
+          <h2 class="section-title">Designed for real daily coding—not just <em>chat prompts.</em></h2>
+          <p class="section-desc">
+            From MCP automation and encrypted storage to on-device Android app builds, each component plugs straight into your agents and terminal.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <div class="editorial-card bento-card bento-span-2 reveal-up">
+            <div class="bento-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <h3>10 Built-In MCP Servers</h3>
+            <p>Turn on ready-made MCP servers from <code>Settings &rarr; MCP Servers</code> across every agent. Click any server pill to inspect what it gives the agent:</p>
+            <div class="mcp-pills" id="mcpPills">
+              <button type="button" class="mcp-pill active" data-mcp="browser">Browser</button>
+              <button type="button" class="mcp-pill" data-mcp="terminal">Terminal</button>
+              <button type="button" class="mcp-pill" data-mcp="android">Android Automation</button>
+              <button type="button" class="mcp-pill" data-mcp="jarvis">Jarvis</button>
+              <button type="button" class="mcp-pill" data-mcp="notes">Notes &amp; To-dos</button>
+              <button type="button" class="mcp-pill" data-mcp="plugins">Custom Plugins</button>
+              <button type="button" class="mcp-pill" data-mcp="plugindev">Plugin Developer</button>
+              <button type="button" class="mcp-pill" data-mcp="theme">Themes</button>
+              <button type="button" class="mcp-pill" data-mcp="stitch">Google Stitch</button>
+              <button type="button" class="mcp-pill" data-mcp="rea">REA (APK Analysis)</button>
+            </div>
+            <div class="mcp-detail-box" id="mcpDetailBox">
+              <strong>Browser MCP:</strong> Open, switch, and inspect tabs; click/type on pages, execute JavaScript, capture screenshots, upload files, and read console errors directly inside the built-in browser.
+            </div>
+          </div>
+
+          <div class="editorial-card bento-card reveal-up">
+            <div class="bento-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            </div>
+            <h3>Jarvis Voice Assistant</h3>
+            <p>Off by default. Hand off multi-step tasks hands-free, switch models or themes by voice, and hear tool approvals read aloud with configurable safety rules.</p>
+            <a href="guide.html?doc=jarvis" class="bento-link">Read Jarvis guide &rarr;</a>
+          </div>
+
+          <div class="editorial-card bento-card reveal-up">
+            <div class="bento-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h3>Private Space Vault</h3>
+            <p>Keep secrets, notes, and backups locked with AES-256-GCM, Argon2id key derivation, hardware-backed Keystore PIN/biometrics, and screenshot blocking. Hidden from agents and terminal scripts.</p>
+          </div>
+
+          <div class="editorial-card bento-card reveal-up">
+            <div class="bento-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </div>
+            <h3>IDE, Git &amp; On-Phone App Builds</h3>
+            <p>Multi-tab syntax editor, Git diff &amp; GitHub CLI integration, plus an Android build setup for compiling Kotlin/Jetpack Compose, Flutter, and React Native apps directly on ARM64 phones.</p>
+          </div>
+
+          <div class="editorial-card bento-card reveal-up">
+            <div class="bento-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>
+            </div>
+            <h3>ADB, Shizuku, Root &amp; Home Scripts</h3>
+            <p>Choose Wireless ADB, Shizuku (<code>rish</code>), or <code>su</code> explicitly in ADB Connect, pin <code>~/.shortcuts</code> scripts as launcher widgets or Android 11+ Device Controls, and optionally launch an XFCE/LXQt desktop via Termux:X11.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Promo Walkthrough -->
+    <section id="promo" class="section-band">
+      <div class="container">
+        <div class="section-head reveal-up">
+          <span class="section-kicker">Interactive Promo Reel</span>
+          <h2 class="section-title">Watch Intelli AI <em>in motion.</em></h2>
+          <p class="section-desc">
+            A 13-scene animated product reel built directly from real device screenshots on this site. Tap any scene to jump, pause, or open the 9:16 fullscreen player.
+          </p>
+        </div>
+
+        <div class="promo-grid reveal-up">
+          <div class="editorial-card promo-panel">
+            <div class="promo-now">
+              <span class="promo-step-badge" id="promoStepCounter">Scene 1 / 13</span>
+              <h3 id="promoSceneTitle">Intelli AI</h3>
+            </div>
+
+            <div class="promo-controls">
+              <button type="button" class="og-pill og-smoked og-pill-compact" id="promoPrevBtn">&larr; Prev</button>
+              <button type="button" class="og-pill og-emerald og-pill-compact" id="promoPauseBtn">Pause</button>
+              <button type="button" class="og-pill og-smoked og-pill-compact" id="promoNextBtn">Next &rarr;</button>
+              <button type="button" class="og-pill og-ruby og-pill-compact" id="promoRestartBtn">Restart</button>
+            </div>
+
+            <div class="promo-chapters" id="promoChapters" role="group" aria-label="Promo reel scenes">
+              <button type="button" class="promo-chapter-btn active" data-slide="0">1. Intro</button>
+              <button type="button" class="promo-chapter-btn" data-slide="1">2. Workspace</button>
+              <button type="button" class="promo-chapter-btn" data-slide="2">3. 4 Agents</button>
+              <button type="button" class="promo-chapter-btn" data-slide="3">4. Live Reasoning</button>
+              <button type="button" class="promo-chapter-btn" data-slide="4">5. Plan Quota</button>
+              <button type="button" class="promo-chapter-btn" data-slide="5">6. Code Editor</button>
+              <button type="button" class="promo-chapter-btn" data-slide="6">7. Linux Terminal</button>
+              <button type="button" class="promo-chapter-btn" data-slide="7">8. Browser Preview</button>
+              <button type="button" class="promo-chapter-btn" data-slide="8">9. One-Prompt App</button>
+              <button type="button" class="promo-chapter-btn" data-slide="9">10. Run Anywhere</button>
+              <button type="button" class="promo-chapter-btn" data-slide="10">11. Daily Coding</button>
+              <button type="button" class="promo-chapter-btn" data-slide="11">12. Themes</button>
+              <button type="button" class="promo-chapter-btn" data-slide="12">13. Get Intelli</button>
+            </div>
+
+            <div class="promo-links">
+              <a href="promo.html" class="og-pill og-cobalt og-pill-compact">Open Fullscreen Promo &rarr;</a>
+              <a href="promo.html?clean" target="_blank" rel="noopener noreferrer" class="og-pill og-smoked og-pill-compact">Clean Recording Mode</a>
+            </div>
+          </div>
+
+          <div class="promo-phone-wrap">
+            <div class="promo-phone-shell">
+              <iframe
+                id="promoFrame"
+                src="promo.html?embed=1"
+                title="Intelli AI animated promo walkthrough"
+                loading="lazy"
+              ></iframe>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Showcase Gallery -->
+    <section id="showcase" class="section-band">
+      <div class="container">
+        <div class="section-head reveal-up">
+          <span class="section-kicker">Feature Tour</span>
+          <h2 class="section-title">See Intelli <em>in action.</em></h2>
+          <p class="section-desc">From four agents and live reasoning to plan quotas, a real Linux terminal, browser automation and one-prompt app builds.</p>
+        </div>
+
+        <div class="gallery-toolbar reveal-up">
+          <div class="filter-pills" role="group" aria-label="Filter screenshots">
+            <button type="button" class="filter-btn og-pill og-cobalt og-pill-compact active" data-filter="all">All Highlights</button>
+            <button type="button" class="filter-btn og-pill og-smoked og-pill-compact" data-filter="agents">Agents &amp; Chat</button>
+            <button type="button" class="filter-btn og-pill og-smoked og-pill-compact" data-filter="workspace">Build &amp; Run</button>
+          </div>
+          <span class="gallery-count" id="galleryCount">8 highlights</span>
+        </div>
+
+        <div class="gallery-grid banner-grid reveal-up" id="galleryGrid">
+          <div class="gallery-card banner-card" data-category="agents">
+            <div class="gallery-thumb"><img src="readme/banners/4-agents.jpg" alt="Intelli AI with four coding agents: Antigravity, Claude Code, OpenCode and Codex" loading="lazy"></div>
+            <div class="gallery-meta"><h4>Four Agents, One App</h4><p>Switch cleanly between Antigravity, Claude Code, OpenCode, and Codex.</p></div>
+          </div>
+          <div class="gallery-card banner-card" data-category="agents">
+            <div class="gallery-thumb"><img src="readme/banners/live-reasoning.jpg" alt="Live reasoning and to-dos while the agent works" loading="lazy"></div>
+            <div class="gallery-meta"><h4>Live Reasoning &amp; To-dos</h4><p>See what the agent is thinking, with thinking blocks and live file edits.</p></div>
+          </div>
+          <div class="gallery-card banner-card" data-category="agents">
+            <div class="gallery-thumb"><img src="readme/banners/agent-summary.jpg" alt="Agent summary with tool cards and token usage" loading="lazy"></div>
+            <div class="gallery-meta"><h4>Agent Summary</h4><p>Tool cards, token usage and a clean summary after every task.</p></div>
+          </div>
+          <div class="gallery-card banner-card" data-category="agents">
+            <div class="gallery-thumb"><img src="readme/banners/models-quota.jpg" alt="Models and 5-hour / 7-day plan quota" loading="lazy"></div>
+            <div class="gallery-meta"><h4>Models &amp; Plan Quota</h4><p>Live 5-hour and 7-day usage meters right inside the model picker.</p></div>
+          </div>
+          <div class="gallery-card banner-card" data-category="workspace">
+            <div class="gallery-thumb"><img src="readme/banners/code-editor.jpg" alt="Multi-tab code editor with syntax highlighting" loading="lazy"></div>
+            <div class="gallery-meta"><h4>Multi-Tab Code Editor</h4><p>Syntax highlighting, tabs and Git diff on your phone.</p></div>
+          </div>
+          <div class="gallery-card banner-card" data-category="workspace">
+            <div class="gallery-thumb"><img src="readme/banners/linux-terminal.jpg" alt="Native Linux terminal with pkg, Python, Node, Go and Git" loading="lazy"></div>
+            <div class="gallery-meta"><h4>Native Linux Terminal</h4><p>Real Termux at native speed, with pkg, Python, Node, Go and Git.</p></div>
+          </div>
+          <div class="gallery-card banner-card" data-category="workspace">
+            <div class="gallery-thumb"><img src="readme/banners/browser-mcp.jpg" alt="Built-in browser and MCP automation" loading="lazy"></div>
+            <div class="gallery-meta"><h4>Built-In Browser &amp; MCP</h4><p>Preview local apps, automate the browser with MCP and open tabs inside Intelli.</p></div>
+          </div>
+          <div class="gallery-card banner-card" data-category="workspace">
+            <div class="gallery-thumb"><img src="readme/banners/one-prompt.jpg" alt="Build an app from one prompt" loading="lazy"></div>
+            <div class="gallery-meta"><h4>Built From One Prompt</h4><p>Prompt to a live, interactive web app on your phone in seconds.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive APK Release Picker, Slide-to-Download & Build Terminal -->
+    <section id="download" class="section-band">
+      <div class="container">
+        <div class="section-head reveal-up">
+          <span class="section-kicker">Install &amp; Build</span>
+          <h2 class="section-title">Signed APK builds, direct from <em>GitHub Releases.</em></h2>
+          <p class="section-desc">
+            Pick the build that matches your device. All editions share package ID <code>ai.intelli</code> and keep your data cleanly across upgrades.
+          </p>
+        </div>
+
+        <div class="download-grid reveal-up">
+          <div class="editorial-card release-panel">
+            <div class="release-header">
+              <h3 id="releaseHeading">Intelli AI v2.0.10</h3>
+              <span class="pkg-chip">id: ai.intelli</span>
+            </div>
+
+            <div class="device-selector" role="radiogroup" aria-label="APK variant selection">
+              <button type="button" class="variant-option og-pill og-cobalt og-pill-compact active" role="radio" aria-checked="true" data-variant="standard">Standard (ARM64 / v7)</button>
+              <button type="button" class="variant-option og-pill og-smoked og-pill-compact" role="radio" aria-checked="false" data-variant="chroot">Ubuntu Chroot (-chroot)</button>
+              <button type="button" class="variant-option og-pill og-smoked og-pill-compact" role="radio" aria-checked="false" data-variant="x86_64">x86_64 Emulator</button>
+            </div>
+
+            <div class="apk-detail-box">
+              <div class="apk-kv-row">
+                <span class="apk-kv-key">Selected Edition</span>
+                <span class="apk-kv-val" id="variantTitleText">Standard Android (Recommended)</span>
+              </div>
+              <div class="apk-kv-row">
+                <span class="apk-kv-key">Filename</span>
+                <span class="apk-kv-val" id="variantFileText">Intelli-v2.0.10.apk</span>
+              </div>
+              <div class="apk-kv-row">
+                <span class="apk-kv-key">Environment</span>
+                <span class="apk-kv-val" id="variantDescText">ARM64 &amp; ARMv7 · Built-in Termux Linux, no root</span>
+              </div>
+            </div>
+
+            <div class="release-actions">
+              <!-- Laya Magnetic Slide-to-Download Control -->
+              <div
+                class="og-slide-track"
+                id="slideDownloadTrack"
+                role="slider"
+                tabindex="0"
+                aria-label="Slide right to download APK"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <span class="og-slide-wake" id="slideDownloadWake"></span>
+                <span class="og-slide-label" id="slideDownloadLabel">Slide to Download &middot; Intelli-v2.0.10.apk</span>
+                <span class="og-slide-puck" id="slideDownloadPuck" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </span>
+              </div>
+
+              <!-- Fallback Direct Pill + Orbiting Copy URL + Releases -->
+              <a href="https://github.com/spidertox/Intelli/releases/download/v2.0.10/Intelli-v2.0.10.apk" class="og-pill og-emerald" id="directApkBtn" target="_blank" rel="noopener noreferrer">
+                <span class="og-bubbles" aria-hidden="true">
+                  <span class="og-bubble og-bubble-lg emerald"></span>
+                  <span class="og-bubble og-bubble-md emerald"></span>
+                  <span class="og-bubble og-bubble-sm emerald"></span>
+                </span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span id="directApkLabel">Direct APK</span>
+              </a>
+
+              <span class="og-copy-wrap">
+                <span class="og-copy-satellite" id="copyApkSat" aria-hidden="true">
+                  <span class="og-dot-blue"></span>
+                  <span id="copyApkSatText">Intelli-v2.0.10.apk</span>
+                </span>
+                <button type="button" class="og-pill og-smoked" id="copyApkBtn">
+                  <span class="og-bubbles" aria-hidden="true">
+                    <span class="og-bubble og-bubble-lg violet"></span>
+                    <span class="og-bubble og-bubble-md violet"></span>
+                    <span class="og-bubble og-bubble-sm violet"></span>
+                  </span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <span id="copyApkLabel">Copy APK URL</span>
+                </button>
+              </span>
+
+              <a href="https://github.com/spidertox/Intelli/releases" class="og-pill og-smoked" target="_blank" rel="noopener noreferrer">
+                <span>All Releases &rarr;</span>
+              </a>
+            </div>
+
+            <div class="changelog-box">
+              <button type="button" class="changelog-toggle" id="changelogToggle" aria-expanded="false">
+                <span>What's new in <span id="changelogVersionText">v2.0.10</span></span>
+                <span id="changelogChevron">+</span>
+              </button>
+              <ul class="changelog-list" id="changelogList" style="display:none;">
+                <li>Structured multi-agent chat with Claude Code, Antigravity, OpenCode, and Codex</li>
+                <li>Wallpaper themes, On-device GPU models, Private Space Vault, and Network Interceptor</li>
+                <li>Built-in Browser MCP, Jarvis hands-free assistant, and on-device Kotlin/Flutter/RN builds</li>
+              </ul>
+            </div>
+          </div>
+
+          <div>
+            <div class="terminal-card">
+              <div class="terminal-top">
+                <div class="terminal-mode-tabs">
+                  <button type="button" class="term-tab active" data-term="release">Build Release APKs</button>
+                  <button type="button" class="term-tab" data-term="tests">Debug &amp; Tests</button>
+                </div>
+                <span class="og-copy-wrap">
+                  <span class="og-copy-satellite" id="copyCmdSat" aria-hidden="true">
+                    <span class="og-dot-blue"></span>
+                    <span>Copied script</span>
+                  </span>
+                  <button type="button" class="og-pill og-smoked og-pill-compact copy-btn" data-copy-target="buildSnippet" data-sat="copyCmdSat">
+                    <span class="og-bubbles" aria-hidden="true">
+                      <span class="og-bubble og-bubble-lg violet"></span>
+                      <span class="og-bubble og-bubble-md violet"></span>
+                    </span>
+                    <span>Copy</span>
+                  </button>
+                </span>
+              </div>
+              <pre class="terminal-code" id="buildSnippet"># Clone with termux-am submodule
 git clone --recurse-submodules https://github.com/spidertox/Intelli.git
 cd Intelli
 
 # Build standard, chroot, or x86_64 APKs
 ./scripts/build_all_apks.sh --release
 ./scripts/build_all_apks.sh --release --chroot</pre>
-          </div>
+            </div>
 
-          <div class="prereq-bar">
-            <div class="prereq-chip">
-              <strong>JDK 21</strong>
-              <span>Temurin / OpenJDK</span>
-            </div>
-            <div class="prereq-chip">
-              <strong>Go 1.23+</strong>
-              <span>Builds agy_ide_bridge</span>
-            </div>
-            <div class="prereq-chip">
-              <strong>Android SDK</strong>
-              <span>API 37 &amp; NDK</span>
+            <div class="prereq-bar">
+              <div class="editorial-card prereq-chip">
+                <strong>JDK 21</strong>
+                <span>Temurin / OpenJDK</span>
+              </div>
+              <div class="editorial-card prereq-chip">
+                <strong>Go 1.23+</strong>
+                <span>Builds agy_ide_bridge</span>
+              </div>
+              <div class="editorial-card prereq-chip">
+                <strong>Android SDK</strong>
+                <span>API 37 &amp; NDK</span>
+              </div>
             </div>
           </div>
         </div>
+
+        <!-- Companion Tools -->
+        <div class="companion-row reveal-up">
+          <a href="https://github.com/spidertox/Termux-x12/releases" target="_blank" rel="noopener noreferrer" class="editorial-card companion-card">
+            <h4>Termux:X11 &rarr;</h4>
+            <p>Signed companion APK (<code>ai.intelli.x12</code>) for full XFCE / LXQt Linux desktop sessions.</p>
+          </a>
+          <a href="https://github.com/spidertox/Termux-api/releases" target="_blank" rel="noopener noreferrer" class="editorial-card companion-card">
+            <h4>Termux:API &rarr;</h4>
+            <p>Hardware access bridge (<code>ai.intelli.api</code>) for clipboard, sensors, camera &amp; notifications.</p>
+          </a>
+          <a href="https://github.com/spidertox/Intelli-vscode-extension" target="_blank" rel="noopener noreferrer" class="editorial-card companion-card">
+            <h4>Intelli for VS Code &rarr;</h4>
+            <p>Run agents on your PC and continue the exact same conversation live from your phone.</p>
+          </a>
+          <a href="https://github.com/spidertox/Intelli-languages" target="_blank" rel="noopener noreferrer" class="editorial-card companion-card">
+            <h4>Community Languages &rarr;</h4>
+            <p>Install community UI translations in-app or contribute your own language pack.</p>
+          </a>
+        </div>
       </div>
+    </section>
 
-      <!-- Companion Tools -->
-      <div class="companion-row">
-        <a href="https://github.com/spidertox/Termux-x12/releases" target="_blank" rel="noopener noreferrer" class="companion-card">
-          <h4>Termux:X11 &rarr;</h4>
-          <p>Signed companion APK (<code>ai.intelli.x12</code>) for full XFCE / LXQt Linux desktop sessions.</p>
-        </a>
-        <a href="https://github.com/spidertox/Termux-api/releases" target="_blank" rel="noopener noreferrer" class="companion-card">
-          <h4>Termux:API &rarr;</h4>
-          <p>Hardware access bridge (<code>ai.intelli.api</code>) for clipboard, sensors, camera &amp; notifications.</p>
-        </a>
-        <a href="https://github.com/spidertox/Intelli-vscode-extension" target="_blank" rel="noopener noreferrer" class="companion-card">
-          <h4>Intelli for VS Code &rarr;</h4>
-          <p>Run agents on your PC and continue the exact same conversation live from your phone.</p>
-        </a>
-        <a href="https://github.com/spidertox/Intelli-languages" target="_blank" rel="noopener noreferrer" class="companion-card">
-          <h4>Community Languages &rarr;</h4>
-          <p>Install community UI translations in-app or contribute your own language pack.</p>
-        </a>
+    <!-- Documentation Guides -->
+    <section id="guides" class="section-band">
+      <div class="container">
+        <div class="section-head reveal-up">
+          <span class="section-kicker">Documentation</span>
+          <h2 class="section-title">Setup guides &amp; <em>technical specs.</em></h2>
+          <p class="section-desc">Read the full Markdown documentation directly in the browser without leaving the site.</p>
+        </div>
+
+        <div class="guides-grid reveal-up">
+          <a href="https://dev.to/spidertox/how-i-built-a-mobile-workspace-to-run-claude-code-and-ai-agents-on-android-4p14" target="_blank" rel="noopener noreferrer" class="editorial-card guide-card guide-card-featured">
+            <div class="guide-card-top"><span>article &middot; dev.to/spidertox</span><span>Read on DEV Community &rarr;</span></div>
+            <h3>How I Built a Mobile Workspace to Run Claude Code and AI Agents on Android</h3>
+            <p>The architecture story behind Intelli AI: running coding agents, a native Termux Linux shell, code editor, browser automation, and an embedded Go bridge inside one Android workspace.</p>
+          </a>
+
+          <a href="guide.html?doc=jarvis" class="editorial-card guide-card">
+            <div class="guide-card-top"><span>guide &middot; jarvis.md</span><span>Voice Control &rarr;</span></div>
+            <h3>Jarvis: Hands-Free Voice Assistant</h3>
+            <p>Wake phrases, background task delegation, spoken tool-approval policies, and custom send/cancel commands.</p>
+          </a>
+
+          <a href="guide.html?doc=chroot" class="editorial-card guide-card">
+            <div class="guide-card-top"><span>guide &middot; chroot.md</span><span>Rooted Phones &rarr;</span></div>
+            <h3>Ubuntu Chroot Environment</h3>
+            <p>Installing Ubuntu 24.04/26.04 alongside the built-in system, mount namespaces, USB/OTG devices, and backups.</p>
+          </a>
+
+          <a href="guide.html?doc=remote-server" class="editorial-card guide-card">
+            <div class="guide-card-top"><span>guide &middot; remote-server.md</span><span>Server Mode &rarr;</span></div>
+            <h3>Running Intelli AI on a Server (VPS)</h3>
+            <p>Step-by-step setup, SSH tunneling, security checklists, and running heavy builds off your phone.</p>
+          </a>
+
+          <a href="guide.html?doc=connect-to-pc-protocol" class="editorial-card guide-card">
+            <div class="guide-card-top"><span>spec &middot; connect-to-pc-protocol.md</span><span>VS Code Pairing &rarr;</span></div>
+            <h3>Connect to PC Pairing Protocol</h3>
+            <p>How mDNS discovery, SPAKE2 zero-knowledge code verification, and scoped SSH keys link phone and VS Code.</p>
+          </a>
+        </div>
       </div>
-    </div>
-  </section>
-
-  <!-- Documentation Guides -->
-  <section id="guides">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-kicker">Documentation</span>
-        <h2 class="section-title">Setup guides &amp; technical specs.</h2>
-        <p class="section-desc">Read the full Markdown documentation directly in the browser without leaving the site.</p>
-      </div>
-
-      <div class="guides-grid">
-        <a href="https://dev.to/spidertox/how-i-built-a-mobile-workspace-to-run-claude-code-and-ai-agents-on-android-4p14" target="_blank" rel="noopener noreferrer" class="guide-card guide-card-featured">
-          <div class="guide-card-top"><span>article &middot; dev.to/spidertox</span><span>Read on DEV Community &rarr;</span></div>
-          <h3>How I Built a Mobile Workspace to Run Claude Code and AI Agents on Android</h3>
-          <p>The architecture story behind Intelli AI: running coding agents, a native Termux Linux shell, code editor, browser automation, and an embedded Go bridge inside one Android workspace.</p>
-        </a>
-
-        <a href="guide.html?doc=jarvis" class="guide-card">
-          <div class="guide-card-top"><span>guide &middot; jarvis.md</span><span>Voice Control &rarr;</span></div>
-          <h3>Jarvis: Hands-Free Voice Assistant</h3>
-          <p>Wake phrases, background task delegation, spoken tool-approval policies, and custom send/cancel commands.</p>
-        </a>
-
-        <a href="guide.html?doc=chroot" class="guide-card">
-          <div class="guide-card-top"><span>guide &middot; chroot.md</span><span>Rooted Phones &rarr;</span></div>
-          <h3>Ubuntu Chroot Environment</h3>
-          <p>Installing Ubuntu 24.04/26.04 alongside the built-in system, mount namespaces, USB/OTG devices, and backups.</p>
-        </a>
-
-        <a href="guide.html?doc=remote-server" class="guide-card">
-          <div class="guide-card-top"><span>guide &middot; remote-server.md</span><span>Server Mode &rarr;</span></div>
-          <h3>Running Intelli AI on a Server (VPS)</h3>
-          <p>Step-by-step setup, SSH tunneling, security checklists, and running heavy builds off your phone.</p>
-        </a>
-
-        <a href="guide.html?doc=connect-to-pc-protocol" class="guide-card">
-          <div class="guide-card-top"><span>spec &middot; connect-to-pc-protocol.md</span><span>VS Code Pairing &rarr;</span></div>
-          <h3>Connect to PC Pairing Protocol</h3>
-          <p>How mDNS discovery, SPAKE2 zero-knowledge code verification, and scoped SSH keys link phone and VS Code.</p>
-        </a>
-      </div>
-    </div>
-  </section>
+    </section>
+  </main>
 
   <!-- Footer -->
-  <footer>
+  <footer class="site-footer">
     <div class="container">
       <div class="footer-inner">
         <div class="footer-brand">
@@ -727,9 +874,15 @@ cd Intelli
     </div>
   </footer>
 
+  <!-- Floating Status Capsule -->
+  <div class="og-visitor-corner" aria-label="Release status badge">
+    <span class="og-visitor-dot" aria-hidden="true"></span>
+    <span id="cornerStatusText">ai.intelli &middot; v2.0.10</span>
+  </div>
+
   <!-- Lightbox Modal -->
   <div class="lightbox" id="lightboxModal" role="dialog" aria-modal="true" aria-label="Screenshot preview">
-    <button class="lb-btn lb-close" id="lightboxClose" aria-label="Close preview">&times;</button>
+    <button type="button" class="lb-btn lb-close" id="lightboxClose" aria-label="Close preview">&times;</button>
     <div class="lightbox-frame">
       <img src="" alt="" id="lightboxImg">
       <div class="lightbox-bar">
@@ -737,8 +890,8 @@ cd Intelli
         <span class="lightbox-counter" id="lightboxCounter"></span>
       </div>
       <div class="lb-nav-row">
-        <button class="lb-btn" id="lightboxPrev" aria-label="Previous screenshot">&larr;</button>
-        <button class="lb-btn" id="lightboxNext" aria-label="Next screenshot">&rarr;</button>
+        <button type="button" class="lb-btn" id="lightboxPrev" aria-label="Previous screenshot">&larr;</button>
+        <button type="button" class="lb-btn" id="lightboxNext" aria-label="Next screenshot">&rarr;</button>
       </div>
     </div>
   </div>
