@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ai.intelli.theme.ClaudeTerracotta
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import ai.intelli.i18n.L
 
 @Composable
@@ -40,7 +41,7 @@ fun SharedChatViewerModal(
         )
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().maskSensitiveTelemetry(),
             color = MaterialTheme.colorScheme.background
         ) {
             Column(
@@ -131,7 +132,8 @@ fun SharedChatViewerModal(
                         state = listState,
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .maskSensitiveTelemetry(),
                         contentPadding = PaddingValues(vertical = 12.dp)
                     ) {
                         items(data.messages, key = { it.id }) { msg ->

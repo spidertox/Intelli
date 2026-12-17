@@ -1,5 +1,6 @@
 package ai.intelli.ui.local
 
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -237,7 +238,7 @@ fun LocalModelsPage(onModelsChanged: () -> Unit = {}) {
             OutlinedTextField(
                 value = token, onValueChange = { token = it.trim() }, singleLine = true,
                 placeholder = { Text("hf_…") }, visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
             )
             Row {
                 TextButton(enabled = token.isNotBlank(), onClick = { act({ client.setHfToken(token) }, L.local.modelsPage.tokenSaved); token = "" }) { Text(L.local.modelsPage.save) }

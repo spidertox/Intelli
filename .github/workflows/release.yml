@@ -159,7 +159,7 @@ jobs:
             local map_dir="$RUNNER_TEMP/posthog-map${suffix}"
             rm -rf "$map_dir" && mkdir -p "$map_dir"
             unzip -q "$zip_file" mapping.txt -d "$map_dir" || return 0
-            npx -y @posthog/cli@latest proguard upload \
+            npx -y @posthog/cli@0.20.3 proguard upload \
               --path "$map_dir/mapping.txt" \
               --map-id "ai.intelli${suffix}@${VER_NAME}+${VER_CODE}" \
               --release-name "ai.intelli${suffix}" \

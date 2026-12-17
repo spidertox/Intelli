@@ -18,6 +18,7 @@ object IntelliTelemetry {
     @Volatile
     private var initialized = false
 
+    @Synchronized
     fun init(
         application: Application,
         isOfficialRelease: Boolean,
@@ -143,7 +144,12 @@ object IntelliTelemetry {
         TelemetryPreference.setEnabled(context, enabled)
         if (!initialized) return
         runCatching {
-            if (enabled) PostHog.optIn() else PostHog.optOut()
+            if (enabled) {
+                PostHog.optIn()
+                if (BuildConfig.DEBUG) PostHog.register("is_debug", true)
+            } else {
+                PostHog.optOut()
+            }
         }
     }
 }

@@ -1960,7 +1960,7 @@ fun ChatScreen(
                                 onValueChange = { pastedCallback = it; callbackStatus = null },
                                 label = { Text("Address starting with http://localhost") },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
                             )
                             callbackStatus?.let {
                                 Spacer(modifier = Modifier.height(6.dp))

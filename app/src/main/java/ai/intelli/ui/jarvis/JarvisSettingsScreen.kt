@@ -39,6 +39,7 @@ import ai.intelli.domain.model.AgentKind
 import ai.intelli.domain.model.McpServerSpec
 import kotlinx.coroutines.launch
 import ai.intelli.i18n.L
+import ai.intelli.telemetry.maskSensitiveTelemetry
 
 private val JarvisCyan = Color(0xFF22D3EE)
 
@@ -946,7 +947,7 @@ private fun JChips(options: List<Pair<String, String>>, selected: String, onSele
 private fun JField(label: String, value: String, secret: Boolean = false, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label, fontSize = 12.sp) }, singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(if (secret) Modifier.maskSensitiveTelemetry() else Modifier),
         visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None
     )
 }

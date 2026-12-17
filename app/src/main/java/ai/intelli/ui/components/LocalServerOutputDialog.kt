@@ -351,6 +351,7 @@ fun LocalServerOutputDialog(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(consoleBg)
+                                .maskSensitiveTelemetry()
                                 .padding(10.dp)
                                 .verticalScroll(androidx.compose.foundation.rememberScrollState(), reverseScrolling = true)
                         ) {

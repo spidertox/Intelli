@@ -16,13 +16,36 @@ object TextScrubber {
     private val longSecret = Regex("""\b[A-Za-z0-9_\-+/=]{32,}\b""")
     private val secretHeader = Regex("""x-ag[a-z0-9 ]{12}_9qx""", RegexOption.IGNORE_CASE)
 
-    /** Strips credentials (`user:pass@`), `?query`, and `#fragment` from a URL before telemetry capture. */
+    /** Strips credentials (`user:pass@`), `?query`, `#fragment`, and outer whitespace from a URL. */
     fun stripUrlSecrets(rawUrl: String): String =
-        rawUrl.substringBefore('#')
+        rawUrl.trim()
+            .substringBefore('#')
             .substringBefore('?')
             .replace(urlUserinfo, "$1")
 
-    fun scrub(text: String, packageName: String? = null): String {
+    /**
+     * Strips URL secrets and additionally redacts private paths, IPs, emails, and long tokens
+     * while preserving public hostnames for deep-link analytics.
+     */
+    fun scrubUrl(rawUrl: String, packageName: String? = null): String {
+        var s = scrubPaths(stripUrlSecrets(rawUrl), packageName)
+        s = s.replace(email, "<user@host>")
+        s = s.replace(ipv4, "<ip>")
+        s = s.replace(ipv6, "<ip>")
+        s = s.replace(longSecret, "<hidden>")
+        return s
+    }
+
+    /** Redacts local filesystem prefixes and IPs without mangling long Kotlin class/file names. */
+    fun scrubPath(text: String, packageName: String? = null): String {
+        var s = scrubPaths(text, packageName)
+        s = s.replace(email, "<user@host>")
+        s = s.replace(ipv4, "<ip>")
+        s = s.replace(ipv6, "<ip>")
+        return s
+    }
+
+    private fun scrubPaths(text: String, packageName: String?): String {
         var s = text
         val pkg = packageName?.takeIf { it.isNotBlank() }?.let(Regex::escape)
         if (pkg != null) {
@@ -30,7 +53,11 @@ object TextScrubber {
             s = s.replace(Regex("""/data/(?:data|user/\d+)/$pkg/files/home"""), "~")
             s = s.replace(Regex("""/data/(?:data|user/\d+|user_de/\d+)/$pkg"""), "<app>")
         }
-        s = s.replace(Regex("""/storage/emulated/\d+"""), "/sdcard")
+        return s.replace(Regex("""/storage/emulated/\d+"""), "/sdcard")
+    }
+
+    fun scrub(text: String, packageName: String? = null): String {
+        var s = scrubPaths(text, packageName)
         s = s.replace(secretHeader, "<secret header>")
         s = s.replace(bearer) { "${it.groupValues[1]} <hidden>" }
         s = s.replace(keyValue) { "${it.groupValues[1]}${it.groupValues[2]}<hidden>" }

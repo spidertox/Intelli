@@ -9,8 +9,7 @@ import java.util.UUID
 object SimpleTelemetryId {
 
     // App salt used to make the hash unique to Intelli AI (provenance: KRISHNA).
-    // The raw Android ID is never sent. TelemetryDeck receives only this hash,
-    // then hashes it again with its own salt.
+    // The raw Android ID is never sent. PostHog receives only a deterministic UUID derived from this hash.
     private const val APP_SALT = "k9X#mP2\$vL9!zQ_INTELLI_STABLE_SALT_5tG"
 
     private val CLIENT_LINEAGE_OFFSETS = intArrayOf(78, 85, 76, 86, 75, 81, 68)

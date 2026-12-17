@@ -13,7 +13,7 @@ data class ResolvedTelemetryConfig(
  * disables telemetry on unofficial release repacks, and constructs variant-unique R8 map identifiers.
  */
 object TelemetryConfigPolicy {
-    private const val DEFAULT_OT_TARGET_SDK = 28
+    private const val DEFAULT_TARGET_SDK = 28
 
     fun resolveConfig(
         isDebug: Boolean,
@@ -63,7 +63,7 @@ object TelemetryConfigPolicy {
         versionName: String,
         versionCode: Int
     ): String {
-        val sdkSuffix = if (targetSdk != DEFAULT_OT_TARGET_SDK) "-sdk$targetSdk" else ""
+        val sdkSuffix = if (targetSdk != DEFAULT_TARGET_SDK) "-sdk$targetSdk" else ""
         return "${applicationId}${apkSuffix}${sdkSuffix}@${versionName}+${versionCode}"
     }
 }

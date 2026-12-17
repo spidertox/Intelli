@@ -1,5 +1,6 @@
 package ai.intelli.ui.opencode
 
+import ai.intelli.telemetry.maskSensitiveTelemetry
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -566,7 +567,7 @@ private fun CustomProviderDialog(backend: OpenCodeChatBackend, initial: OpenCode
                             )
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
-                                apiKey, { apiKey = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                                apiKey, { apiKey = it }, singleLine = true, modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry(),
                                 label = { Text(if (!isNew && initial.has_api_key) L.opencode.settings.apiKeyBlankKeepsValue(initial.api_key_hint ?: L.opencode.settings.theSavedOne) else L.opencode.settings.apiKeyOptionalForLocalServers) },
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)

@@ -670,7 +670,7 @@ private fun AuthForm(form: List<OpenCodeAuth.Field>, answers: MutableMap<String,
                 }
             }
             if (f.custom) {
-                OutlinedTextField(value, { answers[f.key] = it }, placeholder = { Text(f.placeholder ?: L.opencode.providers.orTypeIt) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value, { answers[f.key] = it }, placeholder = { Text(f.placeholder ?: L.opencode.providers.orTypeIt) }, singleLine = true, modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry())
             }
         } else if (f.type == "boolean") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -679,7 +679,7 @@ private fun AuthForm(form: List<OpenCodeAuth.Field>, answers: MutableMap<String,
             }
         } else {
             OutlinedTextField(
-                value, { answers[f.key] = it }, placeholder = { f.placeholder?.let { Text(it) } }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                value, { answers[f.key] = it }, placeholder = { f.placeholder?.let { Text(it) } }, singleLine = true, modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry(),
                 keyboardOptions = KeyboardOptions(keyboardType = if (f.type == "number" || f.type == "integer") KeyboardType.Number else KeyboardType.Text)
             )
         }

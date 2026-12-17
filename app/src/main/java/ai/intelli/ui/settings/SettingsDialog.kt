@@ -107,6 +107,7 @@ import ai.intelli.data.daemon.IdeApiClient
 import ai.intelli.i18n.L
 import ai.intelli.telemetry.IntelliTelemetry
 import ai.intelli.telemetry.TelemetryPreference
+import ai.intelli.telemetry.maskSensitiveTelemetry
 
 enum class SettingsSection(private val titleText: () -> String, private val subtitleText: () -> String) {
     MAIN({ L.settings.dialog.settingsPreferences }, { L.settings.dialog.configureYourAntigemExperience }),
@@ -4196,7 +4197,7 @@ private fun McpOAuthSignInDialog(
                         label = { Text(L.settings.dialog.authorizationCode) },
                         singleLine = true,
                         enabled = !session.isSubmitting,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
                     )
                     Button(
                         onClick = { onSubmitCode(code.trim()) },
@@ -4595,7 +4596,7 @@ private fun AddEditMcpServerDialog(
                         placeholder = { Text("API_KEY=xyz\nDEBUG=true") },
                         minLines = 2,
                         maxLines = 4,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
                     )
                 } else {
                     // Server URL
@@ -4626,7 +4627,7 @@ private fun AddEditMcpServerDialog(
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry()
                     )
                 }
 

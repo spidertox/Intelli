@@ -82,6 +82,22 @@ class IntelliTelemetryConfigPolicyTest {
                 versionCode = 155
             )
         )
+        assertNull(
+            TelemetryConfigPolicy.resolveConfig(
+                isDebug = false,
+                provenanceMatched = true,
+                releaseCertConfigured = false,
+                isOfficialRelease = true,
+                releaseToken = "phc_prod_123",
+                debugToken = "",
+                host = "https://us.i.posthog.com",
+                applicationId = "ai.intelli",
+                apkSuffix = "",
+                targetSdk = 28,
+                versionName = "2.0.10",
+                versionCode = 155
+            )
+        )
     }
 
     @Test

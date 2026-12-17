@@ -299,7 +299,18 @@ class AppUpdateManager(private val context: Context) {
                 return@withContext Result.failure(Exception("Download failed: HTTP ${response.code}"))
             }
 
-            val body = response.body ?: return@withContext Result.failure(Exception("Empty download body"))
+            val body = response.body ?: run {
+                response.close()
+                ai.intelli.telemetry.IntelliTelemetry.capture(
+                    "app_update_download_failed",
+                    mapOf(
+                        "current_version_code" to BuildConfig.VERSION_CODE,
+                        "apk_suffix" to BuildConfig.APK_SUFFIX,
+                        "reason" to "empty_body"
+                    )
+                )
+                return@withContext Result.failure(Exception("Empty download body"))
+            }
             val totalBytes = body.contentLength()
 
             // private cache, not externalCacheDir: on Android 10 and older other apps could swap the file there before
