@@ -1,12 +1,12 @@
 {
-  "version_code": 155,
-  "version_name": "2.0.10",
+  "version_code": 156,
+  "version_name": "2.0.11",
   "min_supported_version_code": 2,
   "changelog": [
-    "Chat composer & multi-agent UX: kept Stop reachable alongside Send/Queue while streaming, preserved drafts and attachments on rejected mid-turn sends (Local & ACP), added 1-tap Cross-Agent Handoff in the chat top bar, and added starter prompt chips on ready empty chats",
-    "Settings & Material 3 polish: added live Search & Filter in Main Settings, smoother emphasized section transitions, localized agent/theme dialog titles, and updated Material 3 sheets, primary tabs, dividers, and AutoMirrored icons",
-    "Built-in browser upgrades: optimized lifecycle/recomposition performance and added find-in-page, downloads, long-press tools, and privacy shields",
-    "Stability & reliability fixes: added ANR timeout guards, fixed TLS null parsing and idle sync error reporting"
+    "Analytics & Crash Diagnostics: migrated telemetry to PostHog US Cloud with anonymous deterministic IDs, scrubbed crash/ANR error tracking, and strict Session Replay masking (Private Space, credentials, chat content, and terminals remain redacted)",
+    "Settings privacy controls: added an instant Telemetry & Crash Diagnostics opt-out switch under Settings → About (searchable from Main Settings)",
+    "Security & release hygiene: isolated release vs debug telemetry tokens via build provenance/signing verification and added CI ProGuard/R8 symbolication support",
+    "Docs & Website: updated the Intelli website and privacy policy with Paper/Midnight themes, Liquid Glass surfaces, Slide-to-Download APK controls, and full telemetry transparency"
   ],
   "is_critical": false
 }
