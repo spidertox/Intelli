@@ -9969,9 +9969,10 @@ private fun AboutSubScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .toggleRowSemantics(telemetryEnabled) { checked ->
-                        IntelliTelemetry.setEnabled(context, checked)
-                    }
+                    .toggleRowSemantics(
+                        telemetryEnabled,
+                        { checked -> IntelliTelemetry.setEnabled(context, checked) }
+                    )
                     .padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
