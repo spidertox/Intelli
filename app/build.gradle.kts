@@ -1,3 +1,4 @@
+import java.util.Properties
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -174,9 +175,9 @@ val obbProp = (findProperty("obb") as String?)?.trim()?.lowercase()?.ifEmpty { n
 require(obbProp == null || obbProp == "true" || obbProp == "false") { "-Pobb must be true or false, not $obbProp" }
 val packsObb = obbProp == "true"
 
-val localProperties = java.util.Properties().apply {
+val localProperties = Properties().apply {
     val propsFile = rootProject.file("local.properties")
-    if (propsFile.isFile) propsFile.inputStream().bufferedReader(Charsets.UTF_8).use { load(it) }
+    if (propsFile.isFile) propsFile.inputStream().bufferedReader(Charsets.UTF_8).use { reader -> load(reader) }
 }
 
 fun resolveConfigProp(name: String): String {
