@@ -22,9 +22,9 @@
     @kotlinx.serialization.Serializable <fields>;
 }
 
-# TelemetryDeck Kotlin SDK (release minify)
--keep class com.telemetrydeck.sdk.** { *; }
--dontwarn com.telemetrydeck.sdk.**
+# PostHog Android SDK (AAR ships consumer-rules.pro; keep source line numbers for R8 stack trace deobfuscation)
+-keepattributes SourceFile,LineNumberTable
+-dontwarn com.posthog.**
 
 # OkHttp & Okio
 -dontwarn okhttp3.**

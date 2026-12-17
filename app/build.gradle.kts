@@ -174,6 +174,22 @@ val obbProp = (findProperty("obb") as String?)?.trim()?.lowercase()?.ifEmpty { n
 require(obbProp == null || obbProp == "true" || obbProp == "false") { "-Pobb must be true or false, not $obbProp" }
 val packsObb = obbProp == "true"
 
+val localProperties = java.util.Properties().apply {
+    val propsFile = rootProject.file("local.properties")
+    if (propsFile.isFile) propsFile.inputStream().bufferedReader(Charsets.UTF_8).use { load(it) }
+}
+
+fun resolveConfigProp(name: String): String {
+    val raw = (findProperty(name) as String?)?.trim()?.ifEmpty { null }
+        ?: localProperties.getProperty(name)?.trim()?.ifEmpty { null }
+        ?: System.getenv(name)?.trim()?.ifEmpty { null }
+        ?: ""
+    return raw.replace("\\", "\\\\").replace("\"", "\\\"")
+}
+
+val posthogProjectToken = resolveConfigProp("POSTHOG_PROJECT_TOKEN")
+val posthogDebugProjectToken = resolveConfigProp("POSTHOG_DEBUG_PROJECT_TOKEN")
+
 android {
     namespace = "ai.intelli"
     compileSdk = 37
@@ -192,6 +208,11 @@ android {
         buildConfigField("String", "TARGET_ABI", "\"$targetAbi\"")
         // "", "-chroot" or "-x86_64": the release file the in-app updater downloads (Intelli-v<version><suffix>.apk)
         buildConfigField("String", "APK_SUFFIX", "\"$apkSuffix\"")
+        buildConfigField("int", "APP_TARGET_SDK", "$appTargetSdk")
+        // PostHog telemetry (US Cloud; blank token keeps SDK safely dormant)
+        buildConfigField("String", "POSTHOG_PROJECT_TOKEN", "\"$posthogProjectToken\"")
+        buildConfigField("String", "POSTHOG_DEBUG_PROJECT_TOKEN", "\"$posthogDebugProjectToken\"")
+        buildConfigField("String", "POSTHOG_HOST", "\"https://us.i.posthog.com\"")
         // the Network Interceptor engine this APK downloads (NetcapManager checks the SHA-256)
         buildConfigField("String", "NETCAP_VERSION", "\"$netcapVersion\"")
         buildConfigField("String", "NETCAP_URL", "\"$netcapUrl\"")
@@ -339,7 +360,7 @@ dependencies {
   implementation(libs.androidx.webkit)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.datastore.preferences)
-  implementation("com.telemetrydeck:kotlin-sdk:6.0.1")
+  implementation(libs.posthog.android)
 
   // Image Loading (Coil for Markdown Images and IDE Asset Viewer)
   implementation("io.coil-kt:coil-compose:2.7.0")
