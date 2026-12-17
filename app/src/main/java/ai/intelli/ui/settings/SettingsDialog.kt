@@ -105,6 +105,8 @@ import ai.intelli.data.daemon.ProjectItem
 import ai.intelli.data.daemon.IdeDaemonManager
 import ai.intelli.data.daemon.IdeApiClient
 import ai.intelli.i18n.L
+import ai.intelli.telemetry.IntelliTelemetry
+import ai.intelli.telemetry.TelemetryPreference
 
 enum class SettingsSection(private val titleText: () -> String, private val subtitleText: () -> String) {
     MAIN({ L.settings.dialog.settingsPreferences }, { L.settings.dialog.configureYourAntigemExperience }),
@@ -9953,6 +9955,53 @@ private fun AboutSubScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // 4b. Telemetry & Crash Diagnostics Opt-Out
+        val telemetryEnabled by TelemetryPreference.enabled.collectAsState()
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            border = cardBorder
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleRowSemantics(telemetryEnabled) { checked ->
+                        IntelliTelemetry.setEnabled(context, checked)
+                    }
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = L.settings.dialog.telemetryCrashDiagnostics,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = L.settings.dialog.helpImproveIntelliWithAnonymousUsage,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = telemetryEnabled,
+                    modifier = Modifier.mergedIntoRow(),
+                    onCheckedChange = { checked ->
+                        IntelliTelemetry.setEnabled(context, checked)
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = ClaudeTerracotta
+                    )
+                )
             }
         }
 
