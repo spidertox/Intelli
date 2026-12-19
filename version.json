@@ -1,12 +1,12 @@
 {
-  "version_code": 156,
-  "version_name": "2.0.11",
+  "version_code": 157,
+  "version_name": "2.0.12",
   "min_supported_version_code": 2,
   "changelog": [
-    "Analytics & Crash Diagnostics: migrated telemetry to PostHog US Cloud with anonymous deterministic IDs, scrubbed crash/ANR error tracking, and strict Session Replay masking (Private Space, credentials, chat content, and terminals remain redacted)",
-    "Settings privacy controls: added an instant Telemetry & Crash Diagnostics opt-out switch under Settings → About (searchable from Main Settings)",
-    "Security & release hygiene: isolated release vs debug telemetry tokens via build provenance/signing verification and added CI ProGuard/R8 symbolication support",
-    "Docs & Website: updated the Intelli website and privacy policy with Paper/Midnight themes, Liquid Glass surfaces, Slide-to-Download APK controls, and full telemetry transparency"
+    "Brand & Visual Refresh: applied the new 3D Glass Intelli AI brand kit (#0A0C1E Deep Navy) across adaptive launcher icons, Android 13+ themed monochrome icons, legacy squircle/round icons, and homescreen widget",
+    "Dark Navy Splash & In-App Branding: updated the launch splash screen to #0A0C1E Deep Navy with the white Intelli AI wordmark and added the 3D brand badge to the sidebar drawer, Settings → About, and onboarding previews",
+    "Clean Status-Bar Notifications: added crisp white silhouette notification icons (ic_stat_intelli) across all background services, updater workers, ADB Connect, Netcap, and mini-apps",
+    "Website & Open Graph Assets: refreshed website favicons, apple-touch-icon, webmanifest icons, SVG vector mark, README emblem, and social preview banner (og-image)"
   ],
   "is_critical": false
 }
