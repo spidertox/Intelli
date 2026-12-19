@@ -1,0 +1,21 @@
+{
+  "name": "Intelli AI",
+  "short_name": "Intelli",
+  "description": "AI Coding Workspace, Agents & Native Linux IDE for Android",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0a0c1e",
+  "theme_color": "#0a0c1e",
+  "icons": [
+    {
+      "src": "readme/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "readme/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
