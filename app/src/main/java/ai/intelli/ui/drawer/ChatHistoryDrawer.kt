@@ -706,6 +706,13 @@ fun ChatHistoryDrawer(
                     .padding(start = 2.dp, top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                ai.intelli.ui.components.AppIconImage(
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Intelli AI",
                     fontSize = 19.sp,

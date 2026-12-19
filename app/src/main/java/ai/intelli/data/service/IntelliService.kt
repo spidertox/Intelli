@@ -254,7 +254,7 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Intelli AI")
             .setContentText(notificationText)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_intelli)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setShowWhen(false)
