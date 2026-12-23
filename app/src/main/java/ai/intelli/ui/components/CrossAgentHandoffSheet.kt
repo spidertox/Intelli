@@ -73,6 +73,7 @@ import ai.intelli.ui.agents.agyNotInstalled
 import ai.intelli.ui.agents.agyStatusEntry
 import ai.intelli.ui.agents.claudeStatusEntry
 import ai.intelli.ui.agents.codexStatusEntry
+import ai.intelli.ui.agents.dshStatusEntry
 import ai.intelli.ui.agents.openCodeStatusEntry
 import ai.intelli.ui.chat.ChatViewModel
 import ai.intelli.ui.chat.HandoffRequestState
@@ -106,12 +107,18 @@ fun CrossAgentHandoffSheetHost(viewModel: ChatViewModel) {
     val claudeState by viewModel.claudeAccount.state.collectAsState()
     val claudeStatus by viewModel.claudeAccount.status.collectAsState()
     val claudeQuotas by viewModel.claudeQuotas.collectAsState()
+    val claudeProviders by viewModel.claudeBackend.providers.collectAsState()
+    val claudeHasCustomModels = claudeProviders.any { it.models.isNotEmpty() }
     val openCodeState by viewModel.openCodeBackend.state.collectAsState()
     val openCodeStatus by viewModel.openCodeBackend.status.collectAsState()
     val codexState by viewModel.codexBackend.state.collectAsState()
     val codexStatus by viewModel.codexBackend.status.collectAsState()
     val codexAccount by viewModel.codexBackend.account.collectAsState()
     val codexQuotas by viewModel.codexQuotas.collectAsState()
+    val codexProviders by viewModel.codexBackend.providers.collectAsState()
+    val codexHasCustomModels = codexProviders.any { it.models.isNotEmpty() }
+    val dshState by viewModel.dshBackend.state.collectAsState()
+    val dshStatus by viewModel.dshBackend.status.collectAsState()
     val localState by viewModel.localBackend.state.collectAsState()
     val acpState by viewModel.acpBackend.state.collectAsState()
     val acpStatus by viewModel.acpBackend.status.collectAsState()
@@ -133,12 +140,16 @@ fun CrossAgentHandoffSheetHost(viewModel: ChatViewModel) {
         claudeState,
         claudeStatus,
         claudeQuotas,
+        claudeHasCustomModels,
         openCodeState,
         openCodeStatus,
         codexState,
         codexStatus,
         codexAccount,
         codexQuotas,
+        codexHasCustomModels,
+        dshState,
+        dshStatus,
         localState,
         acpState,
         acpStatus,
@@ -163,6 +174,7 @@ fun CrossAgentHandoffSheetHost(viewModel: ChatViewModel) {
             claudeEntry = claudeStatusEntry(
                 state = claudeState,
                 status = claudeStatus,
+                hasCustomModels = claudeHasCustomModels,
                 error = null,
                 serverRestarting = false,
                 onSignIn = {},
@@ -183,6 +195,7 @@ fun CrossAgentHandoffSheetHost(viewModel: ChatViewModel) {
                 state = codexState,
                 status = codexStatus,
                 account = codexAccount,
+                hasCustomModels = codexHasCustomModels,
                 serverRestarting = false,
                 onSetup = {},
                 onSignIn = {},
@@ -190,6 +203,14 @@ fun CrossAgentHandoffSheetHost(viewModel: ChatViewModel) {
                 onRetry = {}
             ),
             codexQuota = codexQuotas.firstOrNull(),
+            dshEntry = dshStatusEntry(
+                state = dshState,
+                status = dshStatus,
+                serverRestarting = false,
+                onSetup = {},
+                onRestartServer = {},
+                onRetry = {}
+            ),
             localState = localState,
             acpEntry = acpStatusEntry(
                 state = acpState,
@@ -747,6 +768,7 @@ private fun buildTargetOptions(
     openCodeEntry: ai.intelli.ui.agents.AgentStatusEntry,
     codexEntry: ai.intelli.ui.agents.AgentStatusEntry,
     codexQuota: ModelQuota?,
+    dshEntry: ai.intelli.ui.agents.AgentStatusEntry,
     localState: LocalState,
     acpEntry: ai.intelli.ui.agents.AgentStatusEntry
 ): List<HandoffTargetOption> {
@@ -764,6 +786,7 @@ private fun buildTargetOptions(
                 AgentKind.CLAUDE -> HandoffTargetOption(agent, claudeEntry.label, claudeEntry.color, claudeEntry.isReady, claudeQuota)
                 AgentKind.OPENCODE -> HandoffTargetOption(agent, openCodeEntry.label, openCodeEntry.color, openCodeEntry.isReady, null)
                 AgentKind.CODEX -> HandoffTargetOption(agent, codexEntry.label, codexEntry.color, codexEntry.isReady, codexQuota)
+                AgentKind.DSH -> HandoffTargetOption(agent, dshEntry.label, dshEntry.color, dshEntry.isReady, null)
                 AgentKind.LOCAL -> HandoffTargetOption(agent, localState.label, localColor, localState == LocalState.READY, null)
                 AgentKind.ACP -> HandoffTargetOption(agent, acpEntry.label, acpEntry.color, acpEntry.isReady, null)
             }

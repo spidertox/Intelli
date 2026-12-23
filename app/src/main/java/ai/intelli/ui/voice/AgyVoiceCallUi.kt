@@ -427,7 +427,7 @@ private fun AudioOutputControl(st: AgyVoiceCall.State) {
     }
     Box {
         RoundControl(
-            icon = output?.icon ?: Icons.Rounded.VolumeUp,
+            icon = output?.icon ?: Icons.AutoMirrored.Rounded.VolumeUp,
             label = label,
             active = speakerOn || (!speakerToggle && output != null),
             toggledOn = speakerOn.takeIf { speakerToggle },
@@ -480,7 +480,7 @@ private val AudioOutput.label: String
 private val AudioOutput.icon: ImageVector
     get() = when (this) {
         AudioOutput.EARPIECE -> Icons.Rounded.Hearing
-        AudioOutput.SPEAKER -> Icons.Rounded.VolumeUp
+        AudioOutput.SPEAKER -> Icons.AutoMirrored.Rounded.VolumeUp
         AudioOutput.BLUETOOTH -> Icons.Rounded.Bluetooth
         AudioOutput.HEADPHONES -> Icons.Rounded.Headphones
     }

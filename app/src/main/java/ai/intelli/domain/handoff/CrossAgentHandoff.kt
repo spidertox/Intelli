@@ -479,6 +479,7 @@ object CrossAgentHandoff {
         AgentKind.CLAUDE -> "Claude Code"
         AgentKind.OPENCODE -> "OpenCode"
         AgentKind.CODEX -> "Codex"
+        AgentKind.DSH -> "DeepSeek Harness"
         AgentKind.LOCAL -> "On-device"
         AgentKind.ACP -> "ACP Agents"
     }

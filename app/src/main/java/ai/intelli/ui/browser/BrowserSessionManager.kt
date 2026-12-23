@@ -1325,6 +1325,14 @@ class BrowserSessionManager private constructor() {
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                    // Resources an agent asked this tab not to load (browser_open_url block=…): one field read while it blocks nothing
+                    val mask = tab.blockMask
+                    if (mask != 0 && request != null) {
+                        ResourceBlocker.check(mask, request)?.let {
+                            tab.blockedCount.incrementAndGet()
+                            return it
+                        }
+                    }
                     val reqUrl = request?.url?.toString()
                     val isMain = request?.isForMainFrame ?: false
                     if (BrowserPrivacy.shouldBlockRequest(reqUrl, tab.currentPageUrl, isMain)) {
@@ -1537,13 +1545,6 @@ class BrowserSessionManager private constructor() {
                         ai.intelli.ui.components.ChatWebViewCache.destroyView(view, rendererAlive = false)
                     }
                     return true
-                }
-
-                // Resources an agent asked this tab not to load (browser_open_url block=…): one field read while it blocks nothing
-                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                    val mask = tab.blockMask
-                    if (mask == 0 || request == null) return null
-                    return ResourceBlocker.check(mask, request)?.also { tab.blockedCount.incrementAndGet() }
                 }
 
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
