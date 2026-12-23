@@ -84,6 +84,12 @@ jobs:
             exit 1
           fi
           echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > app/release.jks
+          ALIAS=$(keytool -list -keystore app/release.jks -storepass 123456 | awk -F',' '/PrivateKeyEntry/{gsub(/^[ \t]+|[ \t]+$/, "", $1); print $1; exit}')
+          if [ -z "$ALIAS" ]; then
+            echo "Error: could not read PrivateKeyEntry alias from app/release.jks"
+            exit 1
+          fi
+          echo "RELEASE_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
 
       - name: Run Go Unit Tests
         run: cp version.json agy_ide_bridge/pkg/buildinfo/version.json && cd agy_ide_bridge && go test ./...
