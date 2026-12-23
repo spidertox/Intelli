@@ -216,8 +216,8 @@ internal fun UpdateSettingsScreen(cardBg: Color, cardBorder: BorderStroke) {
                 )
             }
             Text(
-                text = if (backgroundOn) L.settings.updateSettings.antigemChecksDescribeInTheBackground(describe(every, unit))
-                else L.settings.updateSettings.noBackgroundChecksAntigemStillChecks,
+                text = if (backgroundOn) L.settings.updateSettings.intelliChecksDescribeInTheBackground(describe(every, unit))
+                else L.settings.updateSettings.noBackgroundChecksIntelliStillChecks,
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 lineHeight = 16.sp

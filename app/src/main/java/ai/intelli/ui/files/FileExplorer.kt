@@ -847,7 +847,7 @@ fun FileExplorer(
             when {
                 !storageOk && (!loaded || entries.isEmpty()) -> EmptyState(
                     Icons.Outlined.PhoneAndroid, L.files.fileExplorer.allowAccessToThisPhonesFiles,
-                    L.files.fileExplorer.antigemNeedsAllFilesAccessTo
+                    L.files.fileExplorer.intelliNeedsAllFilesAccessTo
                 ) {
                     Button(onClick = { ai.intelli.data.local.TermuxStorageSetupManager.requestStoragePermission(context) }) { Text(L.common.allow) }
                 }

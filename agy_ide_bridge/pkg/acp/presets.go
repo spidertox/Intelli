@@ -1267,7 +1267,7 @@ func checkRuntimeForBinary(bin, homeDir string) string {
 	loader := filepath.Join(lib, "ld-linux-aarch64.so.1")
 	if runtime.GOARCH == "amd64" {
 		loader = filepath.Join(lib, "ld-linux-x86-64.so.2")
-		shim := filepath.Join(lib, "libantigem_sigsys.so")
+		shim := filepath.Join(lib, "libintelli_sigsys.so")
 		if _, err := os.Stat(shim); err != nil {
 			return fmt.Sprintf("Bundled x86_64 glibc shim missing (%s); reopen Intelli to restore", shim)
 		}
@@ -1294,7 +1294,7 @@ func buildLoginCommand(bin, hint, homeDir string) string {
 		extraEnv := ""
 		if runtime.GOARCH == "amd64" {
 			loader = filepath.Join(lib, "ld-linux-x86-64.so.2")
-			extraEnv = fmt.Sprintf("LD_AUDIT=%s ", shellQuote(filepath.Join(lib, "libantigem_sigsys.so")))
+			extraEnv = fmt.Sprintf("LD_AUDIT=%s ", shellQuote(filepath.Join(lib, "libintelli_sigsys.so")))
 		}
 		return fmt.Sprintf("env -u LD_PRELOAD %s%s --library-path %s %s%s", extraEnv, shellQuote(loader), shellQuote(lib), quotedBin, suffix)
 	}

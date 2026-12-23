@@ -358,7 +358,7 @@ fun JarvisSettingsSectionPage(page: JarvisSettingsPage, cardBg: Color, cardBorde
                     val headset by P.headsetButton.state.collectAsState()
                     JSwitch(L.jarvis.settings.headsetButton, L.jarvis.settings.withHandsFreeOnOnePress, headset) { P.headsetButton.set(it) }
                     JHint(L.jarvis.settings.quickSettingsTilePullDownThe)
-                    JHint(L.jarvis.settings.alsoLongPressTheAntigemIcon)
+                    JHint(L.jarvis.settings.alsoLongPressTheIntelliIcon)
                     OutlinedButton(onClick = {
                         if (!ai.intelli.data.jarvis.JarvisLauncher.pinShortcut(context)) {
                             Toast.makeText(context, L.jarvis.settings.thisLauncherCantAddShortcutsLong, Toast.LENGTH_LONG).show()
@@ -642,7 +642,7 @@ fun JarvisSettingsSectionPage(page: JarvisSettingsPage, cardBg: Color, cardBorde
                     }
                     JSwitch(
                         L.jarvis.settings.floatOverOtherApps,
-                        L.jarvis.settings.outsideAntigemTheOrbFloatsOver,
+                        L.jarvis.settings.outsideIntelliTheOrbFloatsOver,
                         floating
                     ) { on ->
                         P.floating.set(on)

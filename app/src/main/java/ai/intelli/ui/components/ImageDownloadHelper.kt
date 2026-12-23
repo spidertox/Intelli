@@ -51,7 +51,7 @@ object ImageDownloadHelper {
             if (savedUri != null) {
                 if (snackbarHostState != null) {
                     val result = snackbarHostState.showSnackbar(
-                        message = L.components.imageDownloadHelper.imageSavedToDownloadsAntigem,
+                        message = L.components.imageDownloadHelper.imageSavedToDownloadsIntelli,
                         actionLabel = L.common.open,
                         duration = SnackbarDuration.Short
                     )
@@ -59,7 +59,7 @@ object ImageDownloadHelper {
                         openImage(context, savedUri, mimeType)
                     }
                 } else {
-                    Toast.makeText(context, L.components.imageDownloadHelper.imageSavedToDownloadsAntigem, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, L.components.imageDownloadHelper.imageSavedToDownloadsIntelli, Toast.LENGTH_SHORT).show()
                 }
             } else {
                 Toast.makeText(context, L.components.imageDownloadHelper.failedToSaveImage, Toast.LENGTH_SHORT).show()
@@ -79,7 +79,7 @@ object ImageDownloadHelper {
             Toast.makeText(context, L.components.imageDownloadHelper.savingVideo, Toast.LENGTH_SHORT).show()
             val saved = withContext(Dispatchers.IO) { saveVideoToDownloads(context, videoSource, title) }
             if (saved != null) {
-                Toast.makeText(context, L.components.imageDownloadHelper.videoSavedToDownloadsAntigem, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, L.components.imageDownloadHelper.videoSavedToDownloadsIntelli, Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(context, L.components.imageDownloadHelper.failedToSaveVideo, Toast.LENGTH_SHORT).show()
             }

@@ -116,7 +116,7 @@ object VoiceCallLauncher {
                 AgyVoiceCall.state.first { it.phase == AgyVoiceCall.Phase.LIVE || it.phase == AgyVoiceCall.Phase.FAILED || !it.active }
             } ?: return@launch
             if (st.phase == AgyVoiceCall.Phase.FAILED && !_appVisible.value) {
-                Toast.makeText(app, L.voice.callLauncher.voiceCallFailedValue((st.error ?: L.voice.callLauncher.openAntigemForDetails)), Toast.LENGTH_LONG).show()
+                Toast.makeText(app, L.voice.callLauncher.voiceCallFailedValue((st.error ?: L.voice.callLauncher.openIntelliForDetails)), Toast.LENGTH_LONG).show()
             }
         }
     }

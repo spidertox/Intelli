@@ -108,7 +108,7 @@ fun ReaScreen(
         }
         if (!state.bootstrapInstalled) {
             InfoCard(L.settings.rea.installTheTerminalFirst, cardBg, cardBorder) {
-                Hint(L.settings.rea.reaInstallsIntoAntigemsTerminalInstall)
+                Hint(L.settings.rea.reaInstallsIntoIntellisTerminalInstall)
             }
             return@Column
         }
@@ -270,7 +270,7 @@ private fun SourceRow(source: String, enabled: Boolean) {
     OutlinedTextField(
         value = text, onValueChange = { text = it; error = null }, singleLine = true,
         label = { Text("owner/repo@branch") }, isError = error != null,
-        supportingText = { Text(error ?: L.settings.rea.aForkOfTheAntigemPlugins) },
+        supportingText = { Text(error ?: L.settings.rea.aForkOfTheIntelliPlugins) },
         modifier = Modifier.fillMaxWidth()
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -348,7 +348,7 @@ private fun InstallStep(state: ReaManager.State, cardBg: Color, cardBorder: Bord
             }
             if (!state.filesReady) Hint(L.settings.rea.theSetupFilesAreDownloadedFirst)
         } else {
-            Hint(L.settings.rea.keepAntigemOpenTheScreenStays)
+            Hint(L.settings.rea.keepIntelliOpenTheScreenStays)
             OutlinedButton(onClick = ReaManager::stop, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Icon(Icons.Outlined.StopCircle, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(L.common.stop)
             }

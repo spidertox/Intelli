@@ -398,7 +398,7 @@ internal fun ServersSubScreen(
         AlertDialog(
             onDismissRequest = { showRestartDialog = false },
             icon = { Icon(Icons.Outlined.RestartAlt, null, tint = ClaudeTerracotta, modifier = Modifier.size(28.dp)) },
-            title = { Text(L.settings.serversSettings.reopenAntigem, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            title = { Text(L.settings.serversSettings.reopenIntelli, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
             text = {
                 Text(
                     if (remote) L.settings.serversSettings.settingsSavedReopeningTheAppConnects
@@ -582,7 +582,7 @@ internal fun ServersSubScreen(
         AlertDialog(
             onDismissRequest = { confirmNewPhoneKey = false },
             title = { Text(L.settings.serversSettings.makeANewKey, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
-            text = { Text(L.settings.serversSettings.theAntigemMcpServersYouAdded, fontSize = 13.5.sp) },
+            text = { Text(L.settings.serversSettings.theIntelliMcpServersYouAdded, fontSize = 13.5.sp) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -591,7 +591,7 @@ internal fun ServersSubScreen(
                         // what the app hands the key to itself follows; the agents' MCP servers are left for the user to add again
                         coroutineScope.launch(Dispatchers.IO) { runCatching { ai.intelli.data.adb.DeviceAccess.ensureTerminalCommands(context) } }
                         ai.intelli.ui.browser.BrowserExtensionManager.instance.restartHost()
-                        Toast.makeText(context, L.settings.serversSettings.newKeyMadeRemoveTheAntigem, Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, L.settings.serversSettings.newKeyMadeRemoveTheIntelli, Toast.LENGTH_LONG).show()
                     },
                     shape = RoundedCornerShape(8.dp)
                 ) { Text(L.settings.serversSettings.makeNewKey, fontWeight = FontWeight.Bold) }
@@ -620,7 +620,7 @@ internal fun ServersSubScreen(
                         Text(
                             when {
                                 !remote && phoneChroot -> L.settings.serversSettings.thisPhoneInTheRootedUbuntu
-                                !remote -> L.settings.serversSettings.thisPhoneInAntigemsBuiltIn
+                                !remote -> L.settings.serversSettings.thisPhoneInIntellisBuiltIn
                                 tunnel -> L.settings.serversSettings.onYourServerReachedThroughThe
                                 else -> L.settings.serversSettings.theBridgeAndTheAgentsRun
                             },
@@ -833,7 +833,7 @@ internal fun ServersSubScreen(
                             enabled = edgeValue.isNotBlank(),
                             onClick = {
                                 val nginxVar = "http_" + edgeName.trim().lowercase().replace('-', '_')
-                                val snippet = L.settings.serversSettings.mapNginxvarAntigemKeyOkDefault(nginxVar, edgeValue.trim())
+                                val snippet = L.settings.serversSettings.mapNginxvarIntelliKeyOkDefault(nginxVar, edgeValue.trim())
                                 ai.intelli.data.security.SecretClipboard.copy(context, "nginx rule", snippet)
                                 Toast.makeText(context, L.settings.serversSettings.nginxRuleCopied, Toast.LENGTH_SHORT).show()
                             },
@@ -1056,7 +1056,7 @@ internal fun ServersSubScreen(
                         fontSize = 11.sp, color = subtle)
                     Text(L.settings.serversSettings.installingFromTheAppSettingsEach,
                         fontSize = 11.sp, color = subtle)
-                    Text(L.settings.serversSettings.ideBridgeAntigemPutsThisApp(ai.intelli.data.local.chroot.ChrootManager.BRIDGE_IN_CHROOT),
+                    Text(L.settings.serversSettings.ideBridgeIntelliPutsThisApp(ai.intelli.data.local.chroot.ChrootManager.BRIDGE_IN_CHROOT),
                         fontSize = 11.sp, color = subtle)
                     Spacer(Modifier.height(10.dp))
                     OutlinedButton(
@@ -1081,7 +1081,7 @@ internal fun ServersSubScreen(
                         Icon(Icons.Outlined.Terminal, null, tint = ClaudeTerracotta, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(L.settings.serversSettings.agentPathsInAntigem, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(L.settings.serversSettings.agentPathsInIntelli, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                             Text(L.settings.serversSettings.forAdvancedUseOnlyLeaveThem, fontSize = 11.5.sp, color = subtle)
                         }
                     }
@@ -1106,7 +1106,7 @@ internal fun ServersSubScreen(
                         fontSize = 11.sp, color = subtle
                     )
                     Text(
-                        L.settings.serversSettings.claudeCodeTheDefaultIsAntigems,
+                        L.settings.serversSettings.claudeCodeTheDefaultIsIntellis,
                         fontSize = 11.sp, color = subtle
                     )
                     Text(

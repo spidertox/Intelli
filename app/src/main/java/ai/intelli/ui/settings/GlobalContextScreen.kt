@@ -95,7 +95,7 @@ fun GlobalContextScreen() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Lock, null, tint = muted, modifier = Modifier.size(12.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(L.settings.globalContext.byAntigemReadOnlyFirstMessage, fontSize = 12.sp, color = muted)
+                            Text(L.settings.globalContext.byIntelliReadOnlyFirstMessage, fontSize = 12.sp, color = muted)
                         }
                     }
                     Switch(checked = builtInOn, onCheckedChange = { GlobalContext.setBuiltInEnabled(it) }, modifier = Modifier.mergedIntoRow())
@@ -103,7 +103,7 @@ fun GlobalContextScreen() {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     L.settings.globalContext.tellsTheAgentWhereItRuns(when (GlobalContext.runPlace) {
-                        GlobalContext.RunPlace.INTELLI -> L.settings.globalContext.antigemsBuiltInEnvironmentOnThis
+                        GlobalContext.RunPlace.INTELLI -> L.settings.globalContext.intellisBuiltInEnvironmentOnThis
                         GlobalContext.RunPlace.CHROOT -> L.settings.globalContext.theUbuntuChrootOnThisPhone
                         GlobalContext.RunPlace.SERVER -> L.settings.globalContext.yourServer
                         GlobalContext.RunPlace.PC -> L.settings.globalContext.yourComputerThroughConnectToPc

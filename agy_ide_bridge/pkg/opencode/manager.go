@@ -162,7 +162,7 @@ func (m *Manager) command(ctx context.Context, bin string, args ...string) (*exe
 			loader = filepath.Join(lib, "ld-linux-x86-64.so.2")
 			// Android's x86_64 seccomp filter blocks syscalls glibc and Bun use there (access, mkdir, rename…): the
 			// app's shim rewrites them (scripts/x86_64-glibc in the app's repo). arm64 has no such syscalls.
-			shim = filepath.Join(lib, "libantigem_sigsys.so")
+			shim = filepath.Join(lib, "libintelli_sigsys.so")
 			if _, err := os.Stat(shim); err != nil {
 				return nil, fmt.Errorf("opencode needs the app's x86_64 glibc shim, which is missing (%s): reopen the app to restore it", shim)
 			}

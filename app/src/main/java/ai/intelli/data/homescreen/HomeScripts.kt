@@ -474,7 +474,7 @@ case "${'$'}l" in "${'$'}HOME"/.shortcuts/*) ;; *) exit 2;; esac
         toast(
             context,
             if (target.chroot) L.homescreen.homeScripts.thisShortcutRunsInTheUbuntuChroot
-            else L.homescreen.homeScripts.thisShortcutRunsInAntigemsOwnTerminal
+            else L.homescreen.homeScripts.thisShortcutRunsInIntellisOwnTerminal
         )
         return false
     }
@@ -775,7 +775,7 @@ case "${'$'}l" in "${'$'}HOME"/.shortcuts/*) ;; *) exit 2;; esac
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_home_terminal)
                 .setContentTitle(L.homescreen.homeScripts.openNameInTheTerminal(name))
-                .setContentText(L.homescreen.homeScripts.androidDidntLetAntigemOpenBy)
+                .setContentText(L.homescreen.homeScripts.androidDidntLetIntelliOpenBy)
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .setTimeoutAfter(5 * 60_000L)

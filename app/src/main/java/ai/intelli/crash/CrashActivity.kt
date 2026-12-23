@@ -188,7 +188,7 @@ private fun CrashScreen(
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            L.crash.activity.oopsAntigemTrippedOverSomething,
+            L.crash.activity.oopsIntelliTrippedOverSomething,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center

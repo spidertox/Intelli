@@ -226,7 +226,7 @@ fun LanguageScreen(onOpenTexts: (String) -> Unit) {
 
     fun saveFile(info: LanguageManager.Info) {
         exportId = info.id
-        saveLauncher.launch(L.settings.language.antigemLanguageIdJson(info.id))
+        saveLauncher.launch(L.settings.language.intelliLanguageIdJson(info.id))
     }
 
     fun share(info: LanguageManager.Info) {

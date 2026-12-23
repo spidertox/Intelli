@@ -220,7 +220,7 @@ fun AppPermissionsDialog(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    text = L.components.appPermissions.welcomeToAntigem,
+                    text = L.components.appPermissions.welcomeToIntelli,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = textPrimary,
@@ -228,7 +228,7 @@ fun AppPermissionsDialog(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = L.components.appPermissions.allowAFewThingsSoAntigem,
+                    text = L.components.appPermissions.allowAFewThingsSoIntelli,
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     color = textSecondary,

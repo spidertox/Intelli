@@ -95,7 +95,7 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
             PluginRepositoriesTab(busy, ::runOperation, ::folderTaken, ::freeFolder)
             return@Column
         }
-        Text(L.settings.webViewExtensions.installCustomAntigemPluginsFromZip, style = MaterialTheme.typography.bodyMedium)
+        Text(L.settings.webViewExtensions.installCustomIntelliPluginsFromZip, style = MaterialTheme.typography.bodyMedium)
         Text(L.settings.webViewExtensions.toCreateAPluginWithYour, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = !busy, onClick = { update = null; picker.launch(arrayOf("*/*")) }) { Text(L.settings.webViewExtensions.installZip) }
@@ -216,7 +216,7 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
 fun WebViewExtensionMcpPicker(onDismiss: () -> Unit, onSelect: (BrowserExtension) -> Unit) {
     val manager = remember { BrowserExtensionManager.instance }
     LaunchedEffect(Unit) { manager.loadExtensions() }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(L.settings.webViewExtensions.customAntigemPluginMcp) },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(L.settings.webViewExtensions.customIntelliPluginMcp) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val available = manager.extensions.filter { it.isEnabled && (it.toolCount > 0 || it.skillCount > 0) }
             if (available.isEmpty()) Text(L.settings.webViewExtensions.enableOrInstallAPluginIn)

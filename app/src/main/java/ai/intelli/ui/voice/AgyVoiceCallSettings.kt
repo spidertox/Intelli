@@ -123,7 +123,7 @@ fun AgyVoiceCallSettingsCard(modifier: Modifier = Modifier) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    L.voice.agyVoiceCallSettings.whileACallRunsAndAntigem,
+                    L.voice.agyVoiceCallSettings.whileACallRunsAndIntelli,
                     fontSize = 12.5.sp, color = subtleText()
                 )
                 if (bubbleOn && !canDraw) {

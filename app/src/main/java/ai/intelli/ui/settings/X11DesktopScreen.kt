@@ -85,7 +85,7 @@ fun X11DesktopScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbConnect: 
             Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(L.settings.x11Desktop.installTheLinuxEnvironmentFirst, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                    Hint(L.settings.x11Desktop.theDesktopRunsInAntigemsTerminal)
+                    Hint(L.settings.x11Desktop.theDesktopRunsInIntellisTerminal)
                 }
             }
             return@Column
@@ -105,7 +105,7 @@ fun X11DesktopScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbConnect: 
         ) {
             when {
                 app == null -> {
-                    Hint(L.settings.x11Desktop.antigemsOwnBuildOfTermuxX11)
+                    Hint(L.settings.x11Desktop.intellisOwnBuildOfTermuxX11)
                     Button(enabled = !busy, onClick = X11DesktopManager::installApp) {
                         Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(L.settings.x11Desktop.downloadInstall)
                     }
@@ -113,8 +113,8 @@ fun X11DesktopScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbConnect: 
                 state.appOk -> {
                     Mono(
                         "Termux:X11 ${app.versionName ?: ""}".trim() + "\n" + when {
-                            app.sameProcess -> L.settings.x11Desktop.antigemsBuildRunsInsideAntigem
-                            app.intelliBuild -> L.settings.x11Desktop.antigemsBuild
+                            app.sameProcess -> L.settings.x11Desktop.intellisBuildRunsInsideIntelli
+                            app.intelliBuild -> L.settings.x11Desktop.intellisBuild
                             else -> L.settings.x11Desktop.officialBuild
                         }
                     )
@@ -122,7 +122,7 @@ fun X11DesktopScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbConnect: 
                 }
                 else -> {
                     Text(
-                        if (app.intelliBuild) L.settings.x11Desktop.thisTermuxX11DoesntShareAntigems
+                        if (app.intelliBuild) L.settings.x11Desktop.thisTermuxX11DoesntShareIntellis
                         else L.settings.x11Desktop.theOfficialTermuxX11IsInstalled,
                         fontSize = 12.5.sp, color = MaterialTheme.colorScheme.error
                     )
@@ -304,7 +304,7 @@ private fun IntroCard(running: Boolean, cardBg: Color, cardBorder: BorderStroke)
             }
             Hint(L.settings.x11Desktop.runLinuxDesktopAppsABrowser)
             Text(
-                L.settings.x11Desktop.theDesktopRunsInsideAntigemSo,
+                L.settings.x11Desktop.theDesktopRunsInsideIntelliSo,
                 fontSize = 12.sp, color = QuotaGreen
             )
         }
@@ -327,7 +327,7 @@ private fun ManualSetupCard(desktop: Desktop, cardBg: Color, cardBorder: BorderS
     var open by remember { mutableStateOf(false) }
     val start = "termux-x11 :0 -xstartup \"${desktop.startCommand}\""
     val commands = listOf(
-        L.settings.x11Desktop.n1InstallAntigemTermuxX11Shareduid(X11DesktopManager.FORK_RELEASES_PAGE) to null,
+        L.settings.x11Desktop.n1InstallIntelliTermuxX11Shareduid(X11DesktopManager.FORK_RELEASES_PAGE) to null,
         L.settings.x11Desktop.n2EnableX11Repo to "pkg install x11-repo",
         L.settings.x11Desktop.n3InstallTheTermuxX11Command to "apt install ./intelli-termux-x12-*-all.deb",
         L.settings.x11Desktop.n4UpdateYourPackagesThenInstall to "pkg upgrade -y && pkg install dbus ${desktop.packages}",

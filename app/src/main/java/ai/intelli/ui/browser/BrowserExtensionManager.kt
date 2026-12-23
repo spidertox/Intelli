@@ -164,7 +164,7 @@ class BrowserExtensionManager private constructor() {
         val left = runCatching {
             File("/sdcard/intelli/extensions").listFiles().orEmpty().any { it.isDirectory && File(it, "manifest.json").isFile }
         }.getOrDefault(false)
-        if (left) ai.intelli.ui.components.AppToastHelper.showToast(L.browser.extensionManager.pluginsInSdcardAntigemExtensionsNo,
+        if (left) ai.intelli.ui.components.AppToastHelper.showToast(L.browser.extensionManager.pluginsInSdcardIntelliExtensionsNo,
             ai.intelli.ui.components.ChatToastType.INFO)
         prefs.edit().putBoolean("sdcard_plugins_noted", true).apply()
     }
@@ -533,7 +533,7 @@ class BrowserExtensionManager private constructor() {
         if (ctx != null) {
             val perms = installed.permissions.joinToString(", ").ifBlank { L.browser.extensionManager.nothingExtra }
             val message = buildString {
-                append(L.browser.extensionManager.nameVersionRunsCodeWithAntigems(installed.name, installed.version, perms))
+                append(L.browser.extensionManager.nameVersionRunsCodeWithIntellis(installed.name, installed.version, perms))
                 // what an update changes: permissions it didn't have before
                 if (previous != null) {
                     val added = installed.permissions.filter { it !in previous.permissions }

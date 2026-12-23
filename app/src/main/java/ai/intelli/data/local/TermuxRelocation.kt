@@ -26,12 +26,11 @@ object TermuxRelocation {
     const val TERMUX_PACKAGE = "com.termux"
 
     /**
-     * The release app's package name ([RELEASE_PACKAGE]) and the upstream AntiGem package name ([UPSTREAM_PACKAGE]).
-     * Both have the exact 10-byte length of [TERMUX_PACKAGE]. Upstream rootfs archives (and backups from AntiGem or
-     * release Intelli) hold /data/data/<pkg> paths; with releasePaths, those paths are rewritten too in a single pass.
+     * The release app's package name ([RELEASE_PACKAGE]). It has the exact 10-byte length of [TERMUX_PACKAGE].
+     * Release backups (and rootfs archives from a release build) hold /data/data/<pkg> paths; with releasePaths,
+     * those paths are rewritten too in a single pass.
      */
     private const val RELEASE_PACKAGE = "ai.intelli"
-    private const val UPSTREAM_PACKAGE = "ai.antigem"
 
     /** Zip-based files keep CRCs and dex files a checksum: rewriting bytes in them would corrupt them, so they are skipped. */
     private val SKIPPED_EXTENSIONS = setOf("apk", "jar", "zip", "aar", "whl", "dex", "jmod")
@@ -68,13 +67,13 @@ object TermuxRelocation {
 
     private fun releasePathPackages(newPackage: String, releasePaths: Boolean): List<String> =
         if (!releasePaths) emptyList()
-        else listOf(RELEASE_PACKAGE, UPSTREAM_PACKAGE).filter { it != newPackage }
+        else listOf(RELEASE_PACKAGE).filter { it != newPackage }
 
     /**
      * Rewrites every file and symlink under [root]. With [pathsOnly], only a "com.termux" right after a "/" is rewritten
      * (/data/data/com.termux/…, /data/user/0/com.termux/…), for folders of the user's own files.
-     * With [releasePaths], any "ai.intelli" or "ai.antigem" (different from [newPackage]) right after a "/" is
-     * rewritten too, in the same pass (upstream rootfs/backup or release backup). Only paths: Java names stay.
+     * With [releasePaths], any "ai.intelli" (different from [newPackage]) right after a "/" is
+     * rewritten too, in the same pass (release backup or release-built rootfs). Only paths: Java names stay.
      */
     fun relocateTree(
         root: File,
@@ -162,7 +161,7 @@ object TermuxRelocation {
 
     /**
      * [bytes] with every "com.termux" replaced by [newPackage], except those followed by a [KEPT_SUFFIXES] entry and,
-     * with [pathsOnly], those not right after a "/". With [releasePaths], every "ai.intelli" or "ai.antigem"
+     * with [pathsOnly], those not right after a "/". With [releasePaths], every "ai.intelli"
      * (different from [newPackage]) right after a "/" too.
      */
     internal fun rewrite(bytes: ByteArray, newPackage: String, pathsOnly: Boolean = false, releasePaths: Boolean = false): ByteArray {

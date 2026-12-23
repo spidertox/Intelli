@@ -263,8 +263,8 @@ internal fun openOptionsFor(entry: ExplorerEntry, ideAvailable: Boolean, content
     val preview = when {
         !allowPreview -> null
         k == FileKind.MARKDOWN -> OpenOption(OpenChoice.PREVIEW, Icons.Outlined.Visibility, L.common.preview, L.files.explorerDialogs.renderedMarkdown, recommended = false)
-        k == FileKind.VIDEO -> OpenOption(OpenChoice.PREVIEW, Icons.Outlined.SmartDisplay, L.files.explorerDialogs.playInAntigem, L.files.explorerDialogs.builtInPlayerFullScreenSeek, recommended = true)
-        k == FileKind.IMAGE && !textual -> OpenOption(OpenChoice.PREVIEW, Icons.Outlined.Image, L.files.explorerDialogs.viewInAntigem, L.files.explorerDialogs.builtInViewerZoomSaveShare, recommended = true)
+        k == FileKind.VIDEO -> OpenOption(OpenChoice.PREVIEW, Icons.Outlined.SmartDisplay, L.files.explorerDialogs.playInIntelli, L.files.explorerDialogs.builtInPlayerFullScreenSeek, recommended = true)
+        k == FileKind.IMAGE && !textual -> OpenOption(OpenChoice.PREVIEW, Icons.Outlined.Image, L.files.explorerDialogs.viewInIntelli, L.files.explorerDialogs.builtInViewerZoomSaveShare, recommended = true)
         FileKinds.isBrowsableArchive(entry.name) -> OpenOption(OpenChoice.PREVIEW, Icons.Outlined.Inventory2, L.files.explorerDialogs.viewContents, L.files.explorerDialogs.seeWhatIsInsideThenExtract, recommended = k == FileKind.ARCHIVE)
         else -> null
     }

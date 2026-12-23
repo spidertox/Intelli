@@ -101,7 +101,7 @@ private fun ChatsContent(preview: Boolean) {
     val working = chats.count { it.running }
     val finished = chats.count { it.done }
     val subtitle = when {
-        !data.loaded && !preview -> L.homescreen.chatsWidget.openAntigemOnce
+        !data.loaded && !preview -> L.homescreen.chatsWidget.openIntelliOnce
         working > 0 && finished > 0 -> L.homescreen.chatsWidget.workingWorkingFinishedDone(working, finished)
         working > 0 -> "$working working"
         finished > 0 -> "$finished done"
@@ -208,7 +208,7 @@ private fun Empty(data: HomeData, filter: String) {
     val ctx = LocalContext.current
     val c = GlanceTheme.colors
     val (head, sub) = when {
-        !data.loaded -> L.homescreen.chatsWidget.openAntigemOnce to L.homescreen.chatsWidget.yourChatsShowUpHereLive
+        !data.loaded -> L.homescreen.chatsWidget.openIntelliOnce to L.homescreen.chatsWidget.yourChatsShowUpHereLive
         filter == "pinned" -> L.homescreen.chatsWidget.noPinnedChats to L.homescreen.chatsWidget.inTheSidebarOnAChat
         else -> L.homescreen.chatsWidget.noChatsYet to L.homescreen.chatsWidget.tapToStartOne
     }

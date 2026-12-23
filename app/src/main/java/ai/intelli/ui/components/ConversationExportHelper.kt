@@ -91,7 +91,7 @@ object ConversationExportHelper {
                 if (savedUri != null) {
                     if (snackbarHostState != null) {
                         val result = snackbarHostState.showSnackbar(
-                            message = L.components.conversationExportHelper.savedfilenameSavedToDownloadsAntigem(savedFileName),
+                            message = L.components.conversationExportHelper.savedfilenameSavedToDownloadsIntelli(savedFileName),
                             actionLabel = L.common.open,
                             duration = SnackbarDuration.Short
                         )
@@ -99,7 +99,7 @@ object ConversationExportHelper {
                             openFile(context, savedUri, mimeType)
                         }
                     } else {
-                        AppToastHelper.showToast(L.components.conversationExportHelper.savedfilenameSavedToDownloadsAntigem(savedFileName), ChatToastType.SUCCESS)
+                        AppToastHelper.showToast(L.components.conversationExportHelper.savedfilenameSavedToDownloadsIntelli(savedFileName), ChatToastType.SUCCESS)
                         openFile(context, savedUri, mimeType)
                     }
                 } else {

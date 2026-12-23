@@ -991,7 +991,7 @@ fun LocalToolsInstallDialog(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = when (selectedSourceType) {
-                                        0 -> L.settings.localToolsInstall.downloadInstallAntigem350mb
+                                        0 -> L.settings.localToolsInstall.downloadInstallIntelli350mb
                                         1 -> L.settings.localToolsInstall.downloadBaseTermux33mb
                                         else -> if (selectedFileUri != null) L.settings.localToolsInstall.installLocalZip else L.settings.localToolsInstall.chooseZip
                                     },

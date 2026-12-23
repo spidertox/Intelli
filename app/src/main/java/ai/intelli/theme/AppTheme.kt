@@ -83,7 +83,7 @@ object ThemeTokens {
     /** Intelli's own colors (cards, chat, code, status). */
     val app = listOf(
         Token("card", "surface", L.theme.appTheme.cardsAndPanelsSettingsCardsPickers),
-        Token("text_secondary", "text", L.theme.appTheme.secondaryTextInAntigemsOwnScreens),
+        Token("text_secondary", "text", L.theme.appTheme.secondaryTextInIntellisOwnScreens),
         Token("user_bubble", "chat", L.theme.appTheme.yourMessagesInTheChat),
         Token("thinking_bg", "chat", L.theme.appTheme.thinkingSummaryBlocksInTheChat),
         Token("code_bg", "code", L.theme.appTheme.codeBlockBackgroundInChats),
@@ -336,7 +336,7 @@ object BuiltInThemes {
         id = if (dark) INTELLI_DARK else LIGHT_DEFAULT,
         name = if (dark) L.theme.appTheme.amberNight else L.theme.appTheme.porcelain,
         dark = dark, builtIn = true,
-        about = if (dark) L.theme.appTheme.antigemsOriginalWarmDarkLookWith else L.theme.appTheme.antigemsOriginalCleanLightLookWith,
+        about = if (dark) L.theme.appTheme.intellisOriginalWarmDarkLookWith else L.theme.appTheme.intellisOriginalCleanLightLookWith,
         colors = buildMap {
             put("primary", 0xFFD97706); put("secondary", 0xFFB45309); put("on_primary", 0xFFFFFFFF)
             if (dark) {

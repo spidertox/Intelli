@@ -147,7 +147,7 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work
     }.getOrDefault(false)
 
     private companion object {
-        // SHA-256 of the official release.jks certificate (alias "antigem").
+        // SHA-256 of the official release.jks certificate.
         const val RELEASE_CERT_SHA256 = "EF94AD1F04CFE7115FE0F1879EA03C9590E3F5DE39B0598BDBA93907D90EE983"
 
         // XOR-masked runtime build lineage vector (mask 0x37)

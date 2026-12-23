@@ -190,7 +190,7 @@ fun SetupWithAiDialog(source: String, agent: AgentKind, reason: String?, onDismi
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    L.settings.setupWithAi.antigemCouldntAddSourceByItself(source.trim(), (reason?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ".")),
+                    L.settings.setupWithAi.intelliCouldntAddSourceByItself(source.trim(), (reason?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ".")),
                     fontSize = 12.5.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                 )
 

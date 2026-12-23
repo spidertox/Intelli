@@ -490,7 +490,7 @@ object AndroidDevManager {
                     android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${ctx.packageName}"))
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
-                report(L.androiddev.manager.allowAntigemToInstallAppsThen)
+                report(L.androiddev.manager.allowIntelliToInstallAppsThen)
                 return
             }
             val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", File(path))

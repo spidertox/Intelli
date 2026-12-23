@@ -89,7 +89,7 @@ object ConversationShareHelper {
                 val sanitizedTitle = title.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(40).ifBlank { "conversation" }
                 val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                 val fn = "${sanitizedTitle}_${timeStamp}.intelli"
-                val content = generateAntigemJsonl(title, conversationId, rawSteps, messages)
+                val content = generateIntelliJsonl(title, conversationId, rawSteps, messages)
                 Pair(content.toByteArray(Charsets.UTF_8), fn)
             }
 
@@ -115,12 +115,12 @@ object ConversationShareHelper {
                 if (snackbarHostState != null) {
                     kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
                         snackbarHostState.showSnackbar(
-                            message = L.components.conversationShareHelper.savedfilenameSavedToDownloadsAntigem(savedFileName),
+                            message = L.components.conversationShareHelper.savedfilenameSavedToDownloadsIntelli(savedFileName),
                             duration = SnackbarDuration.Short
                         )
                     }
                 } else {
-                    AppToastHelper.showToast(L.components.conversationShareHelper.savedfilenameSavedToDownloadsAntigem(savedFileName), ChatToastType.SUCCESS)
+                    AppToastHelper.showToast(L.components.conversationShareHelper.savedfilenameSavedToDownloadsIntelli(savedFileName), ChatToastType.SUCCESS)
                 }
             }
         } catch (e: Exception) {
@@ -141,7 +141,7 @@ object ConversationShareHelper {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            val chooser = Intent.createChooser(shareIntent, L.components.conversationShareHelper.shareAntigemChat).apply {
+            val chooser = Intent.createChooser(shareIntent, L.components.conversationShareHelper.shareIntelliChat).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(chooser)
@@ -184,7 +184,7 @@ object ConversationShareHelper {
         return fileName
     }
 
-    private fun generateAntigemJsonl(
+    private fun generateIntelliJsonl(
         title: String,
         conversationId: String,
         rawSteps: List<Step>?,

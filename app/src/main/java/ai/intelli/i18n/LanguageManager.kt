@@ -30,7 +30,7 @@ import java.io.File
  *
  * A language file (format 2; format 1 had "author" and "about" strings instead of "authors" and "description"):
  * ```
- * { "format": "antigem-language", "format_version": 2, "id": "hi", "code": "hi", "name": "Hindi", "native_name": "हिन्दी",
+ * { "format": "intelli-language", "format_version": 2, "id": "hi", "code": "hi", "name": "Hindi", "native_name": "हिन्दी",
  *   "variant": "", "rtl": false, "description": "…",
  *   "authors": [ { "name": "Sita", "github": "sita", "role": "Translation" } ], "based_on": "", "app_version": "2.0.5",
  *   "strings": { "common.cancel": "रद्द करें", "files.list.count": { "one": "{count} फ़ाइल", "other": "{count} फ़ाइलें" } },
@@ -43,7 +43,7 @@ import java.io.File
  */
 object LanguageManager {
     const val ENGLISH = "en"
-    const val FORMAT = "antigem-language"
+    const val FORMAT = "intelli-language"
     const val FORMAT_VERSION = 2
     /** Community languages' ids: "repo." + their pack id (user ids never have a dot, see [freeId]). */
     const val REPO_PREFIX = "repo."
@@ -643,7 +643,7 @@ object LanguageManager {
     fun installRepoPack(packId: String, bytes: ByteArray): Language = synchronized(lock) {
         require(LanguageRepo.PACK_ID.matches(packId)) { "bad pack id $packId" }
         val o = JSONObject(String(bytes, Charsets.UTF_8).removePrefix("\uFEFF"))
-        require(o.optString("format") in listOf(FORMAT, "intelli-language") && o.optJSONObject("strings") != null) { "not a language file" }
+        require(o.optString("format") == FORMAT && o.optJSONObject("strings") != null) { "not a language file" }
         val id = repoId(packId)
         val f = repoFile(id)
         val tmp = File(f.parentFile, "${f.name}.tmp")

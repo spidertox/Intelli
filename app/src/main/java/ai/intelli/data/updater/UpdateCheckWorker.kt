@@ -92,7 +92,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(CHANNEL_ID, "App Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = L.updater.updateCheckWorker.notifiesWhenANewAntigemVersion
+                description = L.updater.updateCheckWorker.notifiesWhenANewIntelliVersion
             }
             context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
@@ -107,7 +107,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_intelli)
             .setContentTitle(L.updater.updateCheckWorker.updateAvailableVVersionname(info.versionName))
-            .setContentText(info.changelog.firstOrNull() ?: L.updater.updateCheckWorker.tapToUpdateAntigem)
+            .setContentText(info.changelog.firstOrNull() ?: L.updater.updateCheckWorker.tapToUpdateIntelli)
             .setStyle(NotificationCompat.BigTextStyle().bigText(info.changelog.joinToString("\n") { "• $it" }))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)

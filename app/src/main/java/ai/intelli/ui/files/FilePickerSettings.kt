@@ -80,7 +80,7 @@ fun FilePickerSettingsCard(modifier: Modifier = Modifier) {
                 L.files.filePickerSettings.otherAppsCanOpenAndSave
             )
             Spacer(Modifier.height(4.dp))
-            SwitchLine(L.files.filePickerSettings.showAntigemInTheFilePicker, null, enabled) {
+            SwitchLine(L.files.filePickerSettings.showIntelliInTheFilePicker, null, enabled) {
                 enabled = it
                 IntelliDocumentsProvider.setEnabled(context, it)
             }
@@ -90,8 +90,8 @@ fun FilePickerSettingsCard(modifier: Modifier = Modifier) {
             }
         }
 
-        Section(Icons.Outlined.Home, L.files.filePickerSettings.antigemHome) {
-            Hint(L.files.filePickerSettings.theHomeFolderOfAntigemsOwn)
+        Section(Icons.Outlined.Home, L.files.filePickerSettings.intelliHome) {
+            Hint(L.files.filePickerSettings.theHomeFolderOfIntellisOwn)
             Spacer(Modifier.height(6.dp))
             PathText(homeDir.absolutePath)
             if (!homeReady) {
@@ -121,7 +121,7 @@ fun FilePickerSettingsCard(modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(6.dp))
                 PathText(home)
                 Spacer(Modifier.height(4.dp))
-                SwitchLine(L.files.filePickerSettings.showUbuntusHome, L.files.filePickerSettings.asAntigemUbuntuInThePicker, chrootShown && enabled, enabled = enabled) {
+                SwitchLine(L.files.filePickerSettings.showUbuntusHome, L.files.filePickerSettings.asIntelliUbuntuInThePicker, chrootShown && enabled, enabled = enabled) {
                     chrootShown = it
                     IntelliDocumentsProvider.setChrootShown(context, it)
                 }

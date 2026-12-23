@@ -122,7 +122,7 @@ private suspend fun saveToDownloads(context: Context, fileName: String, mime: St
             }
         }
     }
-    Toast.makeText(context, if (saved.isSuccess) L.settings.pluginUi.filenameSavedToDownloadsAntigem(fileName) else L.settings.pluginUi.couldNotSaveFilenameValue(fileName, saved.exceptionOrNull()?.message), Toast.LENGTH_LONG).show()
+    Toast.makeText(context, if (saved.isSuccess) L.settings.pluginUi.filenameSavedToDownloadsIntelli(fileName) else L.settings.pluginUi.couldNotSaveFilenameValue(fileName, saved.exceptionOrNull()?.message), Toast.LENGTH_LONG).show()
 }
 
 /** Full-screen view of a Markdown document with a download button. */

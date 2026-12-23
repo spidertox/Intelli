@@ -252,7 +252,7 @@ object ChrootInstaller {
             is ChrootSource.Official -> resolveOfficial(source.release)
             is ChrootSource.Prebuilt -> {
                 val pinned = PREBUILT_SHA256[prebuiltAsset()]
-                    ?: throw InstallError(L.local.chrootInstaller.antigemsPrebuiltUbuntuIsNotPublished(PREBUILT_PAGE))
+                    ?: throw InstallError(L.local.chrootInstaller.intellisPrebuiltUbuntuIsNotPublished(PREBUILT_PAGE))
                 prebuiltUrl() to pinned
             }
             is ChrootSource.Url -> {

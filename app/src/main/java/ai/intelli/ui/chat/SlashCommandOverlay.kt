@@ -58,7 +58,7 @@ private fun groupOf(type: String): SlashGroup = when (type) {
     "app" -> SlashGroup(L.chat.slashCommandOverlay.opensInTheApp, Icons.AutoMirrored.Outlined.OpenInNew, AgyAccent)
     "command" -> SlashGroup(L.chat.slashCommandOverlay.commands, Icons.Outlined.Terminal, ClaudeTerracotta)
     "custom" -> SlashGroup(L.chat.slashCommandOverlay.customCommands, Icons.Outlined.AutoAwesome, ClaudeTerracotta)
-    "plugin" -> SlashGroup(L.chat.slashCommandOverlay.customAntigemPlugins, Icons.Outlined.Extension, AgyAccent)
+    "plugin" -> SlashGroup(L.chat.slashCommandOverlay.customIntelliPlugins, Icons.Outlined.Extension, AgyAccent)
     else -> SlashGroup(L.chat.slashCommandOverlay.skillsPlugins, Icons.Outlined.Extension, QuotaGreen)
 }
 

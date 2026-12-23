@@ -90,7 +90,7 @@ fun SharedChatViewerModal(
                             }
 
                             Text(
-                                text = L.components.sharedChatViewerModal.messagescountMessagesAntigemShared(data.messages.size),
+                                text = L.components.sharedChatViewerModal.messagescountMessagesIntelliShared(data.messages.size),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

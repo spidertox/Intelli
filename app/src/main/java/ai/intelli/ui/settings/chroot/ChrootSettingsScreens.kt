@@ -169,12 +169,12 @@ fun TermuxRuntimeCard(cardBg: Color, cardBorder: BorderStroke, onInstall: () -> 
     LaunchedEffect(installerState) {
         if (installerState is ai.intelli.data.local.LocalInstallerState.Success) onInstalled()
     }
-    ChrootSection("Intelli AI", if (installed) L.settings.chrootSettingsScreens.antigemsBuiltInLinuxEnvironmentIn
-        else L.settings.chrootSettingsScreens.notInstalledAntigemsBuiltInLinux,
+    ChrootSection("Intelli AI", if (installed) L.settings.chrootSettingsScreens.intellisBuiltInLinuxEnvironmentIn
+        else L.settings.chrootSettingsScreens.notInstalledIntellisBuiltInLinux,
         Icons.Outlined.Terminal, AppColors.accentIndigo, cardBg, cardBorder) {
         if (!installed) {
             Button(onClick = onInstall, colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta), shape = RoundedCornerShape(10.dp)) {
-                Text(L.settings.chrootSettingsScreens.installAntigemsEnvironment)
+                Text(L.settings.chrootSettingsScreens.installIntellisEnvironment)
             }
         } else {
             OutlinedButton(onClick = onFactoryReset, border = BorderStroke(1.dp, AppColors.danger.copy(alpha = 0.5f)), shape = RoundedCornerShape(10.dp)) {
@@ -182,7 +182,7 @@ fun TermuxRuntimeCard(cardBg: Color, cardBorder: BorderStroke, onInstall: () -> 
                 Spacer(Modifier.width(4.dp))
                 Text(L.settings.chrootSettingsScreens.deleteAllAppDataFactoryReset, color = AppColors.danger)
             }
-            ChrootNote(L.settings.chrootSettingsScreens.wipesEverythingOfAntigemItsBuilt(ChrootManager.BASE_DIR))
+            ChrootNote(L.settings.chrootSettingsScreens.wipesEverythingOfIntelliItsBuilt(ChrootManager.BASE_DIR))
         }
     }
 }
@@ -561,7 +561,7 @@ fun ChrootManageScreen(
         ChrootUserSection(install, cardBg, cardBorder)
 
         // ---------------- exit
-        ChrootSection(L.settings.chrootSettingsScreens.whenAntigemExits, L.settings.chrootSettingsScreens.exitFromTheMenuOrThe,
+        ChrootSection(L.settings.chrootSettingsScreens.whenIntelliExits, L.settings.chrootSettingsScreens.exitFromTheMenuOrThe,
             Icons.AutoMirrored.Outlined.ExitToApp, AppColors.warning, cardBg, cardBorder) {
             ChrootExitBehavior.entries.forEach { b ->
                 ChrootRadioRow(b.label, b.description, exitBehavior == b) {
@@ -745,7 +745,7 @@ private fun formatAge(sinceEpochSec: Long): String {
 @Composable
 fun TermuxOnlyNotice(title: String, cardBg: Color, cardBorder: BorderStroke, note: String? = null, onOpenEnvironment: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        ChrootSection(L.settings.chrootSettingsScreens.titleWorksWithAntigemsBuiltIn(title), L.settings.chrootSettingsScreens.thisPhoneRunsTheUbuntuChroot(title), Icons.Outlined.Info, AppColors.warning, cardBg, cardBorder) {
+        ChrootSection(L.settings.chrootSettingsScreens.titleWorksWithIntellisBuiltIn(title), L.settings.chrootSettingsScreens.thisPhoneRunsTheUbuntuChroot(title), Icons.Outlined.Info, AppColors.warning, cardBg, cardBorder) {
             if (note != null) ChrootNote(note, AppColors.info)
             OutlinedButton(onClick = onOpenEnvironment, shape = RoundedCornerShape(10.dp)) { Text(L.settings.chrootSettingsScreens.whereAgentsRun) }
         }

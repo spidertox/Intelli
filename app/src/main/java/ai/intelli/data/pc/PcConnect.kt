@@ -553,7 +553,7 @@ object PcConnect {
     fun ownModeLabel(): String = when {
         AuthPreferences.storedRemoteMode -> L.pc.connect.useMyServer
         ai.intelli.data.local.chroot.ChrootManager.isActiveNow() -> L.pc.connect.useThisPhoneUbuntuChroot
-        appContext?.let { ai.intelli.data.local.LocalEnvironmentManager.isTermuxInstalled(it) } == true -> L.pc.connect.useThisPhoneAntigem
+        appContext?.let { ai.intelli.data.local.LocalEnvironmentManager.isTermuxInstalled(it) } == true -> L.pc.connect.useThisPhoneIntelli
         else -> L.pc.connect.useThisPhone
     }
 

@@ -98,7 +98,7 @@ fun AndroidDevScreen(
         }
         if (!state.bootstrapInstalled) {
             DevInfoCard(L.settings.androidDev.installTheTerminalFirst, cardBg, cardBorder) {
-                Hint(L.settings.androidDev.theToolsInstallIntoAntigemsTerminal)
+                Hint(L.settings.androidDev.theToolsInstallIntoIntellisTerminal)
             }
             return@Column
         }
@@ -230,7 +230,7 @@ private fun DevSourceRow(source: String, enabled: Boolean) {
     OutlinedTextField(
         value = text, onValueChange = { text = it; error = null }, singleLine = true,
         label = { Text("owner/repo@branch") }, isError = error != null,
-        supportingText = { Text(error ?: L.settings.androidDev.aForkOfTheAntigemPlugins) },
+        supportingText = { Text(error ?: L.settings.androidDev.aForkOfTheIntelliPlugins) },
         modifier = Modifier.fillMaxWidth()
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -292,7 +292,7 @@ private fun InstallStep(state: AndroidDevManager.State, cardBg: Color, cardBorde
             }
             if (!state.filesReady) Hint(L.settings.androidDev.theSetupFilesAreDownloadedFirst)
         } else if (isInstallTask(state.task)) {
-            Hint(L.settings.androidDev.keepAntigemOpenTheScreenStays)
+            Hint(L.settings.androidDev.keepIntelliOpenTheScreenStays)
             OutlinedButton(onClick = AndroidDevManager::stop, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Icon(Icons.Outlined.StopCircle, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(L.common.stop)
             }

@@ -663,7 +663,7 @@ object AdbConnectManager {
         val device = _state.value.connectedDevice?.serial
         postResult(
             if (connected) L.adb.connectManager.adbConnected else L.adb.connectManager.adbPaired,
-            if (connected) L.adb.connectManager.connectedToDeviceUseAdbIn(device) else L.adb.connectManager.pairedOpenAntigemSettingsAdbConnect
+            if (connected) L.adb.connectManager.connectedToDeviceUseAdbIn(device) else L.adb.connectManager.pairedOpenIntelliSettingsAdbConnect
         )
         if (!connected) report(L.adb.connectManager.pairedButCouldntFindTheWireless, true)
         if (pairingServiceRunning) stopPairing(context)

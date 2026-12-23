@@ -194,8 +194,8 @@ object MiniAppPermissions {
                     (!(tool.isEmpty() && spec.optBoolean("readOnly")) && MiniAppMcpAccess.isSensitiveTool(server, tool.ifEmpty { null }))
                 when {
                     tool.isNotEmpty() -> Info("$server: $tool", if (sensitive) L.miniapps.miniAppPermissions.useTheToolToolItCan(tool) else L.miniapps.miniAppPermissions.useTheToolTool(tool), sensitive)
-                    spec.optBoolean("readOnly") -> Info(L.miniapps.miniAppPermissions.antigemToolsServer(server), L.miniapps.miniAppPermissions.onlyItsReadOnlyTools, sensitive)
-                    else -> Info(L.miniapps.miniAppPermissions.antigemToolsServer(server), if (sensitive) L.miniapps.miniAppPermissions.everyServerToolItCanControl(server) else L.miniapps.miniAppPermissions.everyServerTool(server), sensitive)
+                    spec.optBoolean("readOnly") -> Info(L.miniapps.miniAppPermissions.intelliToolsServer(server), L.miniapps.miniAppPermissions.onlyItsReadOnlyTools, sensitive)
+                    else -> Info(L.miniapps.miniAppPermissions.intelliToolsServer(server), if (sensitive) L.miniapps.miniAppPermissions.everyServerToolItCanControl(server) else L.miniapps.miniAppPermissions.everyServerTool(server), sensitive)
                 }
             }
             else -> Info(name, "", false)

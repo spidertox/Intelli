@@ -114,7 +114,7 @@ fun AndroidAutomationScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbCo
         // 1. Accessibility service (required)
         StepCard(1, L.settings.androidAutomation.accessibilityService, if (running) L.common.allowed else L.common.required, cardBg, cardBorder, badgeColor = if (running) QuotaGreen else Amber) {
             Hint(L.settings.androidAutomation.readsTheScreenTapsSwipesTypes)
-            CheckRow(L.settings.androidAutomation.antigemAndroidAutomation, running)
+            CheckRow(L.settings.androidAutomation.intelliAndroidAutomation, running)
             if (!running) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { AndroidAutomation.openAccessibilitySettings(context) }) { Text(L.settings.androidAutomation.openAccessibility) }

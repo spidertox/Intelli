@@ -110,7 +110,7 @@ import ai.intelli.telemetry.TelemetryPreference
 import ai.intelli.telemetry.maskSensitiveTelemetry
 
 enum class SettingsSection(private val titleText: () -> String, private val subtitleText: () -> String) {
-    MAIN({ L.settings.dialog.settingsPreferences }, { L.settings.dialog.configureYourAntigemExperience }),
+    MAIN({ L.settings.dialog.settingsPreferences }, { L.settings.dialog.configureYourIntelliExperience }),
     THEMES({ L.common.themes }, { L.settings.dialog.lightAndDarkModeAndThe }),
     LANGUAGE({ L.common.language }, { L.settings.dialog.theAppsLanguageYourOwnTranslations }),
     /** The texts of one language (which one: the dialog's languageTextsId). */
@@ -120,11 +120,11 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     /** One pet's page (which one: the dialog's petEditId). */
     PET_EDIT({ L.pets.settings.editTitle }, { L.pets.settings.editSubtitle }),
     HOME_SCREEN({ L.settings.dialog.homeScreen }, { L.settings.dialog.widgetsShortcutsToChatsAndPages }),
-    FILE_PICKER({ L.settings.dialog.filesInOtherApps }, { L.settings.dialog.antigemsAndUbuntusHomeFoldersIn }),
+    FILE_PICKER({ L.settings.dialog.filesInOtherApps }, { L.settings.dialog.intellisAndUbuntusHomeFoldersIn }),
     STEM_RENDERING({ L.settings.dialog.stemDiagrams }, { L.settings.dialog.chemistryGraphsGeometrySimulations }),
-    SERVERS({ L.settings.dialog.whereAgentsRun }, { L.settings.dialog.thisPhoneAntigemOrUbuntuChroot }),
+    SERVERS({ L.settings.dialog.whereAgentsRun }, { L.settings.dialog.thisPhoneIntelliOrUbuntuChroot }),
     CONNECT_PC({ L.settings.dialog.connectToPc }, { L.settings.dialog.useTheAgentsOnYourPc }),
-    WEBVIEW_EXTENSIONS({ L.settings.dialog.customAntigemPlugins }, { L.settings.dialog.installAndManagePluginsMcpTools }),
+    WEBVIEW_EXTENSIONS({ L.settings.dialog.customIntelliPlugins }, { L.settings.dialog.installAndManagePluginsMcpTools }),
     SLASH_COMMANDS({ L.settings.dialog.slashCommands }, { L.settings.dialog.yourOwnCommandsAndWhatThey }),
     MCP({ L.settings.dialog.mcpServers }, { L.settings.dialog.modelContextProtocolToolsIntegrations }),
     SKILLS_PLUGINS({ L.settings.dialog.skillsPlugins }, { L.settings.dialog.agentCapabilitiesGooglePluginsAnd }),
@@ -179,9 +179,9 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     TERMUX_SUPPORT({ L.settings.dialog.termuxSupport }, { L.settings.dialog.termuxApiAndTheX11Desktop }),
     TERMUX_API({ "Termux:API" }, { L.settings.dialog.howTermuxApiCommandsAreHandled }),
     X11_DESKTOP({ L.settings.dialog.x11Desktop }, { L.settings.dialog.linuxDesktopAppsWithTermuxX11 }),
-    UPDATES({ L.settings.dialog.updates }, { L.settings.dialog.betaUpdatesAndHowOftenAntigem }),
+    UPDATES({ L.settings.dialog.updates }, { L.settings.dialog.betaUpdatesAndHowOftenIntelli }),
     TROUBLESHOOT({ L.settings.dialog.troubleshoot }, { L.settings.dialog.troubleshootSubtitle }),
-    CHANGELOG({ L.settings.dialog.whatsNew }, { L.settings.dialog.everyAntigemVersionAndWhatChanged }),
+    CHANGELOG({ L.settings.dialog.whatsNew }, { L.settings.dialog.everyIntelliVersionAndWhatChanged }),
     ABOUT({ L.settings.dialog.aboutInfo }, { L.settings.dialog.appVersionPackageDetailsAndBridge });
     val title: String get() = titleText()
     val subtitle: String get() = subtitleText()
@@ -1622,13 +1622,13 @@ private fun TermuxApiSubScreen(cardBg: Color, cardBorder: BorderStroke) {
                     selected = mode == env.TERMUX_API_PROVIDER_BUILTIN,
                     title = L.common.builtIn,
                     tag = "No app needed",
-                    description = L.settings.dialog.antigemHandlesClipboardToastTorch,
+                    description = L.settings.dialog.intelliHandlesClipboardToastTorch,
                     enabled = true,
                     onClick = { choose(env.TERMUX_API_PROVIDER_BUILTIN) }
                 )
                 TermuxApiModeOption(
                     selected = mode == env.TERMUX_API_PROVIDER_EXTERNAL,
-                    title = L.settings.dialog.antigemsTermuxApiApp,
+                    title = L.settings.dialog.intellisTermuxApiApp,
                     tag = if (appInstalled) null else "Install it first",
                     description = "Every termux-* command goes to the app ($apiApp), all of them supported.",
                     enabled = appInstalled || mode == env.TERMUX_API_PROVIDER_EXTERNAL,
@@ -1674,7 +1674,7 @@ private fun TermuxApiSubScreen(cardBg: Color, cardBorder: BorderStroke) {
                     }
                 }
                 TermuxApiStatusRow(
-                    title = L.settings.dialog.antigemsTermuxApiApp,
+                    title = L.settings.dialog.intellisTermuxApiApp,
                     detail = "Location, camera, sensors, SMS and the other commands ($apiApp)",
                     installed = appInstalled
                 ) {
@@ -2070,7 +2070,7 @@ private fun AppearanceSubScreen(
                         color = ClaudeTerracotta.copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = L.settings.dialog.howDoesAntigemConnectToAgy,
+                            text = L.settings.dialog.howDoesIntelliConnectToAgy,
                             fontSize = (13 * chatFontScale / appFontScale).sp,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -2090,7 +2090,7 @@ private fun AppearanceSubScreen(
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                text = L.settings.dialog.antigemConnectsViaGrpcWebTo,
+                                text = L.settings.dialog.intelliConnectsViaGrpcWebTo,
                                 fontSize = (13 * chatFontScale / appFontScale).sp,
                                 lineHeight = (18 * chatFontScale / appFontScale).sp,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -2748,7 +2748,7 @@ private fun AppearanceSubScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = L.settings.dialog.modernAntigemStyledIconName,
+                                        text = L.settings.dialog.modernIntelliStyledIconName,
                                         fontSize = 10.5.sp,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                     )
@@ -3333,7 +3333,7 @@ private fun McpSubScreen(
             val presets = listOfNotNull(
                 // No spec: opens the picker for an installed plugin's own MCP
                 McpPreset(L.common.customPluginMcp, L.common.pickAnInstalledPlugin, Icons.Outlined.Extension, ClaudeTerracotta, null),
-                McpPreset(L.common.pluginDeveloper, L.settings.dialog.buildTestAntigemPlugins, Icons.Outlined.DeveloperMode, GeminiPurple,
+                McpPreset(L.common.pluginDeveloper, L.settings.dialog.buildTestIntelliPlugins, Icons.Outlined.DeveloperMode, GeminiPurple,
                     localSpec(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
                 McpPreset(L.common.miniAppDeveloper, L.settings.dialog.buildTestSignMiniApps, androidx.compose.material.icons.Icons.Outlined.Apps, GeminiBlue,
                     localSpec(bridge.MINI_APP_DEVELOPER_MCP_NAME, "/mini_app_developer")),
@@ -5447,7 +5447,7 @@ internal fun FactoryResetDialogs(show: Boolean, onShown: () -> Unit) {
                     )
 
                     Text(
-                        text = L.settings.dialog.antigemIsWipingAllLocalApp(countdownSeconds),
+                        text = L.settings.dialog.intelliIsWipingAllLocalApp(countdownSeconds),
                         fontSize = 13.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -7432,7 +7432,7 @@ private fun DataProtectionSubScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = L.settings.dialog.whyEnableThisAntigemHostsA,
+                    text = L.settings.dialog.whyEnableThisIntelliHostsA,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     lineHeight = 16.sp
@@ -7613,7 +7613,7 @@ private fun DataProtectionSubScreen(
             title = { Text(L.settings.dialog.disableUninstallProtection) },
             text = {
                 Text(
-                    L.settings.dialog.thisWillRemoveAntigemsDeviceAdmin,
+                    L.settings.dialog.thisWillRemoveIntellisDeviceAdmin,
                     fontSize = 13.sp
                 )
             },
@@ -9772,8 +9772,8 @@ private fun AboutSubScreen(
                                         updateCheckResultText = null
                                     } else {
                                         isUpdateCheckError = false
-                                        updateCheckResultText = L.settings.dialog.antigemIsUpToDateV(BuildConfig.VERSION_NAME)
-                                        Toast.makeText(context, L.settings.dialog.antigemIsUpToDate, Toast.LENGTH_SHORT).show()
+                                        updateCheckResultText = L.settings.dialog.intelliIsUpToDateV(BuildConfig.VERSION_NAME)
+                                        Toast.makeText(context, L.settings.dialog.intelliIsUpToDate, Toast.LENGTH_SHORT).show()
                                     }
                                 }.onFailure { err ->
                                     isUpdateCheckError = true

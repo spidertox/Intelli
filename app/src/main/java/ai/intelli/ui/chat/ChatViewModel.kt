@@ -2399,7 +2399,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                     if (!ai.intelli.data.security.UserConfirm.ask(context, L.chat.viewModel.importThisChat,
-                            L.chat.viewModel.titleWasOpenedInAntigemFrom(shownTitle), L.chat.viewModel.importChat)
+                            L.chat.viewModel.titleWasOpenedInIntelliFrom(shownTitle), L.chat.viewModel.importChat)
                     ) {
                         notImported()
                         return@launch

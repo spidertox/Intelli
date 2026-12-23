@@ -677,7 +677,7 @@ object RemoteServerManager {
             _detail.value = L.remote.serverManager.connectingToPcname(pc.pcName)
             val s = session()
             syncTunnels(s)
-            _detail.value = L.remote.serverManager.checkingAntigemOnPcname(pc.pcName)
+            _detail.value = L.remote.serverManager.checkingIntelliOnPcname(pc.pcName)
             var up = false
             for (i in 0 until 12) {
                 if (bridgeReachable()) { up = true; break }

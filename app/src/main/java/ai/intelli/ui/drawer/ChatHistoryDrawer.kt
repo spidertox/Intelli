@@ -515,7 +515,7 @@ fun ChatHistoryDrawer(
             },
             title = {
                 Text(
-                    text = L.drawer.chatHistoryDrawer.exitAntigem,
+                    text = L.drawer.chatHistoryDrawer.exitIntelli,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -2023,7 +2023,7 @@ private fun ChatHistoryItemRow(
         }
         val share = buildList {
             add(action(Icons.Outlined.Share, L.common.share, ClaudeTerracotta) {
-                AppToastHelper.showToast(L.drawer.chatHistoryDrawer.preparingAntigemShare, ChatToastType.INFO)
+                AppToastHelper.showToast(L.drawer.chatHistoryDrawer.preparingIntelliShare, ChatToastType.INFO)
                 scope.launch(Dispatchers.IO) {
                     ConversationShareHelper.shareConversation(
                         context = context,

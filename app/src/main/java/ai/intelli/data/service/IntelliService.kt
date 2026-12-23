@@ -219,8 +219,8 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
 
     private fun setupNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val name = L.service.antiGemService.antigemTerminalExecutionService
-            val descriptionText = L.service.antiGemService.terminalSessionsAndBackgroundExecution
+            val name = L.service.intelliService.intelliTerminalExecutionService
+            val descriptionText = L.service.intelliService.terminalSessionsAndBackgroundExecution
             val importance = NotificationManager.IMPORTANCE_LOW
             val channel = NotificationChannel(CHANNEL_ID, name, importance).apply {
                 description = descriptionText
@@ -245,7 +245,7 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
 
         val sessionText = "$currentSessionCount " + (if (currentSessionCount == 1) "session" else "sessions") +
             (if (currentRunCount > 0) " · $currentRunCount running" else "")
-        val notificationText = if (wakeLockHeld) L.service.antiGemService.sessiontextWakeLockHeld(sessionText) else sessionText
+        val notificationText = if (wakeLockHeld) L.service.intelliService.sessiontextWakeLockHeld(sessionText) else sessionText
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -281,7 +281,7 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
             this, 2, toggleWakeLockIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val wakeActionTitle = if (wakeLockHeld) L.service.antiGemService.releaseWakelock else L.service.antiGemService.acquireWakelock
+        val wakeActionTitle = if (wakeLockHeld) L.service.intelliService.releaseWakelock else L.service.intelliService.acquireWakelock
         val wakeActionIcon = if (wakeLockHeld) android.R.drawable.ic_lock_idle_lock else android.R.drawable.ic_lock_lock
 
         val priority = if (wakeLockHeld) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW
@@ -294,9 +294,9 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
             .setOngoing(true)
             .setShowWhen(false)
             .setPriority(priority)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, L.service.antiGemService.exit, exitPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, L.service.intelliService.exit, exitPendingIntent)
             .addAction(wakeActionIcon, wakeActionTitle, wakePendingIntent)
-            .addAction(android.R.drawable.ic_menu_view, L.service.antiGemService.float, floatPendingIntent)
+            .addAction(android.R.drawable.ic_menu_view, L.service.intelliService.float, floatPendingIntent)
             .build()
     }
 
@@ -332,7 +332,7 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
         requestDisableBatteryOptimizations(this)
         updateNotification()
         Handler(Looper.getMainLooper()).post {
-            Toast.makeText(this@IntelliService, L.service.antiGemService.wakeLockActivatedFor1Hour, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@IntelliService, L.service.intelliService.wakeLockActivatedFor1Hour, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -363,7 +363,7 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
         updateNotification()
         Log.d(TAG, "WakeLocks released successfully")
         Handler(Looper.getMainLooper()).post {
-            Toast.makeText(this@IntelliService, L.service.antiGemService.wakeLockReleased, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@IntelliService, L.service.intelliService.wakeLockReleased, Toast.LENGTH_SHORT).show()
         }
     }
 

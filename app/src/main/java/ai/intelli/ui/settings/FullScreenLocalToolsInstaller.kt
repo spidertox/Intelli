@@ -381,7 +381,7 @@ private fun UnsupportedDeviceScreen(onContinue: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(28.dp))
                 InstallerCard {
-                    Text(L.settings.fullScreenLocalToolsInstaller.youCanStillUseAntigem, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.onBackground)
+                    Text(L.settings.fullScreenLocalToolsInstaller.youCanStillUseIntelli, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.onBackground)
                     Spacer(modifier = Modifier.height(10.dp))
                     listOf(
                         Icons.Outlined.Dns to L.settings.fullScreenLocalToolsInstaller.serverModeRunTheAgentsOn,
@@ -405,7 +405,7 @@ private fun UnsupportedDeviceScreen(onContinue: () -> Unit) {
                 Spacer(modifier = Modifier.height(24.dp))
             }
             Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp)) {
-                PrimaryButton(L.settings.fullScreenLocalToolsInstaller.continueToAntigem, icon = null, onClick = onContinue)
+                PrimaryButton(L.settings.fullScreenLocalToolsInstaller.continueToIntelli, icon = null, onClick = onContinue)
             }
         }
     }
@@ -460,7 +460,7 @@ private fun InstallerHero(state: LocalInstallerState, mirrorChoice: Boolean = fa
             } else {
                 L.settings.fullScreenLocalToolsInstaller.youCanTryAgainOrInstall
             }
-            is LocalInstallerState.Idle -> L.settings.fullScreenLocalToolsInstaller.antigemRunsItsTerminalIdeAnd
+            is LocalInstallerState.Idle -> L.settings.fullScreenLocalToolsInstaller.intelliRunsItsTerminalIdeAnd
             is LocalInstallerState.Discovering -> L.settings.fullScreenLocalToolsInstaller.checkingForTheLatestVerifiedArchive
             is LocalInstallerState.AwaitingConfirmation -> L.settings.fullScreenLocalToolsInstaller.reviewTheDetailsAndConfirm
             else -> L.settings.fullScreenLocalToolsInstaller.thisTakesAFewMinutesYou
@@ -510,7 +510,7 @@ private fun SourcePicker(
             icon = Icons.Outlined.Storage,
             title = L.common.ubuntuChrootRoot,
             tag = "Rooted phones · Magisk / KernelSU / APatch",
-            description = L.settings.fullScreenLocalToolsInstaller.aRealUbuntuInsteadOfAntigems,
+            description = L.settings.fullScreenLocalToolsInstaller.aRealUbuntuInsteadOfIntellis,
             selected = false,
             onClick = onOpenChroot,
             choice = false

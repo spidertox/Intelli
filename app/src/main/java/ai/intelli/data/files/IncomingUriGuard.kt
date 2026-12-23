@@ -51,7 +51,7 @@ object IncomingUriGuard {
         !isIntelliPrivate(context, uri) || AppIntentKey.isTrusted(context, intent, AppIntentKey.OPEN_OWN_URI)
 
     fun toastRefused(context: Context) {
-        Toast.makeText(context, L.files.incomingUriGuard.antigemDoesNotOpenItsOwn, Toast.LENGTH_LONG).show()
+        Toast.makeText(context, L.files.incomingUriGuard.intelliDoesNotOpenItsOwn, Toast.LENGTH_LONG).show()
     }
 
     /** Signs an explicit intent to one of Intelli's own screens that carries one of its own files. */

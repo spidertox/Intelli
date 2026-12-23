@@ -328,7 +328,7 @@ fun TerminalLauncherOnboardingDialog(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = L.onboarding.terminalLauncherOnboarding.modernUnifiedIconMatchingAntigem,
+                                        text = L.onboarding.terminalLauncherOnboarding.modernUnifiedIconMatchingIntelli,
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                     )

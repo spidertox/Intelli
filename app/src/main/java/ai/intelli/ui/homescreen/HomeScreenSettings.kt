@@ -139,7 +139,7 @@ fun HomeScreenSettingsCard(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Section(Icons.Outlined.Widgets, L.homescreen.settings.widgets) {
-            Hint(L.homescreen.settings.liveAntigemOnYourHomeScreen)
+            Hint(L.homescreen.settings.liveIntelliOnYourHomeScreen)
             Spacer(Modifier.height(8.dp))
             WidgetKind.entries.forEach { k ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -205,7 +205,7 @@ fun HomeScreenSettingsCard(modifier: Modifier = Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.toggleRowSemantics(recentOn, { HomePrefs.setRecentInMenu(it) })) {
                 Column(Modifier.weight(1f)) {
                     Text(L.homescreen.settings.newestChats, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Hint(L.homescreen.settings.longPressTheAntigemIconYour)
+                    Hint(L.homescreen.settings.longPressTheIntelliIconYour)
                 }
                 Switch(checked = recentOn, onCheckedChange = { HomePrefs.setRecentInMenu(it) }, modifier = Modifier.mergedIntoRow())
             }
@@ -324,7 +324,7 @@ fun HomeScreenSettingsCard(modifier: Modifier = Modifier) {
             Text(L.homescreen.settings.colors, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = colors == HomePrefs.COLORS_APP, onClick = { HomePrefs.setColors(HomePrefs.COLORS_APP); HomeWidgets.refreshAll(context) },
-                    label = { Text(L.homescreen.settings.antigemTheme) })
+                    label = { Text(L.homescreen.settings.intelliTheme) })
                 if (Build.VERSION.SDK_INT >= 31) {
                     FilterChip(selected = colors == HomePrefs.COLORS_WALLPAPER, onClick = { HomePrefs.setColors(HomePrefs.COLORS_WALLPAPER); HomeWidgets.refreshAll(context) },
                         label = { Text(L.homescreen.settings.wallpaperColors) })
