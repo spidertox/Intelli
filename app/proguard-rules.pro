@@ -158,3 +158,12 @@
 -keepclassmembers class ai.intelli.** {
     @androidx.compose.runtime.Composable <methods>;
 }
+
+# Issue #7 fallback (v2.0.15): v2.0.14 with only the @Composable keep rules above
+# still crashes on launch on the reporter's device, so optimization is now off
+# entirely for this release. Shrinking and obfuscation stay on; only R8's
+# whole-program optimization (the step emitting the unverifiable invoke/range)
+# is disabled. Trade-off: slightly larger/slower APK for one release.
+# Remove -dontoptimize once a release build is verified on device and the
+# bundled R8 fix is confirmed; keep the @Composable rules above either way.
+-dontoptimize
