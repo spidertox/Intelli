@@ -14,8 +14,11 @@ class ChatComposerBehaviorTest {
         assertEquals(MidTurnSendMode.QUEUE, midTurnSendModeOf(AgentKind.CLAUDE))
         assertEquals(MidTurnSendMode.QUEUE, midTurnSendModeOf(AgentKind.CODEX))
         assertEquals(MidTurnSendMode.QUEUE, midTurnSendModeOf(AgentKind.OPENCODE))
-        assertEquals(MidTurnSendMode.BLOCKED, midTurnSendModeOf(AgentKind.LOCAL))
-        assertEquals(MidTurnSendMode.BLOCKED, midTurnSendModeOf(AgentKind.ACP))
+        assertEquals(MidTurnSendMode.QUEUE, midTurnSendModeOf(AgentKind.DSH))
+        assertEquals(MidTurnSendMode.BLOCKED, midTurnSendModeOf(AgentKind.LOCAL, queueEnabled = false))
+        assertEquals(MidTurnSendMode.BLOCKED, midTurnSendModeOf(AgentKind.ACP, queueEnabled = false))
+        assertEquals(MidTurnSendMode.QUEUE, midTurnSendModeOf(AgentKind.LOCAL, queueEnabled = true))
+        assertEquals(MidTurnSendMode.QUEUE, midTurnSendModeOf(AgentKind.ACP, queueEnabled = true))
     }
 
     @Test

@@ -62,6 +62,8 @@ import ai.intelli.data.jarvis.JarvisManagers
 import ai.intelli.data.jarvis.JarvisTasks
 import kotlinx.coroutines.launch
 import ai.intelli.i18n.L
+import ai.intelli.ui.components.LocalTalkBackOn
+import ai.intelli.ui.components.a11yMinTouchTarget
 
 private fun agentLabel(name: String) = when (name.uppercase()) {
     "AGY" -> L.common.antigravity
@@ -339,7 +341,7 @@ private fun SmallAction(label: String, color: Color, onClick: () -> Unit) {
 
 @Composable
 private fun IconMini(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
-    Box(Modifier.size(30.dp).clip(CircleShape).clickable(role = Role.Button) { onClick() }, contentAlignment = Alignment.Center) {
+    Box(Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(30.dp).clip(CircleShape).clickable(role = Role.Button) { onClick() }, contentAlignment = Alignment.Center) {
         Icon(icon, label, tint = tint, modifier = Modifier.size(16.dp))
     }
 }

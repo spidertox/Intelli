@@ -35,29 +35,6 @@ func getGitBinary() string {
 	return cachedGitBinary
 }
 
-func prependPath(env []string, dirs ...string) []string {
-	var parts []string
-	for _, d := range dirs {
-		if d != "" {
-			parts = append(parts, d)
-		}
-	}
-	sep := string(os.PathListSeparator)
-	for i, e := range env {
-		k, v, ok := strings.Cut(e, "=")
-		if !ok || (k != "PATH" && !(runtime.GOOS == "windows" && strings.EqualFold(k, "PATH"))) {
-			continue
-		}
-		if v != "" {
-			parts = append(parts, v)
-		}
-		out := append([]string(nil), env...)
-		out[i] = k + "=" + strings.Join(parts, sep)
-		return out
-	}
-	return append(env, "PATH="+strings.Join(parts, sep))
-}
-
 func getEnv() []string {
 	env := os.Environ()
 	if runtime.GOOS == "windows" {
@@ -66,7 +43,7 @@ func getEnv() []string {
 		if home == "" {
 			return env
 		}
-		return prependPath(env, filepath.Join(home, ".local", "bin"), filepath.Join(home, ".gemini", "bin"))
+		return config.PrependPath(env, filepath.Join(home, ".local", "bin"), filepath.Join(home, ".gemini", "bin"))
 	}
 	termuxBin := "/data/data/com.termux/files/usr/bin"
 	home, _ := os.UserHomeDir()

@@ -100,7 +100,7 @@ fun SharedChatViewerModal(
 
                         IconButton(
                             onClick = onDismiss,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(34.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,

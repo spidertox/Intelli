@@ -21,6 +21,7 @@ import (
 
 	_ "modernc.org/sqlite"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,8 +49,9 @@ type Broadcaster interface {
 type Handler struct {
 	Cfg        *config.Config
 	HubManager *hub.HubManager
-	Hub        Broadcaster
-	OnShutdown func()
+	Hub             Broadcaster
+	OnShutdown      func()
+	OnResetWebProxy func()
 
 	// for GET /api/debug/report (the app's Troubleshoot page): the security token (only to mask it and to test the hub
 	// with the app's header, never sent back), this run's log file, the command line and the agents turned off
@@ -1969,11 +1971,60 @@ func copyRecursive(src, dst string) error {
 	return os.WriteFile(dst, data, 0644)
 }
 
+// rgText is ripgrep's JSON text: {"text": …}, or {"bytes": base64} when it is not valid UTF-8.
+type rgText struct {
+	Text  string `json:"text"`
+	Bytes string `json:"bytes"`
+}
+
+func (t rgText) String() string {
+	if t.Text == "" && t.Bytes != "" {
+		if b, err := base64.StdEncoding.DecodeString(t.Bytes); err == nil {
+			return string(b)
+		}
+	}
+	return t.Text
+}
+
+// rgJSONSearch runs ripgrep with --json ("--" keeps a query that starts with '-' from being read as a flag).
+func rgJSONSearch(query, dir string) []models.SearchMatch {
+	cmd := exec.Command("rg", "--json", "-e", query, "--", dir)
+	procgroup.HideConsole(cmd)
+	output, _ := cmd.Output()
+	matches := []models.SearchMatch{}
+	for _, line := range bytes.Split(output, []byte("\n")) {
+		var ev struct {
+			Type string `json:"type"`
+			Data struct {
+				Path       rgText `json:"path"`
+				Lines      rgText `json:"lines"`
+				LineNumber int    `json:"line_number"`
+			} `json:"data"`
+		}
+		if json.Unmarshal(line, &ev) != nil || ev.Type != "match" {
+			continue
+		}
+		matches = append(matches, models.SearchMatch{
+			Path:       ev.Data.Path.String(),
+			LineNumber: ev.Data.LineNumber,
+			LineText:   strings.TrimSpace(ev.Data.Lines.String()),
+		})
+	}
+	return matches
+}
+
 func (h *Handler) FileSearchHandler(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query().Get("q")
 	dir := r.URL.Query().Get("dir")
 	if dir == "" {
 		dir = h.Cfg.ProjectsBaseDir
+	}
+
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		// a path:line:text split breaks on Windows paths (C:\…) and file names with ':': ripgrep's JSON on desktops
+		// (the phone keeps the text form it always used)
+		writeJSON(w, http.StatusOK, rgJSONSearch(query, dir))
+		return
 	}
 
 	cmd := exec.Command("rg", "-n", "--no-heading", "-e", query, "--", dir)

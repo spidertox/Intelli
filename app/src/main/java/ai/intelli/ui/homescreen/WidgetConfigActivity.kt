@@ -3,7 +3,7 @@ package ai.intelli.ui.homescreen
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import ai.intelli.SafeComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -82,7 +82,7 @@ import ai.intelli.i18n.L
  * A widget's setup screen, opened when it is placed (and from its settings on Android 12+): which chats the Chats
  * widget lists or the Quick actions widget's buttons.
  */
-class WidgetConfigActivity : ComponentActivity() {
+class WidgetConfigActivity : SafeComponentActivity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
     override fun onCreate(savedInstanceState: Bundle?) {

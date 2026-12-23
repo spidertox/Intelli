@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ai.intelli.data.preferences.AuthPreferences
 import ai.intelli.data.remote.AgyHubClient
+import ai.intelli.data.remote.McpDeviceId
 import ai.intelli.domain.model.AiModel
 import ai.intelli.domain.model.ChatMessage
 import ai.intelli.domain.model.ChatAttachment
@@ -159,7 +160,8 @@ class AgyMcpManager(
                                         )
                                     )
                                 } else {
-                                    val updatedSpec = existing.spec ?: parsedSpec
+                                    // Use the saved URL and headers even while the daemon still reports its last connection.
+                                    val updatedSpec = if (McpDeviceId.isAppEndpoint(parsedSpec.serverUrl)) parsedSpec else existing.spec ?: parsedSpec
                                     val idx = liveList.indexOf(existing)
                                     liveList[idx] = existing.copy(
                                         spec = updatedSpec,
@@ -280,13 +282,18 @@ class AgyMcpManager(
                 val serverObj: org.json.JSONObject = if (!rawJsonString.isNullOrBlank()) {
                     org.json.JSONObject(rawJsonString)
                 } else {
-                    org.json.JSONObject().apply {
+                    val existing = serversObj.optJSONObject(spec.serverName)?.takeIf {
+                        McpDeviceId.isAppEndpoint(spec.serverUrl) && it.optString("serverUrl") == spec.serverUrl
+                    }
+                    (existing ?: org.json.JSONObject()).apply {
                         if (spec.serverUrl.isNotBlank()) {
                             put("serverUrl", spec.serverUrl)
                             if (spec.headers.isNotEmpty()) {
                                 val hObj = org.json.JSONObject()
                                 spec.headers.forEach { (k, v) -> hObj.put(k, v) }
                                 put("headers", hObj)
+                            } else {
+                                remove("headers")
                             }
                         } else {
                             put("command", spec.command)
@@ -318,6 +325,8 @@ class AgyMcpManager(
                         }
                         if (spec.disabled) {
                             put("disabled", true)
+                        } else {
+                            remove("disabled")
                         }
                     }
                 }

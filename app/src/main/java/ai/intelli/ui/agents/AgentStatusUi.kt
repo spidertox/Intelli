@@ -26,9 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.RocketLaunch
-import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +57,7 @@ import ai.intelli.data.remote.AgyHubClient
 import ai.intelli.data.remote.SystemConnectionState
 import ai.intelli.data.remote.SystemStatus
 import ai.intelli.domain.model.AgentKind
+import ai.intelli.ui.components.AgentLogo
 import ai.intelli.ui.components.a11yMinTouchTarget
 import ai.intelli.ui.components.accent
 import ai.intelli.ui.components.label
@@ -153,6 +152,7 @@ fun agyNotInstalled(state: SystemConnectionState, cli: ai.intelli.data.remote.Br
 fun claudeStatusEntry(
     state: ClaudeStatus,
     status: ClaudeCliStatus?,
+    hasCustomModels: Boolean,
     error: String?,
     serverRestarting: Boolean,
     onSignIn: () -> Unit,
@@ -163,14 +163,16 @@ fun claudeStatusEntry(
     if (serverRestarting) {
         return AgentStatusEntry(AgentKind.CLAUDE, L.common.restarting, ClaudeStatus.CHECKING.dotColor, L.agents.agentStatusUi.theLocalServerIsRestarting, pending = true)
     }
-    val auth = status?.auth
+    val availability = state.withCustomModels(hasCustomModels)
+    val apiReady = availability != state
+    val auth = status?.auth?.takeUnless { apiReady }
     fun entry(detail: String? = null, action: AgentStatusAction? = null) = AgentStatusEntry(
-        AgentKind.CLAUDE, state.label, state.dotColor, detail, action,
-        pending = state == ClaudeStatus.CHECKING || state == ClaudeStatus.SIGNING_IN,
-        isReady = state == ClaudeStatus.READY,
-        isSignedOut = state == ClaudeStatus.SIGNED_OUT
+        AgentKind.CLAUDE, availability.label, availability.dotColor, detail, action,
+        pending = availability == ClaudeStatus.CHECKING || availability == ClaudeStatus.SIGNING_IN,
+        isReady = availability == ClaudeStatus.READY,
+        isSignedOut = availability == ClaudeStatus.SIGNED_OUT
     )
-    return when (state) {
+    return when (availability) {
         ClaudeStatus.CHECKING -> entry(L.agents.agentStatusUi.lookingForTheClaudeCodeCli)
         ClaudeStatus.BRIDGE_OFFLINE -> entry(error ?: L.agents.agentStatusUi.theLocalServerIsNotRunning, AgentStatusAction(L.common.start, onRestartServer))
         ClaudeStatus.BRIDGE_OUTDATED -> entry(error, AgentStatusAction(L.common.restart, onRestartServer))
@@ -178,8 +180,12 @@ fun claudeStatusEntry(
         ClaudeStatus.SIGNED_OUT -> entry(L.agents.agentStatusUi.signInWithYourClaudeSubscription, AgentStatusAction(L.common.signIn, onSignIn))
         ClaudeStatus.SIGNING_IN -> entry(L.agents.agentStatusUi.finishSigningInInYourBrowser, AgentStatusAction(L.common.open, onSignIn))
         ClaudeStatus.READY -> entry(
-            listOfNotNull(auth?.email, auth?.subscriptionType?.let { claudePlanLabel(it) }, status?.version?.substringBefore(" "))
-                .joinToString(" · ").ifBlank { null }
+            listOfNotNull(
+                if (apiReady) L.common.apiConfigured else null,
+                auth?.email,
+                auth?.subscriptionType?.let { claudePlanLabel(it) },
+                status?.version?.substringBefore(" ")
+            ).joinToString(" · ").ifBlank { null }
         )
         ClaudeStatus.ERROR -> entry(error, AgentStatusAction(L.common.retry, onRetry))
     }
@@ -222,6 +228,7 @@ fun codexStatusEntry(
     state: ai.intelli.data.agent.codex.CodexState,
     status: ai.intelli.data.agent.codex.CodexStatus?,
     account: ai.intelli.data.agent.codex.CodexAccount?,
+    hasCustomModels: Boolean,
     serverRestarting: Boolean,
     onSetup: () -> Unit,
     onSignIn: () -> Unit,
@@ -247,8 +254,12 @@ fun codexStatusEntry(
     return when (state) {
         CodexState.CHECKING -> entry(L.agents.agentStatusUi.startingWaitingForTheServer)
         CodexState.READY -> entry(
-            listOfNotNull(account?.email, account?.plan?.replaceFirstChar { it.uppercase() }, status?.version?.let { L.agents.agentStatusUi.codexValue(it) })
-                .joinToString(" · ").ifBlank { null }
+            listOfNotNull(
+                if (state.isReadyViaApi(account, hasCustomModels)) L.common.apiConfigured else null,
+                account?.email,
+                account?.plan?.replaceFirstChar { it.uppercase() },
+                status?.version?.let { L.agents.agentStatusUi.codexValue(it) }
+            ).joinToString(" · ").ifBlank { null }
         )
         CodexState.SIGNED_OUT -> entry(L.agents.agentStatusUi.signInWithYourChatgptAccount, AgentStatusAction(L.common.signIn, onSignIn))
         CodexState.NOT_INSTALLED -> entry(
@@ -303,6 +314,39 @@ fun acpStatusEntry(
     }
 }
 
+fun dshStatusEntry(
+    state: ai.intelli.data.agent.dsh.DshState,
+    status: ai.intelli.data.agent.dsh.DshStatus?,
+    serverRestarting: Boolean,
+    onSetup: () -> Unit,
+    onRestartServer: () -> Unit,
+    onRetry: () -> Unit
+): AgentStatusEntry {
+    val color = when (state) {
+        ai.intelli.data.agent.dsh.DshState.READY -> SystemStatus.READY.dotColor
+        ai.intelli.data.agent.dsh.DshState.CHECKING -> SystemStatus.STARTING.dotColor
+        ai.intelli.data.agent.dsh.DshState.OFFLINE, ai.intelli.data.agent.dsh.DshState.DISABLED, ai.intelli.data.agent.dsh.DshState.OUTDATED -> SystemStatus.OFFLINE.dotColor
+        else -> ClaudeStatus.ERROR.dotColor
+    }
+    if (serverRestarting) {
+        return AgentStatusEntry(AgentKind.DSH, L.common.restarting, SystemStatus.STARTING.dotColor, L.agents.agentStatusUi.theLocalServerIsRestarting, pending = true)
+    }
+    fun entry(detail: String? = null, action: AgentStatusAction? = null) = AgentStatusEntry(
+        AgentKind.DSH, state.label, color, detail, action,
+        pending = state == ai.intelli.data.agent.dsh.DshState.CHECKING,
+        isReady = state == ai.intelli.data.agent.dsh.DshState.READY
+    )
+    return when (state) {
+        ai.intelli.data.agent.dsh.DshState.CHECKING -> entry(L.agents.agentStatusUi.startingWaitingForTheServer)
+        ai.intelli.data.agent.dsh.DshState.READY -> entry(status?.version?.takeIf { it.isNotBlank() }?.let { L.agents.agentStatusUi.dshVersion(it) })
+        ai.intelli.data.agent.dsh.DshState.NOT_INSTALLED -> entry(L.agents.agentStatusUi.deepseekHarnessIsNotInstalledYet, AgentStatusAction(L.common.install, onSetup))
+        ai.intelli.data.agent.dsh.DshState.DISABLED -> entry(L.agents.agentStatusUi.theServerWasStartedWithDeepseek, AgentStatusAction(L.common.restart, onRestartServer))
+        ai.intelli.data.agent.dsh.DshState.OUTDATED -> entry(L.agents.agentStatusUi.thisServerHasNoDeepseekHarness, AgentStatusAction(L.common.restart, onRestartServer))
+        ai.intelli.data.agent.dsh.DshState.OFFLINE -> entry(L.agents.agentStatusUi.theServerIsNotRunning, AgentStatusAction(L.common.start, onRestartServer))
+        ai.intelli.data.agent.dsh.DshState.ERROR -> entry(status?.error, AgentStatusAction(L.common.retry, onRetry))
+    }
+}
+
 fun claudePlanLabel(raw: String): String = when (raw.lowercase()) {
     "pro" -> L.agents.agentStatusUi.pro
     "max" -> L.agents.agentStatusUi.max
@@ -347,23 +391,17 @@ fun AgentStatusDot(colors: List<Color>, modifier: Modifier = Modifier, size: Dp 
     }
 }
 
-/** Round agent mark (tinted with the agent's color) with an optional status badge. */
+/** Agent logo on a tinted circle with an optional status badge. */
 @Composable
 fun AgentMark(agent: AgentKind, modifier: Modifier = Modifier, size: Dp = 32.dp, statusColor: Color? = null) {
-    val accent = agent.accent()
+    val badgeTint = agent.accent().copy(alpha = 0.15f)
+    val logoSize = size * (if (agent == AgentKind.LOCAL) 0.52f else 0.65f)
     Box(modifier.size(size)) {
         Box(
-            Modifier.size(size).clip(CircleShape).background(accent.copy(alpha = 0.15f)).clearAndSetSemantics { },
+            Modifier.size(size).clip(CircleShape).background(badgeTint).clearAndSetSemantics { },
             contentAlignment = Alignment.Center
         ) {
-            when (agent) {
-                AgentKind.AGY -> Icon(Icons.Outlined.RocketLaunch, null, tint = accent, modifier = Modifier.size(size * 0.52f))
-                AgentKind.CLAUDE -> Text("✻", color = accent, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.5f).sp)
-                AgentKind.OPENCODE -> Text("</>", color = accent, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.3f).sp, maxLines = 1)
-                AgentKind.CODEX -> Text(">_", color = accent, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.36f).sp, maxLines = 1)
-                AgentKind.LOCAL -> Icon(androidx.compose.material.icons.Icons.Outlined.Memory, null, tint = accent, modifier = Modifier.size(size * 0.52f))
-                AgentKind.ACP -> Icon(Icons.Outlined.Hub, null, tint = accent, modifier = Modifier.size(size * 0.52f))
-            }
+            AgentLogo(agent, Modifier.size(logoSize), background = badgeTint.compositeOver(MaterialTheme.colorScheme.surface))
         }
         if (statusColor != null) {
             Box(
@@ -456,8 +494,9 @@ fun AgentStatusIndicator(
     val claude = entries.find { it.agent == AgentKind.CLAUDE }
     val openCode = entries.find { it.agent == AgentKind.OPENCODE }
     val codex = entries.find { it.agent == AgentKind.CODEX }
+    val dsh = entries.find { it.agent == AgentKind.DSH }
     // one slice per enabled agent
-    val colors = listOfNotNull(agy, claude, openCode, codex).map { it.color }
+    val colors = listOfNotNull(agy, claude, openCode, codex, dsh).map { it.color }
     Box(
         modifier = modifier
             .a11yMinTouchTarget(talkBackOn)

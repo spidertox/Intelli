@@ -17,9 +17,9 @@ interface AgentChatBackend {
 
     fun startNewChat()
     fun selectConversation(id: String)
-    fun sendMessage(content: String)
-    fun trySendMessage(content: String): Boolean {
-        sendMessage(content)
+    fun sendMessage(content: String, delivery: ai.intelli.data.agent.queue.QueueDelivery? = null)
+    fun trySendMessage(content: String, delivery: ai.intelli.data.agent.queue.QueueDelivery? = null): Boolean {
+        sendMessage(content, delivery)
         return true
     }
     fun stopStreaming()

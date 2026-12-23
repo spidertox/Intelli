@@ -1,6 +1,6 @@
 package ai.intelli.ui.netcap
 
-import androidx.activity.compose.rememberLauncherForActivityResult
+import ai.intelli.ui.components.rememberFilePickerLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -416,13 +416,13 @@ private fun ApiBodyTab(d: ApiDraft) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pickFor by remember { mutableStateOf<ApiRow?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    val picker = rememberFilePickerLauncher(ActivityResultContracts.OpenDocument()) { uri ->
+        val row = pickFor
+        pickFor = null
+        if (uri == null) return@rememberFilePickerLauncher
         scope.launch {
             val path = importPicked(context, uri) ?: return@launch
-            val row = pickFor
             if (row != null) { row.file = path; row.type = "file"; if (row.key.isBlank()) row.key = "file" } else d.bodyFile = path
-            pickFor = null
         }
     }
     Column(Modifier.fillMaxSize()) {

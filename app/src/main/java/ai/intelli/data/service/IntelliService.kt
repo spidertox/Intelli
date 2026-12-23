@@ -33,12 +33,18 @@ import ai.intelli.R
 import ai.intelli.data.local.LocalServerManager
 import ai.intelli.data.local.LocalTerminalManager
 import ai.intelli.ui.bubble.FloatingChatActivity
+import ai.intelli.ui.components.PermissionUtils
+import ai.intelli.ui.components.pet.PetFloating
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import ai.intelli.i18n.L
 
 open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -56,6 +62,10 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
     private var currentSessionCount: Int = 0
     /** Run panel / IDE commands still running (they keep this service, and so the app, alive). */
     private var currentRunCount: Int = 0
+    /** "Working: <chat>" while an agent chat works (changes only when chats start or stop working). */
+    private var workingLine: String? = null
+    /** "Teams: 2 working · 1 needs you" while Teams members work or something waits on the user (docs/teams/02-runtime.md). */
+    private var teamsLine: String? = null
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
@@ -63,11 +73,19 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
         private const val TAG = "IntelliService"
         private const val CHANNEL_ID = "intelli_termux_service_channel"
         private const val NOTIFICATION_ID = 1337
+        private const val ACTION_RESTORE_AFTER_BOOT = "ai.intelli.service_restore_after_boot"
         private val foreground = MutableStateFlow<IntelliService?>(null)
 
         const val ACTION_WAKE_LOCK = "ai.intelli.service_wake_lock"
         const val ACTION_WAKE_UNLOCK = "ai.intelli.service_wake_unlock"
         const val ACTION_STOP_SERVICE = "ai.intelli.service_stop"
+
+        /** A visible chat needs the bridge even when the foreground service already recovered for the pet. */
+        internal fun startForChatScreen(context: Context) {
+            if (!PermissionUtils.hasNotificationPermission(context)) return
+            start(context, fromForeground = true)
+            LocalServerManager.autoStartOnAppLaunch(context.applicationContext)
+        }
 
         /**
          * [fromForeground]: called while an Intelli screen is up. Then a plain startService() is used: onCreate still
@@ -81,11 +99,11 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
                 startInBackground(context, intent)
                 return
             }
+            BackgroundRecovery.onUserOpened(context)
             try {
                 try {
                     context.startService(intent)
                 } catch (e: IllegalStateException) {
-                    // Android counts the app as in the background after all
                     Log.w(TAG, "startService refused, using startForegroundService: ${e.message}")
                     startInBackground(context, intent)
                 }
@@ -102,7 +120,33 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
             }
         }
 
+        internal fun restoreAfterBoot(context: Context) {
+            if (foreground.value != null || BackgroundRecovery.hasExited(context) ||
+                !BackgroundRecovery.wasServiceStarted(context) || !PermissionUtils.hasNotificationPermission(context)
+            ) return
+            val intent = Intent(context, ai.intelli.app.TermuxService::class.java).setAction(ACTION_RESTORE_AFTER_BOOT)
+            try {
+                startInBackground(context, intent)
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Could not restore the foreground service after boot", e)
+            }
+        }
+
+        /** Leaves the main thread free for onCreate before a home script opens its terminal. */
+        suspend fun startForHomeScript(context: Context) {
+            if (foreground.value != null) return
+            try {
+                start(context)
+            } catch (e: RuntimeException) {
+                // A refused request has no foreground deadline. Keep the existing best-effort script launch.
+                Log.w(TAG, "Could not start the terminal service for a home script", e)
+                return
+            }
+            withTimeout(15_000L) { foreground.first { it != null } }
+        }
+
         fun stop(context: Context) {
+            BackgroundRecovery.onUserExit(context)
             val intent = Intent(context, ai.intelli.app.TermuxService::class.java).setAction(ACTION_STOP_SERVICE)
             context.startService(intent)
         }
@@ -134,13 +178,42 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
+        // A restart after a Recents swipe can deliver onTaskRemoved without onStartCommand.
+        serviceScope.launch { PetFloating.attach(this@IntelliService) }
         observeTerminalSessions()
+        observeWorkingChats()
+        observeTeams()
         ai.intelli.data.remote.AndroidLocalBridgeServer.instance.start(this)
+    }
+
+    /** Teams' line: only its text changes this notification (no sound, no new notification), and only when it differs. */
+    private fun observeTeams() {
+        serviceScope.launch {
+            ai.intelli.data.teams.TeamCore.version
+                .map { runCatching { ai.intelli.data.teams.TeamCore.statusLine() }.getOrNull() }
+                .distinctUntilChanged()
+                .collect { line ->
+                    if (line == teamsLine) return@collect
+                    teamsLine = line
+                    updateNotification()
+                }
+        }
+    }
+
+    private fun observeWorkingChats() {
+        serviceScope.launch {
+            ai.intelli.data.attention.AgentNotifier.workingLine.collect { line ->
+                if (line == workingLine) return@collect
+                workingLine = line
+                updateNotification()
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
-        if (foreground.value !== this) {
+        val exited = BackgroundRecovery.hasExited(this)
+        if (foreground.value !== this || (exited && (intent == null || action == ACTION_RESTORE_AFTER_BOOT))) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -164,7 +237,9 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
             }
         }
 
-        return START_NOT_STICKY
+        if (exited) return START_NOT_STICKY
+        BackgroundRecovery.rememberServiceStarted(this)
+        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -245,7 +320,8 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
 
         val sessionText = "$currentSessionCount " + (if (currentSessionCount == 1) "session" else "sessions") +
             (if (currentRunCount > 0) " · $currentRunCount running" else "")
-        val notificationText = if (wakeLockHeld) L.service.intelliService.sessiontextWakeLockHeld(sessionText) else sessionText
+        val baseText = if (wakeLockHeld) L.service.intelliService.sessiontextWakeLockHeld(sessionText) else sessionText
+        val notificationText = listOfNotNull(workingLine, teamsLine, baseText).joinToString(" · ")
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -368,6 +444,7 @@ open class IntelliService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
     }
 
     private fun actionStopService() {
+        BackgroundRecovery.onUserExit(this)
         Log.d(TAG, "actionStopService: Force-killing all background processes and stopping service")
         actionReleaseWakeLock()
         try {

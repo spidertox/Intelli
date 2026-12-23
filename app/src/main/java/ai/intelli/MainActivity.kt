@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
@@ -25,6 +26,7 @@ import ai.intelli.ui.chat.ChatScreen
 import ai.intelli.ui.browser.BrowserScreen
 import ai.intelli.ui.chat.ChatViewModel
 import ai.intelli.ui.chat.ChatViewModelHolder
+import ai.intelli.data.service.BackgroundRecovery
 import ai.intelli.ui.ide.IdeScreen
 import ai.intelli.ui.components.pageSnapshotSource
 import ai.intelli.ui.components.hiddenWhileOffscreen
@@ -42,7 +44,9 @@ enum class AppViewMode {
     /** Private Space: passwords, API keys, 2FA and private notes, encrypted; composed only while shown */
     PRIVATE_SPACE,
     /** The Network Interceptor: capture apps' traffic, inspect, edit and resend (kept once opened, like Run) */
-    NETWORK
+    NETWORK,
+    /** Teams: AI members and their chats (docs/teams), kept once opened */
+    TEAMS
 } 
 
 class MainActivity : ComponentActivity() {
@@ -110,9 +114,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        BackgroundRecovery.onUserOpened(this)
         enableEdgeToEdge()
         instanceRef = java.lang.ref.WeakReference(this)
         ai.intelli.data.jarvis.JarvisPreferences.init(this)
+        // new user (the first-launch setup shows) or not: read before the first frame
+        ai.intelli.ui.onboarding.FirstSetup.init(this)
         ai.intelli.data.context.GlobalContext.init(this)
         ai.intelli.data.memory.AgentMemory.init(this)
         ai.intelli.data.egm.EgmManager.init(this)
@@ -129,10 +136,7 @@ class MainActivity : ComponentActivity() {
         ai.intelli.ui.browser.WebViewDataDir.noticeIfSpare(this)
         ai.intelli.crash.AnrDiagnostics.captureLatestAnrAsync(applicationContext)
 
-        if (ai.intelli.ui.components.PermissionUtils.hasNotificationPermission(this)) {
-            ai.intelli.data.service.IntelliService.start(this, fromForeground = true)
-            ai.intelli.data.local.LocalServerManager.autoStartOnAppLaunch(this)
-        }
+        ai.intelli.data.service.IntelliService.startForChatScreen(this)
         ai.intelli.data.daemon.IdeDaemonManager.init(this)
         ai.intelli.ui.browser.BrowserSessionManager.instance.init(this)
         ai.intelli.data.local.LocalTerminalBridge.instance.init(this)
@@ -141,13 +145,19 @@ class MainActivity : ComponentActivity() {
         // temporary video / attachment / share copies left from earlier runs
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { ai.intelli.data.files.CacheJanitor.trimAll(applicationContext, force = true) }
         resetTerminalLauncherOnce()
+        ai.intelli.data.preferences.TerminalLauncherManager.restoreTerminalActivity(this)
         // the Network Interceptor's on/off switch (its page, MCP presets and switcher item follow it)
         ai.intelli.data.netcap.NetcapFeature.init(this)
         ai.intelli.data.remote.AndroidLocalBridgeServer.instance.start(this)
         ai.intelli.data.jarvis.JarvisController.attach(application, chatViewModel)
+        ai.intelli.data.teams.TeamCore.attach(application, chatViewModel)
         // Jarvis over other apps (Settings → Jarvis → Screen & look → Float over other apps)
         ai.intelli.ui.jarvis.JarvisFloating.attach(this)
+        // the pet over other apps (Settings → Pets → Outside Intelli)
+        ai.intelli.ui.components.pet.PetFloating.attach(this, chatViewModel)
         ai.intelli.data.agent.ChatCompletionMonitor.start(application, chatViewModel)
+        // notifications and the in-app banner when a chat needs you or finishes (Settings → Agents)
+        ai.intelli.data.attention.AgentNotifier.start(application, chatViewModel)
         ai.intelli.data.memory.MemorySync.start(chatViewModel)
         handleIncomingFileIntent(intent)
         handleJarvisIntent(intent)
@@ -166,8 +176,14 @@ class MainActivity : ComponentActivity() {
         // of the app icon gets "Voice call"
         lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
-                androidx.lifecycle.Lifecycle.Event.ON_START -> ai.intelli.data.voice.VoiceCallLauncher.setAppVisible(true)
-                androidx.lifecycle.Lifecycle.Event.ON_STOP -> ai.intelli.data.voice.VoiceCallLauncher.setAppVisible(false)
+                androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    ai.intelli.data.voice.VoiceCallLauncher.setAppVisible(true)
+                    ai.intelli.data.attention.AttentionHub.setAppVisible(true)
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    ai.intelli.data.voice.VoiceCallLauncher.setAppVisible(false)
+                    ai.intelli.data.attention.AttentionHub.setAppVisible(false)
+                }
                 else -> Unit
             }
         })
@@ -212,6 +228,7 @@ class MainActivity : ComponentActivity() {
                     "NOTES" -> AppViewMode.NOTES
                     "FILES" -> AppViewMode.FILES
                     "RUN" -> AppViewMode.RUN
+                    "TEAMS" -> AppViewMode.TEAMS
                     "NETWORK" -> if (ai.intelli.data.netcap.NetcapFeature.isActive(this@MainActivity)) AppViewMode.NETWORK else AppViewMode.CHAT
                     else -> AppViewMode.CHAT
                 }
@@ -267,6 +284,11 @@ class MainActivity : ComponentActivity() {
                             currentViewMode = AppViewMode.RUN
                         }
 
+                        "TEAMS" -> {
+                            previousViewMode = currentViewMode
+                            currentViewMode = AppViewMode.TEAMS
+                        }
+
                         "NETWORK" -> if (ai.intelli.data.netcap.NetcapFeature.isActive(this@MainActivity)) {
                             previousViewMode = currentViewMode
                             currentViewMode = AppViewMode.NETWORK
@@ -301,6 +323,23 @@ class MainActivity : ComponentActivity() {
                 .collectAsState(initial = switcherPrefs.getPageOverviewModeSync())
             val pageOverviewKeepScroll by switcherPrefs.pageOverviewKeepScroll
                 .collectAsState(initial = switcherPrefs.getPageOverviewKeepScrollSync())
+            // off: the pills only keep above the keyboard, not above the chat's input box (Settings → Appearance)
+            val switcherKeepAboveInput by switcherPrefs.floatingSwitcherKeepAboveInput
+                .collectAsState(initial = switcherPrefs.getFloatingSwitcherKeepAboveInputSync())
+            // locked: dragging either pill moves nothing (the open switcher's lock button, long-press or Settings)
+            val switcherLocked by switcherPrefs.floatingSwitcherLocked
+                .collectAsState(initial = switcherPrefs.getFloatingSwitcherLockedSync())
+            val switcherStyle by switcherPrefs.floatingSwitcherStyle
+                .collectAsState(initial = switcherPrefs.getFloatingSwitcherStyleSync())
+            val switcherEdgeHandle = switcherStyle.equals("RIGHT_EDGE", ignoreCase = true)
+            val switcherEdgeHandleScale by switcherPrefs.floatingSwitcherEdgeHandleScale
+                .collectAsState(initial = switcherPrefs.getFloatingSwitcherEdgeHandleScaleSync())
+            val switcherShowLockButton by switcherPrefs.floatingSwitcherShowLockButton
+                .collectAsState(initial = switcherPrefs.getFloatingSwitcherShowLockButtonSync())
+            val switcherLongPressLock by switcherPrefs.floatingSwitcherLongPressLock
+                .collectAsState(initial = switcherPrefs.getFloatingSwitcherLongPressLockSync())
+            val switcherLongPressLockMs by switcherPrefs.floatingSwitcherLongPressLockMs
+                .collectAsState(initial = switcherPrefs.getFloatingSwitcherLongPressLockMsSync())
             val switcherTapOpensOverview = pageOverviewMode == "SWITCHER"
             val overviewPillEnabled = pageOverviewMode == "OWN_PILL"
             val floatingSwitcherScale by switcherPrefs.floatingSwitcherScale
@@ -328,9 +367,12 @@ class MainActivity : ComponentActivity() {
 
             var appUpdateCheckDone by remember { mutableStateOf(false) }
             // beta updates turned off by themselves with this stable version: told once, after the app's update dialog
-            var showBetaOffNotice by remember { mutableStateOf(ai.intelli.data.updater.BetaUpdates.offNoticeDue(this@MainActivity)) }
+            var showBetaOffNotice by remember { mutableStateOf(false) }
+            // the settings file was found damaged and rebuilt (AuthPreferences.rebuildSettings): told once, after the update notices
+            val settingsResetNotice by ai.intelli.data.preferences.AuthPreferences.settingsResetNotice.collectAsState()
 
             LaunchedEffect(Unit) {
+                showBetaOffNotice = ai.intelli.data.updater.BetaUpdates.offNoticeDue(this@MainActivity)
                 updateManager.checkForUpdates().onSuccess { info ->
                     pendingUpdateInfo = info
                 }
@@ -338,21 +380,13 @@ class MainActivity : ComponentActivity() {
             }
 
             // The app in a community language: its update is looked for in the background each time the app comes to the
-            // foreground (at most every 30 minutes), and offered only once the app's own check is done and its dialog is
-            // closed (one dialog at a time)
+            // foreground (at most every 30 minutes), and offered through the start-up queue below (one dialog at a time)
             androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
                 ai.intelli.i18n.LanguageUpdateCheck.start(this@MainActivity)
             }
             val languageUpdateOffer = ai.intelli.i18n.LanguageUpdateCheck.offer
-            var languageUpdateTurn by remember { mutableStateOf(false) }
-            LaunchedEffect(appUpdateCheckDone, pendingUpdateInfo == null, showBetaOffNotice, languageUpdateOffer) {
-                languageUpdateTurn = false
-                if (appUpdateCheckDone && pendingUpdateInfo == null && !showBetaOffNotice && languageUpdateOffer != null) {
-                    // a moment after the app's dialog closed, so it doesn't look like the same dialog coming back
-                    kotlinx.coroutines.delay(600)
-                    languageUpdateTurn = true
-                }
-            }
+            // the first-launch setup is done (or was never needed): until then it is the only thing on screen
+            val setupDone by ai.intelli.ui.onboarding.FirstSetup.done.collectAsState()
 
             LaunchedEffect(isFloatingDiagnosticsEnabled) {
                 if (isFloatingDiagnosticsEnabled) {
@@ -382,15 +416,17 @@ class MainActivity : ComponentActivity() {
 
             val context = androidx.compose.ui.platform.LocalContext.current
             val view = androidx.compose.ui.platform.LocalView.current
-            DisposableEffect(currentViewMode, useDarkTheme) {
+            // the terminal's bar icons: white on a dark terminal, dark on a light one (the light themes with a wallpaper)
+            val terminalIsLight = ai.intelli.theme.AppColors.terminalIsLight
+            DisposableEffect(currentViewMode, useDarkTheme, terminalIsLight) {
                 val window = (context as? android.app.Activity)?.window
                 if (window != null && !view.isInEditMode) {
                     val insetsController = androidx.core.view.WindowCompat.getInsetsController(window, view)
                     if (currentViewMode == AppViewMode.TERMINAL) {
                         window.statusBarColor = android.graphics.Color.TRANSPARENT
                         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-                        insetsController.isAppearanceLightStatusBars = false
-                        insetsController.isAppearanceLightNavigationBars = false
+                        insetsController.isAppearanceLightStatusBars = terminalIsLight
+                        insetsController.isAppearanceLightNavigationBars = terminalIsLight
                     } else {
                         val bgArgb =
                             if (useDarkTheme) ai.intelli.theme.ClaudeDarkBg.toArgb() else ai.intelli.theme.ClaudeCream.toArgb()
@@ -418,18 +454,66 @@ class MainActivity : ComponentActivity() {
             }
             var hasSkippedInstaller by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
-            // Remote mode runs everything on the server: nothing to install on the phone
-            val showFullScreenInstaller = !isInstalledState && !hasSkippedInstaller &&
-                !ai.intelli.data.preferences.AuthPreferences.currentRemoteMode
+            // After the first setup, the install screen again only for someone who has nothing installed and didn't pick
+            // something else in the setup (skip, a server, a PC). Remote mode runs everything on the server: nothing to
+            // install on the phone.
+            val showFullScreenInstaller = setupDone && !isInstalledState && !hasSkippedInstaller &&
+                !ai.intelli.data.preferences.AuthPreferences.currentRemoteMode && ai.intelli.ui.onboarding.FirstSetup.linux == null
+            // the welcome page's "newer version" card opened the update dialog
+            var setupUpdateOpen by remember { mutableStateOf(false) }
 
+            // TalkBack on: small buttons get a 48dp touch target (LocalTalkBackOn; nothing changes while it's off)
+            val talkBackOnRoot = ai.intelli.ui.components.rememberTalkBackOn()
             // chat messages divide the app text size out again (Settings → Appearance; see AppFontScale)
-            androidx.compose.runtime.CompositionLocalProvider(ai.intelli.theme.LocalAppFontScale provides appFontScale) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                ai.intelli.theme.LocalAppFontScale provides appFontScale,
+                ai.intelli.ui.components.LocalTalkBackOn provides talkBackOnRoot
+            ) {
             GeminiTheme(darkTheme = useDarkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    if (showPermissionsDialog) {
+                    // The first setup, then the app: when the setup's last button is pressed it shrinks away as the app
+                    // grows in (a single screen, nothing on top of it)
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = setupDone,
+                        transitionSpec = {
+                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(420, delayMillis = 140)) +
+                                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(520, delayMillis = 100, easing = ai.intelli.ui.onboarding.EnterEasing), initialScale = 1.06f)) togetherWith
+                                (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(260)) +
+                                    androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(300, easing = ai.intelli.ui.onboarding.ExitEasing), targetScale = 0.92f))
+                        },
+                        label = "setupToApp"
+                    ) { appReady ->
+                    if (!appReady) {
+                        ai.intelli.ui.onboarding.OnboardingHost(
+                            viewModel = chatViewModel,
+                            updateInfo = pendingUpdateInfo,
+                            onOpenUpdate = { setupUpdateOpen = true },
+                            onFinished = { linux ->
+                                // what the setup did: notifications allowed, Linux installed (or another choice made)
+                                showPermissionsDialog = !ai.intelli.ui.components.PermissionUtils.hasNotificationPermission(context)
+                                isInstalledState = ai.intelli.data.local.LocalEnvironmentManager.isInstalled(context)
+                                hasSkippedInstaller = true
+                                when (linux) {
+                                    ai.intelli.ui.onboarding.FirstSetup.Linux.SERVER -> chatViewModel.requestSettingsSection("SERVERS")
+                                    ai.intelli.ui.onboarding.FirstSetup.Linux.PC -> chatViewModel.requestSettingsSection("CONNECT_PC")
+                                    else -> Unit
+                                }
+                            }
+                        )
+                        // a newer app version during the setup: from the welcome page's card, or at once when it is critical
+                        pendingUpdateInfo?.takeIf { setupUpdateOpen || it.isCritical }?.let { updateInfo ->
+                            ai.intelli.ui.updater.AppUpdateDialog(
+                                updateInfo = updateInfo,
+                                onDismiss = {
+                                    setupUpdateOpen = false
+                                    pendingUpdateInfo = null
+                                }
+                            )
+                        }
+                    } else if (showPermissionsDialog) {
                         ai.intelli.ui.components.AppPermissionsDialog(
                             onDismissOrCompleted = {
                                 showPermissionsDialog = false
@@ -438,25 +522,26 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else if (showFullScreenInstaller) {
-                        BackHandler {
-                            hasSkippedInstaller = true
-                        }
-                        ai.intelli.ui.settings.FullScreenLocalToolsInstaller(
+                        ai.intelli.ui.onboarding.LinuxInstallScreen(
                             authPreferences = chatViewModel.authPreferences,
-                            onSkip = { hasSkippedInstaller = true },
-                            onComplete = {
-                                isInstalledState = true
+                            onFinished = { linux ->
+                                isInstalledState = ai.intelli.data.local.LocalEnvironmentManager.isInstalled(context)
                                 hasSkippedInstaller = true
-                                // before the first agent choice the server waits (the choice dialog starts it)
-                                if (ai.intelli.data.local.LocalServerManager.hasServerScript(context) &&
+                                ai.intelli.ui.onboarding.FirstSetup.setLinux(linux)
+                                when (linux) {
+                                    ai.intelli.ui.onboarding.FirstSetup.Linux.SERVER -> chatViewModel.requestSettingsSection("SERVERS")
+                                    ai.intelli.ui.onboarding.FirstSetup.Linux.PC -> chatViewModel.requestSettingsSection("CONNECT_PC")
+                                    else -> Unit
+                                }
+                                // installed now: the server starts (the agents were chosen before)
+                                if (isInstalledState && ai.intelli.data.local.LocalServerManager.hasServerScript(context) &&
                                     ai.intelli.data.agent.AgentPreferences.hasChosenSync(context)
                                 ) {
-                                    ai.intelli.data.local.LocalServerManager.startServer(
-                                        context,
-                                        forceRestart = false
-                                    )
+                                    ai.intelli.data.local.LocalServerManager.startServer(context, forceRestart = false)
                                 }
-                            }
+                            },
+                            // Back: not now (asked again at the next start)
+                            onLater = { hasSkippedInstaller = true }
                         )
                     } else {
                         BackHandler(enabled = currentViewMode != AppViewMode.CHAT && currentViewMode != AppViewMode.BROWSER) {
@@ -492,8 +577,12 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        // TalkBack only: without it the native views stay as they are (no extra work when the overview opens)
+                        val talkBackOn = ai.intelli.ui.components.LocalTalkBackOn.current
                         CompositionLocalProvider(
-                            ai.intelli.ui.components.LocalAppFocusCoordinator provides focusCoordinator
+                            ai.intelli.ui.components.LocalAppFocusCoordinator provides focusCoordinator,
+                            // the page overview covers the pages: their native views (terminal, editor, WebView) leave TalkBack too
+                            ai.intelli.ui.components.LocalCoveredForTalkBack provides (showPageOverview && talkBackOn)
                         ) {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 // Persistent Chat Screen (Never destroyed on toggle)
@@ -507,8 +596,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.CHAT, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.CHAT)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.CHAT && !showPageOverview)
                                 ) {
                                     ChatScreen(
                                         viewModel = chatViewModel,
@@ -547,8 +636,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.IDE, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.IDE)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.IDE && !showPageOverview)
                                 ) {
                                     IdeScreen(
                                         viewModel = chatViewModel,
@@ -582,8 +671,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.TERMINAL, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.TERMINAL)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.TERMINAL && !showPageOverview)
                                 ) {
                                     if (currentViewMode == AppViewMode.TERMINAL || (hasEverOpenedTerminal && terminalSessions.isNotEmpty())) {
                                         ai.intelli.ui.components.LocalTerminalContent(
@@ -613,8 +702,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.BROWSER, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.BROWSER)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.BROWSER && !showPageOverview)
                                 ) {
                                     if (currentViewMode == AppViewMode.BROWSER || hasBrowserTabs) {
                                         BrowserScreen(
@@ -638,8 +727,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.NOTES, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.NOTES)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.NOTES && !showPageOverview)
                                 ) {
                                     ai.intelli.ui.notes.NotesScreen(
                                         isVisible = currentViewMode == AppViewMode.NOTES,
@@ -663,8 +752,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.FILES, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.FILES)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.FILES && !showPageOverview)
                                 ) {
                                     if (hasEverOpenedFiles) {
                                         ai.intelli.ui.files.FileExplorer(
@@ -721,8 +810,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.RUN, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.RUN)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.RUN && !showPageOverview)
                                 ) {
                                     if (hasEverOpenedRun) {
                                         ai.intelli.ui.run.RunScreen(
@@ -808,7 +897,7 @@ class MainActivity : ComponentActivity() {
                                             translationX = if (isVisible) 0f else 20000f
                                         }
                                         .pageSnapshotSource(AppViewMode.NETWORK, pageOverviewInUse)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.NETWORK)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.NETWORK && !showPageOverview)
                                 ) {
                                     if (hasEverOpenedNetwork) {
                                         ai.intelli.ui.netcap.NetworkScreen(
@@ -827,10 +916,52 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
+                                // Teams (docs/teams): composed once opened, then kept; a member strip or the pet can ask for it
+                                var hasEverOpenedTeams by remember { mutableStateOf(false) }
+                                if (currentViewMode == AppViewMode.TEAMS) hasEverOpenedTeams = true
+                                val teamsWanted by ai.intelli.ui.teams.TeamsNav.pageWanted.collectAsState()
+                                LaunchedEffect(teamsWanted) {
+                                    if (teamsWanted) {
+                                        if (currentViewMode != AppViewMode.TEAMS) {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.TEAMS
+                                        }
+                                        ai.intelli.ui.teams.TeamsNav.pageShown()
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val isVisible = currentViewMode == AppViewMode.TEAMS
+                                            alpha = if (isVisible) 1f else 0f
+                                            translationX = if (isVisible) 0f else 20000f
+                                        }
+                                        .pageSnapshotSource(AppViewMode.TEAMS, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.TEAMS && !showPageOverview)
+                                ) {
+                                    if (hasEverOpenedTeams) {
+                                        ai.intelli.ui.teams.TeamsScreen(
+                                            vm = chatViewModel,
+                                            isVisible = currentViewMode == AppViewMode.TEAMS,
+                                            onClose = {
+                                                currentViewMode =
+                                                    if (previousViewMode == AppViewMode.TEAMS) AppViewMode.CHAT else previousViewMode
+                                            },
+                                            onShowChat = {
+                                                ai.intelli.ui.teams.TeamsNav.closeMainChat()
+                                                previousViewMode = currentViewMode
+                                                currentViewMode = AppViewMode.CHAT
+                                            }
+                                        )
+                                    }
+                                }
+
                                 // Private Space (passwords, keys, private notes): composed only while it is the page shown, so nothing of
                                 // it exists off screen, and never pictured for the page overview (PageSnapshots skips it)
                                 if (currentViewMode == AppViewMode.PRIVATE_SPACE) {
-                                    Box(modifier = Modifier.fillMaxSize()) {
+                                    // under the page overview: out of TalkBack's and the keyboard's reach
+                                    Box(modifier = Modifier.fillMaxSize().hiddenWhileOffscreen(!showPageOverview)) {
                                         ai.intelli.ui.privatespace.PrivateSpaceScreen(
                                             onClose = {
                                                 currentViewMode =
@@ -911,6 +1042,7 @@ class MainActivity : ComponentActivity() {
                                         "run" -> AppViewMode.RUN
                                         "private" -> AppViewMode.PRIVATE_SPACE
                                         "network" -> AppViewMode.NETWORK
+                                        "teams" -> AppViewMode.TEAMS
                                         else -> null
                                     }
                                     when {
@@ -950,9 +1082,18 @@ class MainActivity : ComponentActivity() {
                                     scale = floatingSwitcherScale,
                                     tapOpensOverview = switcherTapOpensOverview,
                                     onOpenOverview = togglePageOverview,
+                                    positionLocked = switcherLocked,
+                                    onPositionLockedChange = { locked ->
+                                        lifecycleScope.launch { switcherPrefs.saveFloatingSwitcherLocked(locked) }
+                                    },
+                                    edgeHandleStyle = switcherEdgeHandle,
+                                    edgeHandleScale = switcherEdgeHandleScale,
+                                    showLockButtonInPanel = switcherShowLockButton,
+                                    longPressLockEnabled = switcherLongPressLock,
+                                    longPressLockMs = switcherLongPressLockMs,
                                     // the chat stays composed (moved off-screen) under other screens: use it only when shown
                                     bottomAreaTopPx = {
-                                        if (currentViewMode == AppViewMode.CHAT) chatBottomAreaTop.value else null
+                                        if (currentViewMode == AppViewMode.CHAT && switcherKeepAboveInput) chatBottomAreaTop.value else null
                                     },
                                     onNavigateToChat = {
                                         previousViewMode = currentViewMode
@@ -987,6 +1128,10 @@ class MainActivity : ComponentActivity() {
                                         previousViewMode = currentViewMode
                                         currentViewMode = AppViewMode.NETWORK
                                     },
+                                    onNavigateToTeams = {
+                                        previousViewMode = currentViewMode
+                                        currentViewMode = AppViewMode.TEAMS
+                                    },
                                     onNavigateBack = switcherNavigateBack,
                                     onPositionSaved = { x, y ->
                                         chatViewModel.saveFloatingSwitcherPosition(x, y)
@@ -1007,8 +1152,14 @@ class MainActivity : ComponentActivity() {
                                         scale = overviewPillScale,
                                         tapOpensOverview = true,
                                         onOpenOverview = togglePageOverview,
+                                        positionLocked = switcherLocked,
+                                        onPositionLockedChange = { locked ->
+                                            lifecycleScope.launch { switcherPrefs.saveFloatingSwitcherLocked(locked) }
+                                        },
+                                        longPressLockEnabled = switcherLongPressLock,
+                                        longPressLockMs = switcherLongPressLockMs,
                                         bottomAreaTopPx = {
-                                            if (currentViewMode == AppViewMode.CHAT) chatBottomAreaTop.value else null
+                                            if (currentViewMode == AppViewMode.CHAT && switcherKeepAboveInput) chatBottomAreaTop.value else null
                                         },
                                         // it never opens the icon panel
                                         onNavigateToChat = {},
@@ -1081,6 +1232,8 @@ class MainActivity : ComponentActivity() {
 
                                 // questions only the user may answer (Jarvis' looser approval modes, the AI reply language…)
                                 ai.intelli.ui.components.UserConfirmHost()
+                                // "Add to home screen" anywhere: the icon dialog first (Settings, chats, browser, mini apps)
+                                ai.intelli.ui.homescreen.ShortcutIconHost(fallback = true)
 
                                 // Real-time floating live diagnostics overlay (JVM Threads, OkHttp queues, connections, lag)
                                 if (isFloatingDiagnosticsEnabled) {
@@ -1089,6 +1242,11 @@ class MainActivity : ComponentActivity() {
                                             chatViewModel.setFloatingDiagnosticsEnabled(false)
                                         }
                                     )
+                                }
+
+                                // Developer options → CPU & processes (nothing at all while it is off)
+                                if (ai.intelli.data.debug.PerfMeter.enabled) {
+                                    ai.intelli.ui.components.PerfMeterOverlay()
                                 }
 
                                 // Floating Network Inspector Bubble (In-app draggable bubble across all screens)
@@ -1109,6 +1267,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
 
+                                // another chat needs you or has finished: a small banner at the top
+                                ai.intelli.ui.attention.AttentionBanner()
+
                                 // Global Network Inspector Dialog
                                 if (showNetworkInspectorDialog) {
                                     ai.intelli.ui.components.NetworkInspectorDialog(
@@ -1116,41 +1277,109 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                // Centralized In-App Update Dialog
-                                pendingUpdateInfo?.let { updateInfo ->
-                                    ai.intelli.ui.updater.AppUpdateDialog(
-                                        updateInfo = updateInfo,
-                                        onDismiss = { pendingUpdateInfo = null }
-                                    )
+                                // The start-up notices, one at a time, a moment apart, never over another dialog (and never during
+                                // the first setup, which is on screen instead): the app's update, beta updates turned off, the
+                                // settings file rebuilt, the community language's update, then the ones for people who used the
+                                // app before the setup existed: the security review and the Terminal icon. When none is open or
+                                // waiting the app is "quiet" (StartupGate): the agy update question and the menu tip wait for that.
+                                val noticeScope = rememberCoroutineScope()
+                                val prefsForNotices = chatViewModel.authPreferences
+                                val securityReviewDone by prefsForNotices.hasCompletedSecurityReview.collectAsState(initial = true)
+                                val launcherQuestionDone by prefsForNotices.hasSeenTerminalLauncherOnboarding.collectAsState(initial = true)
+                                val gemmyIntroDone by prefsForNotices.hasSeenGemmyIntro.collectAsState(initial = true)
+                                // "Meet Gemmy" isn't asked after the setup any more (new users pick it on the setup's "Make it
+                                // yours" page). Someone from before who never answered it never saw Gemmy: it is marked as
+                                // answered with Gemmy off, so Settings → Pets' switch works for them (the pet needs both).
+                                LaunchedEffect(setupDone, gemmyIntroDone) {
+                                    if (setupDone && !gemmyIntroDone) {
+                                        prefsForNotices.setGemmyEnabled(false)
+                                        prefsForNotices.setHasSeenGemmyIntro(true)
+                                    }
                                 }
-
-                                // Beta updates turned off by this stable version (once, after the app's update dialog)
-                                if (showBetaOffNotice && appUpdateCheckDone && pendingUpdateInfo == null) {
-                                    ai.intelli.ui.updater.BetaOffNoticeDialog(onDismiss = {
+                                // answered now (their saved flag follows a moment later)
+                                var answeredNotices by remember { mutableStateOf(emptySet<String>()) }
+                                val otherDialogOpen = showNetworkInspectorDialog || showSwitcherToolsInstall || incomingFiles != null
+                                val dueNotice: String? = when {
+                                    !appUpdateCheckDone -> null
+                                    pendingUpdateInfo != null -> "update"
+                                    showBetaOffNotice -> "beta_off"
+                                    settingsResetNotice -> "settings_reset"
+                                    languageUpdateOffer != null -> "language"
+                                    !securityReviewDone && "security" !in answeredNotices -> "security"
+                                    !launcherQuestionDone && "terminal_icon" !in answeredNotices -> "terminal_icon"
+                                    else -> null
+                                }
+                                var shownNotice by remember { mutableStateOf<String?>(null) }
+                                LaunchedEffect(dueNotice, otherDialogOpen) {
+                                    if (dueNotice == null || otherDialogOpen) {
+                                        shownNotice = null
+                                        return@LaunchedEffect
+                                    }
+                                    if (shownNotice != dueNotice) {
+                                        // a calm moment first (and after the one before closed: not the same dialog coming back)
+                                        shownNotice = null
+                                        kotlinx.coroutines.delay(if (dueNotice == "update") 300 else 700)
+                                        shownNotice = dueNotice
+                                    }
+                                }
+                                SideEffect {
+                                    ai.intelli.ui.onboarding.StartupGate.set(appUpdateCheckDone && dueNotice == null && shownNotice == null && !otherDialogOpen)
+                                }
+                                when (shownNotice) {
+                                    "update" -> pendingUpdateInfo?.let { updateInfo ->
+                                        ai.intelli.ui.updater.AppUpdateDialog(
+                                            updateInfo = updateInfo,
+                                            onDismiss = { pendingUpdateInfo = null }
+                                        )
+                                    }
+                                    // beta updates turned off by this stable version (once)
+                                    "beta_off" -> ai.intelli.ui.updater.BetaOffNoticeDialog(onDismiss = {
                                         ai.intelli.data.updater.BetaUpdates.offNoticeShown(this@MainActivity)
                                         showBetaOffNotice = false
                                     })
-                                }
-
-                                // A newer version of the community language on screen (never together with the app's)
-                                if (languageUpdateTurn && pendingUpdateInfo == null && !showBetaOffNotice) languageUpdateOffer?.let { offer ->
-                                    ai.intelli.ui.updater.LanguageUpdateDialog(
-                                        offer = offer,
-                                        onNotNow = { ai.intelli.i18n.LanguageUpdateCheck.notNow(this@MainActivity) },
-                                        onDone = { ai.intelli.i18n.LanguageUpdateCheck.clear() }
+                                    // the settings file was damaged and rebuilt (once)
+                                    "settings_reset" -> ai.intelli.ui.components.SettingsResetNoticeDialog(onDismiss = {
+                                        prefsForNotices.dismissSettingsResetNotice()
+                                    })
+                                    // a newer version of the community language on screen
+                                    "language" -> languageUpdateOffer?.let { offer ->
+                                        ai.intelli.ui.updater.LanguageUpdateDialog(
+                                            offer = offer,
+                                            onNotNow = { ai.intelli.i18n.LanguageUpdateCheck.notNow(this@MainActivity) },
+                                            onDone = { ai.intelli.i18n.LanguageUpdateCheck.clear() }
+                                        )
+                                    }
+                                    "security" -> ai.intelli.ui.onboarding.SecurityReviewDialog(
+                                        onComplete = {
+                                            answeredNotices = answeredNotices + "security"
+                                            noticeScope.launch { prefsForNotices.setHasCompletedSecurityReview(true) }
+                                        }
                                     )
+                                    // the separate Terminal icon became opt-in: asked again once, "hidden" preselected
+                                    "terminal_icon" -> ai.intelli.ui.onboarding.TerminalLauncherOnboardingDialog(
+                                        initialEnabled = remember { ai.intelli.data.preferences.TerminalLauncherManager.isLauncherEnabled(this@MainActivity) },
+                                        initialStyle = remember { ai.intelli.data.preferences.TerminalLauncherManager.getLauncherStyle(this@MainActivity) },
+                                        onConfirm = { enabled, style ->
+                                            answeredNotices = answeredNotices + "terminal_icon"
+                                            noticeScope.launch {
+                                                prefsForNotices.setTerminalLauncherEnabled(enabled)
+                                                prefsForNotices.setTerminalLauncherStyle(style)
+                                                prefsForNotices.setHasSeenTerminalLauncherOnboarding(true)
+                                                ai.intelli.data.preferences.TerminalLauncherManager.applyLauncherSetting(this@MainActivity, enabled, style)
+                                            }
+                                        },
+                                        onDismiss = {
+                                            answeredNotices = answeredNotices + "terminal_icon"
+                                            noticeScope.launch { prefsForNotices.setHasSeenTerminalLauncherOnboarding(true) }
+                                        }
+                                    )
+                                    else -> Unit
                                 }
-
-                                // Themes with a wallpaper are new: told once, the last of the start-up notices, only when no other
-                                // dialog is open (it waits a moment, then shows the wallpaper themes of the side on screen)
-                                ai.intelli.ui.settings.WallpaperThemesIntro(
-                                    free = appUpdateCheckDone && pendingUpdateInfo == null && !showBetaOffNotice &&
-                                        languageUpdateOffer == null && !showNetworkInspectorDialog && !showSwitcherToolsInstall &&
-                                        incomingFiles == null
-                                )
                             }
                         }
                     }
+                    }
+                    ai.intelli.ui.vscreen.VScreenOverlay()
                 }
             }
             }
@@ -1179,10 +1408,10 @@ class MainActivity : ComponentActivity() {
             recreate()
             return
         }
-        if (ai.intelli.ui.components.PermissionUtils.hasNotificationPermission(this)) {
-            ai.intelli.data.service.IntelliService.start(this, fromForeground = true)
-            ai.intelli.data.local.LocalServerManager.autoStartOnAppLaunch(this)
-        }
+        ai.intelli.data.service.IntelliService.startForChatScreen(this)
+        // the chroot's DNS: a network switch the callback missed while Intelli was in the background (no root call when unchanged)
+        val chroot = ai.intelli.data.local.chroot.ChrootManager
+        if (chroot.isActiveNow()) chroot.scope.launch { chroot.refreshDns(applicationContext) }
     }
 
     override fun onNewIntent(intent: Intent) {

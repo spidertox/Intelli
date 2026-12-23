@@ -16,11 +16,14 @@ import ai.intelli.domain.model.ChatAttachment
 import ai.intelli.domain.model.Conversation
 import ai.intelli.domain.model.MessageRole
 import ai.intelli.domain.model.ModelQuota
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -32,6 +35,7 @@ import kotlinx.serialization.encodeToString
 import android.util.Log
 import org.json.JSONObject
 import java.util.UUID
+import ai.intelli.data.agent.queue.QueueDelivery
 import ai.intelli.data.agent.AgentChatBackend
 import ai.intelli.domain.model.AgentKind
 import ai.intelli.data.agent.ChatSessionStore
@@ -398,7 +402,90 @@ class AgyChatBackend(
         _agyLoginIssue.value = null
     }
 
+    @Volatile
+    private var lastShownVerificationKey: String? = null
+
+    private fun maybeShowLiveVerificationDialog(
+        conversationId: String,
+        update: exa.language_server_pb.AgentStateUpdate,
+        historyChunk: Boolean,
+        isLiveActive: Boolean
+    ) {
+        val allowShow = if (historyChunk) _optimisticSend.value?.conversationId == conversationId else isLiveActive
+        if (!allowShow && !historyChunk) return
+        val err = findLatestValidationError(update) ?: return
+        val key = err.error_id.ifBlank { "$conversationId:${err.full_error.hashCode()}" }
+        if (!allowShow) {
+            lastShownVerificationKey = key
+            return
+        }
+        if (key == lastShownVerificationKey) return
+        val issue = parseValidationRequiredIssue(err.full_error) ?: return
+        lastShownVerificationKey = key
+        _agyLoginIssue.value = issue
+    }
+
+    private fun findLatestValidationError(update: exa.language_server_pb.AgentStateUpdate): exa.language_server_pb.CortexErrorDetails? {
+        val traj = update.main_trajectory_update ?: return null
+        val lastErr = traj.last_step_error
+        if (lastErr != null && lastErr.full_error.contains("VALIDATION_REQUIRED")) return lastErr
+        val steps = traj.steps_update?.steps ?: return null
+        for (i in steps.lastIndex downTo 0) {
+            val st = steps[i]
+            val err = st.error_message?.error ?: st.error ?: continue
+            if (err.full_error.isEmpty()) continue
+            return if (err.full_error.contains("VALIDATION_REQUIRED")) err else null
+        }
+        return null
+    }
+
+    private fun parseValidationRequiredIssue(fullError: String): AgyLoginIssue? {
+        val valIdx = fullError.indexOf("VALIDATION_REQUIRED")
+        if (valIdx < 0) return null
+        val errKeyIdx = fullError.lastIndexOf("\"error\"", valIdx)
+        if (errKeyIdx < 0) return null
+        val jsonStart = fullError.lastIndexOf('{', errKeyIdx)
+        if (jsonStart < 0) return null
+        return try {
+            val root = org.json.JSONTokener(fullError.substring(jsonStart)).nextValue() as? org.json.JSONObject ?: return null
+            val errorObj = root.optJSONObject("error") ?: return null
+            val details = errorObj.optJSONArray("details") ?: return null
+            var validationUrl: String? = null
+            var validationMsg: String? = null
+            var helpUrl: String? = null
+            for (i in 0 until details.length()) {
+                val item = details.optJSONObject(i) ?: continue
+                if (item.optString("reason") == "VALIDATION_REQUIRED") {
+                    val meta = item.optJSONObject("metadata")
+                    validationUrl = meta?.optString("validation_url")?.takeIf { it.startsWith("https://") }
+                    validationMsg = meta?.optString("validation_error_message")?.takeIf { it.isNotBlank() }
+                    if (validationUrl != null) break
+                }
+                if (helpUrl == null) {
+                    val links = item.optJSONArray("links") ?: continue
+                    for (j in 0 until links.length()) {
+                        val url = links.optJSONObject(j)?.optString("url") ?: continue
+                        if (url.startsWith("https://accounts.google.com/")) {
+                            helpUrl = url
+                            break
+                        }
+                    }
+                }
+            }
+            val url = validationUrl ?: helpUrl ?: return null
+            val msg = validationMsg
+                ?: errorObj.optString("message").takeIf { it.isNotBlank() }
+                ?: L.agent.agyChatBackend.yourAccountNeedsVerificationBeforeYou
+            AgyLoginIssue(message = msg, verificationUrl = url)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private var loginJob: Job? = null
     private var loginPollJob: Job? = null
+    private var authCheckJob: Job? = null
+    private var refreshQuotasJob: Job? = null
     private var lastAuthCheckTimeMs = 0L
 
     fun onDrawerOpened() {
@@ -415,17 +502,32 @@ class AgyChatBackend(
         }
     }
 
-    fun cancelAgyLogin() {
+    private fun stopLoginAttempt() {
+        loginJob?.cancel()
+        loginJob = null
         loginPollJob?.cancel()
         loginPollJob = null
-        _isAuthBusy.value = false
         _pendingLoginUrl.value = null
+    }
+
+    fun cancelAgyLogin() {
+        stopLoginAttempt()
+        _isAuthBusy.value = false
         checkAgyAuthStatus(userInitiated = false)
     }
 
     /** [accountChanged]: the agy login was swapped; quotas and models are reloaded for the new account. */
-    fun checkAgyAuthStatus(userInitiated: Boolean = false, accountChanged: Boolean = false) {
-        backendScope.launch {
+    fun checkAgyAuthStatus(
+        userInitiated: Boolean = false,
+        accountChanged: Boolean = false,
+        forceQuotaRefresh: Boolean = false
+    ) {
+        if (accountChanged) {
+            quotaAfterRunJob?.cancel()
+            refreshQuotasJob?.cancel()
+        }
+        authCheckJob?.cancel()
+        authCheckJob = backendScope.launch {
             val emailBefore = _agyAuthInfo.value.email.takeIf { _agyAuthInfo.value.isLoggedIn }
             // "Checking sign-in…" only while the sign-in state is unknown (or the user asked). A background re-check of
             // a confirmed sign-in stays silent: the status only changes if the answer differs (signed out).
@@ -463,6 +565,8 @@ class AgyChatBackend(
 
             if (res.isSuccess) {
                 val info = res.getOrThrow()
+                val emailSwitched = info.isLoggedIn && info.email.isNotBlank() &&
+                    !info.email.equals(emailBefore, ignoreCase = true)
                 _agyAuthInfo.value = info
                 agyBridgeService.updateAuthState(isAuth = info.isLoggedIn, isChecking = false)
                 if (info.isLoggedIn) {
@@ -470,14 +574,22 @@ class AgyChatBackend(
                     _isAuthBusy.value = false
                     _pendingLoginUrl.value = null
                     loginPollJob?.cancel()
+                    if (emailSwitched || (accountChanged && emailBefore == null)) {
+                        quotaAfterRunJob?.cancel()
+                        resetQuotaState()
+                    }
                     if (userInitiated) {
                         _authFeedbackMessage.tryEmit("Signed in as ${info.displayName.ifBlank { info.email }}")
-                    } else if (accountChanged && info.email.isNotBlank() && !info.email.equals(emailBefore, ignoreCase = true)) {
+                    } else if (accountChanged && emailSwitched) {
                         _authFeedbackMessage.tryEmit("Antigravity now uses ${info.email}")
                     }
-                    refreshQuotas(force = accountChanged)
-                } else if (userInitiated) {
-                    _authFeedbackMessage.tryEmit("Not signed in.")
+                    refreshQuotas(force = accountChanged || emailSwitched || forceQuotaRefresh)
+                } else {
+                    quotaAfterRunJob?.cancel()
+                    resetQuotaState()
+                    if (userInitiated) {
+                        _authFeedbackMessage.tryEmit("Not signed in.")
+                    }
                 }
             } else {
                 _agyAuthInfo.value = _agyAuthInfo.value.copy(
@@ -536,11 +648,12 @@ class AgyChatBackend(
             _authFeedbackMessage.tryEmit("Cannot sign in: no internet connection.")
             return
         }
+        stopLoginAttempt()
+        authCheckJob?.cancel()
         _isAuthBusy.value = true
         agyBridgeService.updateAuthChecking(true)
-        loginPollJob?.cancel()
 
-        backendScope.launch {
+        loginJob = backendScope.launch {
             val hubUrl = AuthPreferences.currentHubUrl
 
             // Pre-check: if user is already authenticated, finish immediately!
@@ -558,43 +671,39 @@ class AgyChatBackend(
 
             _authFeedbackMessage.tryEmit("Initiating sign-in with Antigravity...")
 
-            // 1. Poll for successful auth completion concurrently every 800ms
             startLoginPoll(hubUrl)
 
-            // 2. Kick off login RPC on daemon (Login RPC opens browser / triggers auth flow)
-            launch {
-                try {
-                    val authResult = agyHubClient.login(hubUrl).getOrNull()
-                    if (authResult != null && !authResult.has_valid_auth) {
-                        val verificationUrl = authResult.ineligible?.verification_url?.takeIf { it.isNotBlank() }
-                            ?: authResult.verification_required?.verification_url?.takeIf { it.isNotBlank() }
-                        // Google sign-in worked but agy refused the account (e.g. "not eligible: must be 18 or
-                        // older", often with no link): say why instead of polling on until "not signed in".
-                        // (agy 1.5.20 dropped the reason / message fields of ineligible, general_error and
-                        // tos_violation: ui_message is where it says why)
-                        val reason = authResult.ui_message.takeIf { it.isNotBlank() }
-                        if (verificationUrl != null || reason != null) {
-                            loginPollJob?.cancel()
-                            _isAuthBusy.value = false
-                            _pendingLoginUrl.value = null
-                            agyBridgeService.updateAuthChecking(false)
-                            _agyLoginIssue.value = AgyLoginIssue(
-                                message = reason ?: L.agent.agyChatBackend.yourAccountNeedsVerificationBeforeYou,
-                                verificationUrl = verificationUrl
-                            )
-                        }
+            try {
+                // Login supplies the browser URL through the bridge and waits for sign-in to finish.
+                val authResult = agyHubClient.login(hubUrl).getOrNull()
+                currentCoroutineContext().ensureActive()
+                if (authResult != null && !authResult.has_valid_auth) {
+                    val verificationUrl = authResult.ineligible?.verification_url?.takeIf { it.isNotBlank() }
+                        ?: authResult.verification_required?.verification_url?.takeIf { it.isNotBlank() }
+                    val reason = authResult.ui_message.takeIf { it.isNotBlank() }
+                    if (verificationUrl != null || reason != null) {
+                        loginPollJob?.cancel()
+                        _isAuthBusy.value = false
+                        _pendingLoginUrl.value = null
+                        agyBridgeService.updateAuthChecking(false)
+                        _agyLoginIssue.value = AgyLoginIssue(
+                            message = reason ?: L.agent.agyChatBackend.yourAccountNeedsVerificationBeforeYou,
+                            verificationUrl = verificationUrl
+                        )
                     }
-                } catch (e: Exception) {
-                    android.util.Log.d("ChatViewModel", "Hub login RPC finished/interrupted: ${e.message}")
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.d("ChatViewModel", "Hub login RPC finished/interrupted: ${e.message}")
             }
         }
     }
 
     fun logoutFromAgyHub() {
         if (_isAuthBusy.value) return
+        stopLoginAttempt()
         _isAuthBusy.value = true
-        loginPollJob?.cancel()
 
         backendScope.launch {
             val hubUrl = AuthPreferences.currentHubUrl
@@ -662,6 +771,7 @@ class AgyChatBackend(
     // (the hub web UI does the same), so the Send button turns into Stop at once.
     private data class OptimisticSend(val conversationId: String, val tag: String)
     private val _optimisticSend = MutableStateFlow<OptimisticSend?>(null)
+    internal fun hasPendingSend(id: String) = _optimisticSend.value?.conversationId == id
     private var optimisticTimeoutJob: Job? = null
 
     val isCurrentChatActivelyRunning: StateFlow<Boolean> = combine(
@@ -788,7 +898,7 @@ class AgyChatBackend(
         }
 
         backendScope.launch {
-            agyBridgeService.loginUrlEvents.collect { url ->
+            agyBridgeService.loginUrlEvents.distinctUntilChanged().collect { url ->
                 if (url.isNotBlank()) {
                     _pendingLoginUrl.value = url
                     // a sign-in has started (even one the server started): show "Signing in…" until it finishes
@@ -1191,10 +1301,7 @@ class AgyChatBackend(
             if (conv != null && isExistingConv && (!isStreamActive || _isServerOnline.value != true)) {
                 startPersistentStream(conv.id)
             }
-            refreshQuotas()
-            if (!_agyAuthInfo.value.isLoggedIn || _agyAuthInfo.value.status == ai.intelli.data.remote.AgyHubClient.AgyAuthStatus.CHECKING) {
-                checkAgyAuthStatus(userInitiated = false)
-            }
+            checkAgyAuthStatus(userInitiated = false, forceQuotaRefresh = true)
             ai.intelli.data.daemon.IdeDaemonManager.checkHealthAndReconnect(isSilent = true)
         }
     }
@@ -1263,6 +1370,7 @@ class AgyChatBackend(
             workspaceUri = if (cloudProject != null) "" else defaultWorkspaceUri,
             cloudProjectId = cloudProject
         )
+        store.newChatDraftId.value = newConv.id
         _currentConversation.value = newConv
         resetEngineNow(newConv.id)
         ai.intelli.ui.components.ToolCallExpansionCache.setChat(newConv.id)
@@ -1550,6 +1658,12 @@ class AgyChatBackend(
                                         // (or idle with the sent message already there: it ran while this chat was not open)
                                         else if (c.sawRunning || (trajectoryEngine.fullyIdle && _optimisticSend.value?.conversationId != conversationId)) _compacting.value = null
                                     }
+                                    if (update != null) {
+                                        val isLiveActive = _isStreaming.value || isPromptInFlight ||
+                                            _optimisticSend.value?.conversationId == conversationId ||
+                                            _streamRun.value?.let { it.conversationId == conversationId && it.loopRunning } == true
+                                        maybeShowLiveVerificationDialog(conversationId, update, historyChunk, isLiveActive)
+                                    }
 
 
                                     withContext(Dispatchers.Main) {
@@ -1562,7 +1676,15 @@ class AgyChatBackend(
                                         val isRunning = trajectoryEngine.isRunning
                                         val isWaiting = trajectoryEngine.isWaitingInteraction
                                         _isStreaming.value = isRunning && !isWaiting
+                                        val previous = _streamRun.value
                                         _streamRun.value = StreamRunState(conversationId, isRunning, trajectoryEngine.fullyIdle)
+                                        if (!isRunning && !isWaiting && trajectoryEngine.fullyIdle &&
+                                            (previous?.let { it.conversationId == conversationId && (!it.fullyIdle || it.loopRunning) } == true ||
+                                                _optimisticSend.value?.let { it.conversationId == conversationId && trajectoryEngine.hasSeenClientTag(it.tag) } == true)
+                                        ) {
+                                            val failed = msgs.lastOrNull()?.content?.contains("<!-- error:") == true
+                                            store.onTurnEnded(kind, conversationId, failed, false)
+                                        }
                                         _optimisticSend.value?.let { o ->
                                             // the sent message started (loop running) or already finished (its step is there)
                                             if (o.conversationId == conversationId && (isRunning || trajectoryEngine.hasSeenClientTag(o.tag))) {
@@ -1942,12 +2064,15 @@ class AgyChatBackend(
     }
 
 
-    override fun sendMessage(content: String) {
-        trySendMessage(content)
+    override fun sendMessage(content: String, delivery: QueueDelivery?) {
+        trySendMessage(content, delivery)
     }
 
-    override fun trySendMessage(content: String): Boolean {
-        if (content.isBlank() && _attachments.value.isEmpty()) return false
+    override fun trySendMessage(content: String, delivery: QueueDelivery?): Boolean {
+        if (content.isBlank() && (delivery?.message?.attachments ?: _attachments.value).isEmpty()) {
+            delivery?.rejected()
+            return false
+        }
 
         val state = systemConnectionState.value
         if (!state.canSend) {
@@ -1961,18 +2086,22 @@ class AgyChatBackend(
                 else -> L.agent.agyChatBackend.cannotSendMessageRightNow
             }
             android.widget.Toast.makeText(application, reason, android.widget.Toast.LENGTH_SHORT).show()
+            delivery?.rejected()
             return false
         }
 
-        val conv = _currentConversation.value ?: return false
-        val currentAtts = _attachments.value
+        val conv = _currentConversation.value ?: run {
+            delivery?.rejected()
+            return false
+        }
+        val currentAtts = delivery?.message?.attachments ?: _attachments.value
         val finalPrompt = content.trim().ifBlank {
             if (currentAtts.any { it.isAudio }) "Voice note" else if (currentAtts.any { it.isImage }) "Image" else "Attachment"
         }
-        _attachments.value = emptyList()
+        if (delivery == null) _attachments.value = emptyList()
         // an edited message's attachments, maybe still being copied (see revertAndEditLastUserMessage)
-        val keptEdit = keptEditAttachments
-        keptEditAttachments = null
+        val keptEdit = if (delivery == null) keptEditAttachments else null
+        if (delivery == null) keptEditAttachments = null
         var updatedConv = conv
         val isFirstUserMsg = _messages.value.none { it.role == MessageRole.USER }
         val isGenericTitle = updatedConv.title == "New Chat" || updatedConv.title == "Antigravity Chat" || updatedConv.title.isBlank()
@@ -1989,6 +2118,10 @@ class AgyChatBackend(
         // when the agent is done (it was always WHEN_IDLE before, so a message sent while the chat was "idle" with
         // background work vanished until then)
         val queued = isCurrentChatActivelyRunning.value || isCurrentChatBackgroundActive.value
+        if (queued && delivery != null) {
+            delivery.rejected()
+            return false
+        }
         val clientMessageId = UUID.randomUUID().toString()
         val clientTag = ai.intelli.data.remote.services.AgyChatService.clientMsgTag(clientMessageId)
         val updatedList: kotlinx.coroutines.Deferred<List<ChatMessage>>
@@ -2110,6 +2243,7 @@ class AgyChatBackend(
                 mediaItems = mediaList,
                 promptText = if (cloudFailed.isEmpty()) finalPrompt else finalPrompt + "\n\n" + cloudFilesMissingNote(cloudFailed),
                 queued = queued,
+                delivery = delivery,
                 clientMessageId = clientMessageId
             )
         }
@@ -2417,6 +2551,7 @@ class AgyChatBackend(
         promptText: String? = null,
         // queued for after the current work: no reply placeholder, it shows in the queued-messages card
         queued: Boolean = false,
+        delivery: QueueDelivery? = null,
         clientMessageId: String? = null
     ) {
         _bridgeStatusMessage.value = null
@@ -2500,6 +2635,8 @@ class AgyChatBackend(
                     )
                     // already on the hub (e.g. a voice call started it): nothing to start, carry on and send
                     if (startRes.isFailure && !isAlreadyOnHub(startRes.exceptionOrNull()?.message)) {
+                        delivery?.rejected()
+                        store.onTurnEnded(kind, conv.id, true, false)
                         val rawErr = startRes.exceptionOrNull()?.message ?: L.agent.agyChatBackend.failedToStartConversationOnDaemon
                         val err = if (conv.isCloud) AgyCloud.friendlyError(rawErr) else rawErr
                         Log.e("ChatViewModel", "startCascade error: $rawErr")
@@ -2616,6 +2753,8 @@ class AgyChatBackend(
                     }
                 }
 
+                if (sendRes.isSuccess) delivery?.accepted() else delivery?.rejected()
+                if (!queued && sendRes.isFailure) store.onTurnEnded(kind, conv.id, true, false)
                 if (sendRes.isFailure && _compacting.value?.conversationId == conv.id) _compacting.value = null
                 if (sendRes.isSuccess) {
                     isPromptInFlight = false
@@ -2654,6 +2793,8 @@ class AgyChatBackend(
                     }
                 }
             } catch (e: Exception) {
+                delivery?.rejected()
+                if (!queued) store.onTurnEnded(kind, conv.id, true, false)
                 Log.e("ChatViewModel", "sendUserPrompt exception: ${e.message}", e)
                 if (queued) {
                     failQueued(e.message ?: L.agent.agyChatBackend.unknownError)
@@ -2724,19 +2865,6 @@ class AgyChatBackend(
             return
         }
         lastStreamUpdateTime = now
-        // Auto-extract chat title if present
-        if (content.contains("<chat_title>", ignoreCase = true)) {
-            val titleMatch = Regex("<chat_title>([\\s\\S]*?)</chat_title>", RegexOption.IGNORE_CASE).find(content)
-            if (titleMatch != null) {
-                val extractedTitle = titleMatch.groupValues[1].trim().replace("\"", "").replace("'", "")
-                val conv = _currentConversation.value
-                if (conv != null && extractedTitle.isNotBlank() && conv.title != extractedTitle) {
-                    val updated = conv.copy(title = extractedTitle)
-                    _currentConversation.value = updated
-                    _conversations.value = _conversations.value.map { if (it.id == updated.id) updated else it }
-                }
-            }
-        }
 
         val list = _messages.value.toMutableList()
         val index = list.indexOfFirst { it.id == msgId }
@@ -2825,9 +2953,11 @@ class AgyChatBackend(
     }
 
     fun refreshQuotas(force: Boolean = true, showToastFeedback: Boolean = false) {
-        backendScope.launch {
+        refreshQuotasJob?.cancel()
+        val job = backendScope.launch(start = CoroutineStart.LAZY) {
             _isRefreshingModels.value = true
             var failureError: String? = null
+            var cancelled = false
             try {
                 val hubUrl = AuthPreferences.currentHubUrl
                 val modelsDeferred = async { agyHubClient.getAvailableModels(forceRefresh = force, hubUrl = hubUrl) }
@@ -2880,8 +3010,11 @@ class AgyChatBackend(
 
                 if (quotasRes.isSuccess) {
                     applyQuotaSummary(quotasRes.getOrThrow())
-                } else if (failureError == null) {
-                    failureError = quotasRes.exceptionOrNull()?.message
+                } else {
+                    recomputeQuotas()
+                    if (failureError == null) {
+                        failureError = quotasRes.exceptionOrNull()?.message
+                    }
                 }
 
                 val userRes = agyHubClient.getLocalUserInfo(hubUrl)
@@ -2891,12 +3024,17 @@ class AgyChatBackend(
                         _userEmail.value = username
                     }
                 }
+            } catch (e: CancellationException) {
+                cancelled = true
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("GeminiApp", "Error refreshing models & quotas from hub: ${e.message}")
                 failureError = e.message
             } finally {
-                _isRefreshingModels.value = false
-                if (showToastFeedback) {
+                if (refreshQuotasJob === coroutineContext[Job]) {
+                    _isRefreshingModels.value = false
+                }
+                if (showToastFeedback && !cancelled) {
                     withContext(Dispatchers.Main) {
                         if (failureError != null) {
                             val msg = if (failureError.contains("Connect", ignoreCase = true) || failureError.contains("failed to connect", ignoreCase = true)) {
@@ -2912,6 +3050,8 @@ class AgyChatBackend(
                 }
             }
         }
+        refreshQuotasJob = job
+        job.start()
     }
 
     fun approveAndExecuteTerminalTool(

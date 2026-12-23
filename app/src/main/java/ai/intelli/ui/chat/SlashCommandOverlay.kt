@@ -51,6 +51,8 @@ import ai.intelli.theme.QuotaGreen
 import ai.intelli.ui.components.AgyAccent
 import ai.intelli.theme.ClaudeTerracotta
 import ai.intelli.i18n.L
+import ai.intelli.ui.components.LocalTalkBackOn
+import ai.intelli.ui.components.a11yMinTouchTarget
 
 private data class SlashGroup(val title: String, val icon: ImageVector, val color: Color)
 
@@ -129,6 +131,7 @@ private fun SlashRow(item: SlashCommandItem, group: SlashGroup, query: String, r
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp)
+            .a11yMinTouchTarget(LocalTalkBackOn.current)
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 7.dp),

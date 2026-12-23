@@ -141,14 +141,15 @@ fun FullScreenImageDialog(
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
+                        .a11yMinTouchTarget(LocalTalkBackOn.current)
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.15f))
+                        .background(ai.intelli.theme.AppColors.onTerminal(Color.White.copy(alpha = 0.15f)))
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = L.common.close,
-                        tint = Color.White
+                        tint = ai.intelli.theme.AppColors.onTerminal(Color.White)
                     )
                 }
 
@@ -156,7 +157,7 @@ fun FullScreenImageDialog(
 
                 Text(
                     text = title.ifBlank { L.components.fullScreenImage.imageViewer },
-                    color = Color.White,
+                    color = ai.intelli.theme.AppColors.onTerminal(Color.White),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -171,14 +172,15 @@ fun FullScreenImageDialog(
                             offset = Offset.Zero
                         },
                         modifier = Modifier
+                            .a11yMinTouchTarget(LocalTalkBackOn.current)
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.12f))
+                            .background(ai.intelli.theme.AppColors.onTerminal(Color.White.copy(alpha = 0.12f)))
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = L.components.fullScreenImage.resetZoom,
-                            tint = Color.White,
+                            tint = ai.intelli.theme.AppColors.onTerminal(Color.White),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -196,14 +198,15 @@ fun FullScreenImageDialog(
                         )
                     },
                     modifier = Modifier
+                        .a11yMinTouchTarget(LocalTalkBackOn.current)
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.15f))
+                        .background(ai.intelli.theme.AppColors.onTerminal(Color.White.copy(alpha = 0.15f)))
                 ) {
                     Icon(
                         imageVector = Icons.Default.Download,
                         contentDescription = L.common.download,
-                        tint = Color.White,
+                        tint = ai.intelli.theme.AppColors.onTerminal(Color.White),
                         modifier = Modifier.size(18.dp)
                     )
                 }

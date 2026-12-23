@@ -2,6 +2,7 @@ package ai.intelli.data.agent.codex
 
 import android.app.Application
 import android.util.Log
+import ai.intelli.data.agent.queue.QueueDelivery
 import ai.intelli.data.agent.AgentChatBackend
 import ai.intelli.data.agent.ChatSessionStore
 import ai.intelli.data.agent.claude.isBridgeUnreachable
@@ -12,6 +13,7 @@ import ai.intelli.data.agent.opencode.long
 import ai.intelli.data.agent.opencode.o
 import ai.intelli.data.agent.opencode.obj
 import ai.intelli.data.agent.opencode.str
+import ai.intelli.data.remote.McpDeviceId
 import ai.intelli.data.remote.dto.AskQuestionResponseItemDto
 import ai.intelli.domain.model.AgentKind
 import ai.intelli.domain.model.AiModel
@@ -29,8 +31,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
@@ -58,10 +63,19 @@ enum class CodexState(private val labelText: () -> String) {
 
     /** Sending a message cannot work in this state. */
     val isBlocking get() = this == NOT_INSTALLED || this == DISABLED || this == OUTDATED || this == OFFLINE || this == SIGNED_OUT
+
+    internal fun withCustomModels(hasCustomModels: Boolean): CodexState =
+        if (this == SIGNED_OUT && hasCustomModels) READY else this
+
+    /** A saved API route can replace sign-in, but cannot fix an unavailable CLI or server. */
+    internal fun isReadyViaApi(account: CodexAccount?, hasCustomModels: Boolean): Boolean =
+        withCustomModels(hasCustomModels) == READY && (account?.isApiKey ?: hasCustomModels)
 }
 
 /** The signed-in account (`account/read`). */
-data class CodexAccount(val type: String, val email: String?, val plan: String?)
+data class CodexAccount(val type: String, val email: String?, val plan: String?) {
+    val isApiKey: Boolean get() = type == "apiKey"
+}
 
 /** One usage-limit window (`account/rateLimits/read`): share used, its length and when it resets (epoch seconds). */
 data class CodexLimitWindow(val usedPercent: Double, val windowMinutes: Long?, val resetsAt: Long?)
@@ -123,6 +137,33 @@ class CodexChatBackend(
 
     private val _state = MutableStateFlow(CodexState.CHECKING)
     val state: StateFlow<CodexState> = _state.asStateFlow()
+
+    /**
+     * A Teams member's thread setup (set before its first message): [instructions] become the thread's developer
+     * instructions; [config] (its own `mcp_servers.team` with approval mode "approve") is given on thread/start and again
+     * by a thread/resume before every turn, because Codex keeps config overrides only while the thread is loaded.
+     */
+    data class TeamThreadSetup(val instructions: String, val config: JsonObject)
+
+    @Volatile
+    var teamSetup: TeamThreadSetup? = null
+    /** True when the caller explicitly picked a model/effort on the open chat (prevents async reload from overwriting it). */
+    @Volatile
+    private var controlsOverridden = false
+
+    // ---- custom providers (OpenAI Responses-compatible APIs; their models are "@provider/model")
+    private val _providers = MutableStateFlow<List<CodexProvider>>(emptyList())
+    val providers: StateFlow<List<CodexProvider>> = _providers.asStateFlow()
+    private val _pendingProviderSwitch = MutableStateFlow<CodexProviderSwitch?>(null)
+    /** A model of another provider was picked in a chat that already ran: the user is asked first. */
+    val pendingProviderSwitch: StateFlow<CodexProviderSwitch?> = _pendingProviderSwitch.asStateFlow()
+
+    /**
+     * [state] as a chat sees it: when custom providers have models, a chat can use one while signed out of ChatGPT.
+     */
+    val chatState: StateFlow<CodexState> = combine(_state, _providers) { st, ps ->
+        st.withCustomModels(ps.any { it.models.isNotEmpty() })
+    }.stateIn(backendScope, SharingStarted.Eagerly, CodexState.CHECKING)
     private val _status = MutableStateFlow<CodexStatus?>(null)
     /** The bridge's last status answer (version, binary, error). */
     val status: StateFlow<CodexStatus?> = _status.asStateFlow()
@@ -296,6 +337,13 @@ class CodexChatBackend(
     // reasoning efforts per model id, and each model's default
     @Volatile private var modelEfforts: Map<String, List<String>> = emptyMap()
     @Volatile private var modelDefaultEffort: Map<String, String> = emptyMap()
+    // Codex's own models (model/list); [publishModels] adds the custom providers' after them
+    @Volatile private var officialModels: List<AiModel> = emptyList()
+    @Volatile private var officialEfforts: Map<String, List<String>> = emptyMap()
+    @Volatile private var officialDefaultEffort: Map<String, String> = emptyMap()
+    @Volatile private var officialError: String? = null
+    // model/list answered once: before that the picked model is not judged (only the providers' models are known)
+    @Volatile private var officialLoaded = false
 
     // ------------------------------------------------------------------ lifecycle
 
@@ -304,6 +352,7 @@ class CodexChatBackend(
         if (loopJob?.isActive == true) return
         loopJob = backendScope.launch {
             refreshStatus()
+            refreshProviders()
             if (_state.value == CodexState.READY || _state.value == CodexState.SIGNED_OUT) refreshModels()
             if (_state.value == CodexState.READY) refreshSkills()
             while (isActive) {
@@ -362,6 +411,7 @@ class CodexChatBackend(
     override fun retryConnections() {
         backendScope.launch {
             refreshStatus(showProgress = true)
+            refreshProviders()
             refreshModels()
             refreshThreads()
         }
@@ -394,6 +444,9 @@ class CodexChatBackend(
             .onSuccess { st ->
                 _status.value = st
                 if (!st.installed) {
+                    _account.value = null
+                    _rateLimits.value = null
+                    _login.value = null
                     _state.value = CodexState.NOT_INSTALLED
                     return
                 }
@@ -449,10 +502,12 @@ class CodexChatBackend(
         return CodexRateLimits(window(o.o("primary")), window(o.o("secondary")), o.str("planType"))
     }
 
-    /** Installs ([action] "install") or updates ("update") Codex on the server and follows the job's log. */
-    fun startCliJob(action: String) {
+    suspend fun uninstallInfo(): Result<ai.intelli.ui.agents.AgentUninstallInfo> = client.uninstallInfo()
+
+    /** Installs ("install"), updates ("update"), or uninstalls ("uninstall") Codex on the server and follows the job's log. */
+    fun startCliJob(action: String, deleteData: Boolean = false) {
         backendScope.launch {
-            client.startCliJob(action)
+            client.startCliJob(action, deleteData)
                 .onSuccess { job ->
                     _cliJob.value = job
                     while (isActive) {
@@ -461,11 +516,26 @@ class CodexChatBackend(
                         _cliJob.value = j
                         if (!j.running) {
                             val ok = j.exit_code == 0
-                            _toasts.tryEmit(if (ok) "Codex ${if (action == "install") "installed" else "is up to date"}" else "Codex $action failed")
+                            _toasts.tryEmit(
+                                if (!ok) "Codex $action failed"
+                                else when (action) {
+                                    "install" -> "Codex installed"
+                                    "uninstall" -> "Codex uninstalled"
+                                    else -> "Codex is up to date"
+                                }
+                            )
                             refreshStatus()
                             if (ok) {
-                                refreshModels()
-                                refreshThreads()
+                                if (action == "uninstall") {
+                                    if (deleteData) {
+                                        lastServerList = emptyList()
+                                        _conversations.value = emptyList()
+                                        _providers.value = emptyList()
+                                    }
+                                } else {
+                                    refreshModels()
+                                    refreshThreads()
+                                }
                             }
                             break
                         }
@@ -533,10 +603,10 @@ class CodexChatBackend(
                     .onSuccess { res ->
                         allModelIds = res.obj().a("data").orEmpty().mapNotNull { it.obj().str("id") }.toSet()
                         val raw = res.obj().a("data").orEmpty().mapNotNull { it.obj() }.filter { it.str("hidden") != "true" }
-                        modelEfforts = raw.associate { m ->
+                        officialEfforts = raw.associate { m ->
                             m.str("id").orEmpty() to m.a("supportedReasoningEfforts").orEmpty().mapNotNull { it.obj().str("reasoningEffort") }
                         }
-                        modelDefaultEffort = raw.associate { m -> m.str("id").orEmpty() to m.str("defaultReasoningEffort").orEmpty() }
+                        officialDefaultEffort = raw.associate { m -> m.str("id").orEmpty() to m.str("defaultReasoningEffort").orEmpty() }
                         val list = raw.map { m ->
                             val id = m.str("id").orEmpty()
                             AiModel(
@@ -550,24 +620,128 @@ class CodexChatBackend(
                                 baseName = "OpenAI"
                             )
                         }
-                        _availableModels.value = list
-                        _modelsError.value = if (list.isEmpty()) L.agent.codexChatBackend.noModelsSignInToCodex else null
-                        val cur = _selectedModelId.value
-                        if (cur.isBlank() || list.none { it.id == cur }) {
-                            val conv = store.currentConversation.value
-                            if (conv?.agent != AgentKind.CODEX || conv.id !in createdSnapshot()) {
-                                _selectedModelId.value = prefs.model.value.takeIf { p -> list.any { it.id == p } }
-                                    ?: list.firstOrNull { it.isDefault }?.id ?: list.firstOrNull()?.id.orEmpty()
-                            }
-                        }
-                        syncEfforts()
+                        officialModels = list
+                        officialError = if (list.isEmpty()) L.agent.codexChatBackend.noModelsSignInToCodex else null
+                        officialLoaded = true
+                        publishModels()
                     }
-                    .onFailure { _modelsError.value = it.message }
+                    .onFailure {
+                        officialError = it.message
+                        officialLoaded = true
+                        publishModels()
+                    }
             } finally {
                 _isRefreshingModels.value = false
             }
         }
     }
+
+    /** Codex's own models, then every custom provider's ("@provider/model", described by the provider's name). */
+    @Synchronized
+    private fun publishModels() {
+        val custom = _providers.value.flatMap { p ->
+            p.models.map { m ->
+                val ref = "@${p.id}/${m.id}"
+                AiModel(
+                    id = ref,
+                    displayName = m.name?.takeIf { it.isNotBlank() } ?: m.id,
+                    family = ModelFamily.OTHER,
+                    supportsThinking = m.efforts.isNotEmpty(),
+                    description = listOfNotNull(p.name, m.sizeLabel(p)).joinToString(" · "),
+                    key = ref,
+                    baseName = p.name,
+                    supportsImages = m.images
+                )
+            }
+        }
+        val customEfforts = _providers.value.flatMap { p -> p.models.map { "@${p.id}/${it.id}" to it.efforts } }.toMap()
+        val customDefaults = _providers.value.flatMap { p -> p.models.map { "@${p.id}/${it.id}" to it.default_effort } }.toMap()
+        modelEfforts = officialEfforts + customEfforts
+        modelDefaultEffort = officialDefaultEffort + customDefaults
+        val list = officialModels + custom
+        _availableModels.value = list
+        _modelsError.value = if (list.isEmpty() && officialLoaded) officialError ?: L.agent.codexChatBackend.noModelsSignInToCodex else null
+        if (list.isEmpty() || !officialLoaded) {
+            syncEfforts()
+            return
+        }
+        val cur = _selectedModelId.value
+        if (cur.isBlank() || list.none { it.id == cur }) {
+            val conv = store.currentConversation.value
+            if (conv?.agent != AgentKind.CODEX || conv.id !in createdSnapshot()) {
+                _selectedModelId.value = prefs.model.value.takeIf { p -> list.any { it.id == p } }
+                    ?: list.firstOrNull { it.isDefault }?.id ?: list.firstOrNull()?.id.orEmpty()
+            }
+        }
+        syncEfforts()
+    }
+
+    /** Reads the custom providers from the bridge (the model picker shows their models). */
+    suspend fun refreshProviders() {
+        client.providers().onSuccess { resp ->
+            if (!resp.success) return@onSuccess
+            _providers.value = resp.providers
+            publishModels()
+        }.onFailure { Log.w(TAG, "providers failed: ${it.message}") }
+    }
+
+    /** Readable name of a model id, with the provider for a custom one ("GLM 5.3 · Sail"). */
+    fun modelLabel(modelId: String): String {
+        val provider = codexProviderOf(modelId)
+        val model = _availableModels.value.find { it.id == modelId }
+        if (provider.isEmpty()) return model?.displayName ?: modelId.ifBlank { "Codex" }
+        val providerName = _providers.value.find { it.id == provider }?.name ?: provider
+        return (model?.displayName ?: codexRawModel(modelId)) + " · " + providerName
+    }
+
+    /** Adds or updates [provider]; [onDone] gets the error, or null when it was saved. */
+    fun saveProvider(provider: CodexProvider, onDone: (String?) -> Unit = {}) {
+        backendScope.launch {
+            val err = client.saveProvider(provider).fold({ if (it.success) null else it.error ?: L.codex.providers.theServerRefused }, { it.message ?: L.codex.providers.failed })
+            if (err == null) refreshProviders()
+            kotlinx.coroutines.withContext(Dispatchers.Main) { onDone(err) }
+        }
+    }
+
+    fun deleteProvider(id: String, onDone: (String?) -> Unit = {}) {
+        backendScope.launch {
+            val err = client.deleteProvider(id).exceptionOrNull()?.message
+            refreshProviders()
+            kotlinx.coroutines.withContext(Dispatchers.Main) { onDone(err) }
+        }
+    }
+
+    fun testProvider(provider: CodexProvider, model: String, onDone: (CodexProviderTestResult) -> Unit) {
+        backendScope.launch {
+            val res = client.testProvider(provider, model).getOrElse { CodexProviderTestResult(error = it.message ?: L.codex.providers.failed) }
+            kotlinx.coroutines.withContext(Dispatchers.Main) { onDone(res) }
+        }
+    }
+
+    fun fetchProviderModels(provider: CodexProvider, onDone: (CodexFetchModelsResponse) -> Unit) {
+        backendScope.launch {
+            val res = client.fetchProviderModels(provider).getOrElse { CodexFetchModelsResponse(error = it.message ?: L.codex.providers.failed) }
+            kotlinx.coroutines.withContext(Dispatchers.Main) { onDone(res) }
+        }
+    }
+
+    /** Copies config.toml's provider [id] in (see the bridge); [onDone] gets the answer. */
+    fun importConfigProvider(id: String, chatgptDefault: Boolean, onDone: (CodexProviderResponse) -> Unit) {
+        backendScope.launch {
+            val res = client.importConfigProvider(id, chatgptDefault).getOrElse { CodexProviderResponse(error = it.message ?: L.codex.providers.failed) }
+            refreshProviders()
+            // the ChatGPT login may be Codex's default again: its models and account
+            if (chatgptDefault && res.success) {
+                refreshAccount()
+                refreshModels()
+            }
+            kotlinx.coroutines.withContext(Dispatchers.Main) { onDone(res) }
+        }
+    }
+
+    /** The default effort set for custom model [modelId] on its provider page; null for Codex's own models or none set. */
+    private fun customDefaultEffort(modelId: String): String? =
+        if (codexProviderOf(modelId).isEmpty()) null else modelDefaultEffort[modelId]?.takeIf { it.isNotBlank() }
 
     /** The effort list of the selected model; an effort it does not support falls back to its default. */
     private fun syncEfforts() {
@@ -650,8 +824,10 @@ class CodexChatBackend(
         val id = "codex-new-" + UUID.randomUUID()
         _selectedModelId.value = prefs.model.value.takeIf { p -> _availableModels.value.any { it.id == p } }
             ?: _availableModels.value.firstOrNull { it.isDefault }?.id ?: _selectedModelId.value
-        _effort.value = prefs.effort.value
+        _effort.value = customDefaultEffort(_selectedModelId.value) ?: prefs.effort.value
         syncEfforts()
+        // The worker resets the transcript later. Never publish the new id with the old messages.
+        _messages.value = emptyList()
         store.currentConversation.value = Conversation(
             id = id, title = "New Chat", modelId = _selectedModelId.value, sessionId = id,
             workspaceUri = defaultWorkspaceUri(), agent = AgentKind.CODEX
@@ -678,6 +854,7 @@ class CodexChatBackend(
     }
 
     override fun selectConversation(id: String) {
+        controlsOverridden = false
         val conv = _conversations.value.find { it.id == id }
             ?: Conversation(id = id, title = L.agent.codexChatBackend.codexChat, sessionId = id, agent = AgentKind.CODEX)
         store.currentConversation.value = conv
@@ -689,6 +866,7 @@ class CodexChatBackend(
         charsLoaded.remove(id)
         _conversationError.value = null
         _isLoadingConversation.value = true
+        _isStreaming.value = conv.isRunning
         _pendingApprovals.value = emptyList()
         _queuedMessages.value = emptyList()
         _notice.value = null
@@ -774,7 +952,7 @@ class CodexChatBackend(
         }
         ai.intelli.ui.chat.ChatPerf.mark("history applied", "turns=${turns.size} pages=$pages merge=$merge", id)
         meta?.let { transcript.applyMeta(it) }
-        if (restoreChoices) {
+        if (restoreChoices && !controlsOverridden) {
             // the picker shows what the chat last ran on: its newest turn's model and effort (the thread's own setting
             // can differ, e.g. changed elsewhere without a message)
             val last = turns.firstNotNullOfOrNull { t -> t.str("id")?.let { meta?.get(it) }?.takeIf { it.model != null } }
@@ -788,22 +966,36 @@ class CodexChatBackend(
         emitNow()
     }
 
-    override fun sendMessage(content: String) {
-        trySendMessage(content)
+    override fun sendMessage(content: String, delivery: QueueDelivery?) {
+        trySendMessage(content, delivery)
     }
 
-    override fun trySendMessage(content: String): Boolean {
-        val atts = store.attachments.value
-        if (content.isBlank() && atts.isEmpty()) return false
-        val conv = store.currentConversation.value ?: return false
-        if (conv.agent != AgentKind.CODEX) return false
-        // commands are read without the app's hidden notes (its global context goes in front of messages)
-        if (atts.isEmpty() && runCommand(conv, ai.intelli.data.remote.PromptExpansion.collapse(content).trim())) return true
-        if (_state.value.isBlocking) {
-            _toasts.tryEmit("Codex is not available: ${_state.value.label}. Check Settings → Codex.")
+    override fun trySendMessage(content: String, delivery: QueueDelivery?): Boolean {
+        val atts = delivery?.message?.attachments ?: store.attachments.value
+        if (content.isBlank() && atts.isEmpty()) {
+            delivery?.rejected()
             return false
         }
-        store.attachments.value = emptyList()
+        val conv = store.currentConversation.value ?: run {
+            delivery?.rejected()
+            return false
+        }
+        if (conv.agent != AgentKind.CODEX) {
+            delivery?.rejected()
+            return false
+        }
+        // commands are read without the app's hidden notes (its global context goes in front of messages)
+        if (atts.isEmpty() && runCommand(conv, ai.intelli.data.remote.PromptExpansion.collapse(content).trim())) {
+            delivery?.accepted()
+            return true
+        }
+        val st = _state.value
+        if (st.isBlocking && !(st == CodexState.SIGNED_OUT && codexProviderOf(_selectedModelId.value).isNotEmpty())) {
+            _toasts.tryEmit("Codex is not available: ${st.label}. Check Settings → Codex.")
+            delivery?.rejected()
+            return false
+        }
+        if (delivery == null) store.attachments.value = emptyList()
         val text = content.trim()
         val title = if (conv.title == "New Chat" || conv.title.isBlank()) {
             val first = ai.intelli.data.remote.PromptExpansion.collapse(text.ifBlank { L.agent.codexChatBackend.attachment }).lines().firstOrNull { it.isNotBlank() } ?: L.agent.codexChatBackend.chat
@@ -813,10 +1005,15 @@ class CodexChatBackend(
         store.currentConversation.value = updated
         _conversationError.value = null
         val clientId = "agm_" + UUID.randomUUID()
+        _isStreaming.value = true
         backendScope.launch(worker) {
             if (attachedId != conv.id) switchTo(conv.id)
             val isNew = conv.id !in createdSnapshot()
             val busy = !isNew && transcript.isTurnActive
+            if (busy && delivery != null) {
+                delivery.rejected()
+                return@launch
+            }
             val notes = mutableListOf<String>()
             val inputs = mutableListOf<JsonObject>()
             for (a in atts) attachmentInput(a, workspacePath(updated).orEmpty(), inputs, notes)
@@ -847,6 +1044,26 @@ class CodexChatBackend(
             _isStreaming.value = true
             emitNow()
             var threadId = conv.id
+            // a model of another provider: the chat moves there first (a Codex thread keeps its provider, so the bridge
+            // continues it as a copy on the new one and archives the old)
+            val sel = _selectedModelId.value
+            val threadModel = transcript.model.orEmpty()
+            if (!isNew && (codexProviderOf(sel) != codexProviderOf(threadModel) || (threadModel.isBlank() && codexProviderOf(sel).isNotEmpty()))) {
+                _notice.value = L.codex.providers.movingTheChatToValue(modelLabel(sel))
+                val sw = client.switchThread(conv.id, sel)
+                _notice.value = null
+                val newId = sw.getOrNull()?.threadId
+                if (newId == null) {
+                    delivery?.rejected()
+                    fail(clientId, L.codex.providers.couldNotMoveTheChatToValue(modelLabel(sel)), sw.exceptionOrNull())
+                    return@launch
+                }
+                if (newId != conv.id) {
+                    rekey(conv.id, newId)
+                    threadId = newId
+                    scheduleRefresh()
+                }
+            }
             if (isNew) {
                 localConversations[conv.id] = updated
                 publishConversations()
@@ -857,9 +1074,11 @@ class CodexChatBackend(
                     put("approvalPolicy", CodexPreferences.approvalPolicy(mode))
                     put("sandbox", CodexPreferences.sandboxMode(mode))
                     put("serviceName", "Intelli")
+                    teamSetup?.let { put("developerInstructions", it.instructions); put("config", it.config) }
                 })
                 val tid = r.getOrNull().obj().o("thread").str("id")
                 if (tid == null) {
+                    delivery?.rejected()
                     fail(clientId, L.agent.codexChatBackend.couldNotStartTheCodexChat, r.exceptionOrNull())
                     return@launch
                 }
@@ -874,6 +1093,11 @@ class CodexChatBackend(
             // project checkpoint (when on): the files right before Codex gets the message
             val checkpoint = ai.intelli.data.checkpoint.ProjectCheckpoints.beforeTurn(AgentKind.CODEX, threadId, updated.workspaceUri, clientId, text)
             val mode = prefs.permissionMode.value
+            // a Teams member's thread: its own MCP server again (lost when the app-server restarted since thread/start)
+            if (!isNew) (teamSetup ?: ai.intelli.data.agent.AgentTeamLinks.codex?.invoke(threadId))?.let { ts ->
+                client.rpc("thread/resume", buildJsonObject { put("threadId", threadId); put("config", ts.config) })
+                    .onFailure { Log.w(TAG, "team thread/resume: ${it.message}") }
+            }
             val r = client.rpc("turn/start", buildJsonObject {
                 put("threadId", threadId)
                 put("input", input)
@@ -886,6 +1110,7 @@ class CodexChatBackend(
                 put("sandboxPolicy", CodexPreferences.sandboxPolicy(mode))
                 collaborationMode()?.let { put("collaborationMode", it) }
             })
+            if (r.isSuccess) delivery?.accepted() else delivery?.rejected()
             if (r.isFailure) fail(clientId, L.agent.codexChatBackend.codexDidNotTakeTheMessage, r.exceptionOrNull())
             // the chat knows the message by its turn id once Codex has it
             else if (checkpoint != null) r.getOrNull().obj().o("turn").str("id")?.let { turnId ->
@@ -909,6 +1134,7 @@ class CodexChatBackend(
 
     /** A new chat got its thread id: the app's temporary id is replaced everywhere (on [worker]). */
     private fun remap(tempId: String, threadId: String) {
+        store.onThreadMoved(kind, tempId, threadId)
         synchronized(created) { created.add(threadId) }
         val local = localConversations.remove(tempId)
         if (attachedId == tempId) {
@@ -927,6 +1153,32 @@ class CodexChatBackend(
         }
         // files copied for the first message were kept under the temporary id
         ai.intelli.data.files.AttachedFiles.moveCopies(application, tempId, threadId)
+        publishConversations()
+    }
+
+    /** The chat on screen continues as thread [newId] (moved to another provider); its old id is replaced (on [worker]). */
+    private fun rekey(oldId: String, newId: String) {
+        store.onThreadMoved(kind, oldId, newId)
+        synchronized(created) { created.add(newId) }
+        if (attachedId == oldId) {
+            attachedId = newId
+            transcript.threadId = newId
+        }
+        if (wantedId == oldId) wantedId = newId
+        shadows.remove(oldId)?.let { shadows[newId] = it }
+        if (sentTo.remove(oldId)) sentTo.add(newId)
+        if (running.remove(oldId)) running.add(newId)
+        if (olderNotLoaded.remove(oldId)) olderNotLoaded.add(newId)
+        val cur = store.currentConversation.value
+        val conv = cur?.takeIf { it.id == oldId } ?: _conversations.value.find { it.id == oldId }
+        if (cur?.id == oldId) store.currentConversation.value = cur.copy(id = newId, sessionId = newId)
+        localConversations.remove(oldId)
+        conv?.let { localConversations[newId] = it.copy(id = newId, sessionId = newId, archived = false) }
+        lastServerList = lastServerList.filter { it.id != oldId }
+        // the copy has the whole history, the app's context included
+        val gc = ai.intelli.data.context.GlobalContext
+        gc.markSent(newId, gc.fingerprint())
+        ai.intelli.data.files.AttachedFiles.moveCopies(application, oldId, newId)
         publishConversations()
     }
 
@@ -953,6 +1205,7 @@ class CodexChatBackend(
     }
 
     private fun fail(clientId: String, title: String, e: Throwable?) {
+        attachedId?.let { store.onTurnEnded(kind, it, true, false) }
         Log.w(TAG, "$title: ${e?.message}")
         transcript.removeLocalPrompt(clientId)
         transcript.addError(title, e?.message ?: L.agent.codexChatBackend.unknownError)
@@ -1076,11 +1329,60 @@ class CodexChatBackend(
     // ------------------------------------------------------------------ chat controls
 
     fun selectModel(modelId: String) {
+        val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.CODEX }
+        // the chat's thread runs on [from]: a model of another provider moves the chat (a copy of it) when the next
+        // message is sent, which sends its whole history to the new provider. Asked first, like Claude Code's switch.
+        val from = transcript.takeIf { conv != null && it.threadId == conv.id }?.model ?: _selectedModelId.value
+        if (conv != null && conv.id in createdSnapshot() && !conv.id.startsWith("codex-new-") && codexProviderOf(modelId) != codexProviderOf(from)) {
+            _pendingProviderSwitch.value = CodexProviderSwitch(modelId, modelLabel(from), modelLabel(modelId))
+            return
+        }
+        applyModel(modelId)
+    }
+
+    /** Headless model switch (Teams): applies [modelId] directly without prompting a provider-switch dialog. */
+    fun selectModelDirect(modelId: String) {
+        controlsOverridden = true
+        applyModel(modelId)
+    }
+
+    /** The model Codex uses when no explicit model is chosen. */
+    fun resolvedDefaultModel(): String = prefs.model.value.ifBlank { _availableModels.value.firstOrNull()?.id.orEmpty() }
+
+    private fun applyModel(modelId: String) {
+        val previous = _selectedModelId.value
         _selectedModelId.value = modelId
         if (rememberChoices) prefs.setModel(modelId)
+        // a custom provider's model starts on the default effort set for it on its provider page; back on Codex's own
+        // models, the effort picked for those comes back
+        when {
+            customDefaultEffort(modelId) != null -> _effort.value = customDefaultEffort(modelId)!!
+            codexProviderOf(previous).isNotEmpty() && codexProviderOf(modelId).isEmpty() -> _effort.value = prefs.effort.value
+        }
         syncEfforts()
         val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.CODEX } ?: return
         store.currentConversation.value = conv.copy(modelId = modelId)
+    }
+
+    /** The user agreed to move this chat to the pending model's provider (it happens with the next message). */
+    fun confirmProviderSwitch() {
+        val sw = _pendingProviderSwitch.value ?: return
+        _pendingProviderSwitch.value = null
+        applyModel(sw.modelId)
+    }
+
+    fun cancelProviderSwitch() {
+        _pendingProviderSwitch.value = null
+    }
+
+    /** Opens a new chat (same folder) on the pending model instead of moving this one. */
+    fun startNewChatWithPendingModel() {
+        val sw = _pendingProviderSwitch.value ?: return
+        _pendingProviderSwitch.value = null
+        val workspace = store.currentConversation.value?.workspaceUri
+        startNewChat()
+        if (!workspace.isNullOrBlank()) setWorkspaceOfNewChat(workspace)
+        applyModel(sw.modelId)
     }
 
     /** Switches the model of any chat (open or not); applies to its next message. */
@@ -1088,6 +1390,7 @@ class CodexChatBackend(
         client.rpc("thread/settings/update", buildJsonObject { put("threadId", threadId); put("model", modelId) }).map { }
 
     fun selectEffort(effort: String) {
+        controlsOverridden = true
         _effort.value = effort
         if (rememberChoices) prefs.setEffort(effort)
     }
@@ -1106,14 +1409,7 @@ class CodexChatBackend(
     /** `collaborationMode` of a turn (plan or default), or null when the model is not known yet. */
     private fun collaborationMode(): JsonObject? {
         val model = _selectedModelId.value.ifBlank { return null }
-        return buildJsonObject {
-            put("mode", if (_planMode.value) "plan" else "default")
-            put("settings", buildJsonObject {
-                put("model", model)
-                _effort.value.takeIf { it.isNotBlank() }?.let { put("reasoning_effort", it) } ?: put("reasoning_effort", JsonNull)
-                put("developer_instructions", JsonNull)
-            })
-        }
+        return buildCollaborationMode(model, _effort.value, _planMode.value)
     }
 
     /** Applies to the chat's next message (every turn carries the mode) and to new chats. */
@@ -1223,6 +1519,7 @@ class CodexChatBackend(
             put("approvalPolicy", CodexPreferences.approvalPolicy(mode))
             put("sandbox", CodexPreferences.sandboxMode(mode))
             put("serviceName", "Intelli")
+            teamSetup?.let { put("developerInstructions", it.instructions); put("config", it.config) }
         })
         val tid = r.getOrNull().obj().o("thread").str("id")
         if (tid == null) {
@@ -1292,10 +1589,13 @@ class CodexChatBackend(
     /** One MCP server of Codex's config, with its live state (null until a chat connected it). */
     data class McpServer(val name: String, val config: JsonObject, val status: String?, val error: String?, val toolCount: Int)
 
+    private suspend fun readMcpConfig(): JsonObject =
+        client.rpc("config/read", buildJsonObject { put("includeLayers", false) }).getOrThrow()
+            .obj().o("config").o("mcp_servers") ?: JsonObject(emptyMap())
+
     /** The MCP servers in Codex's config (`mcp_servers`), with their state. */
     suspend fun mcpList(): Result<List<McpServer>> = runCatching {
-        val cfg = client.rpc("config/read", buildJsonObject { put("includeLayers", false) }).getOrThrow().obj().o("config").o("mcp_servers")
-            ?: JsonObject(emptyMap())
+        val cfg = readMcpConfig()
         val live = client.rpc("mcpServerStatus/list", buildJsonObject { put("detail", "toolsAndAuthOnly") }, timeoutMs = 60_000).getOrNull()
             .obj().a("data").orEmpty().mapNotNull { it.obj() }.associateBy { it.str("name").orEmpty() }
         cfg.keys.sorted().map { name ->
@@ -1314,9 +1614,7 @@ class CodexChatBackend(
     }
 
     /** Names of the MCP servers in Codex's config. */
-    suspend fun mcpServerNames(): Result<Set<String>> = runCatching {
-        client.rpc("config/read", buildJsonObject { put("includeLayers", false) }).getOrThrow().obj().o("config").o("mcp_servers")?.keys ?: emptySet()
-    }
+    suspend fun mcpServerNames(): Result<Set<String>> = runCatching { readMcpConfig().keys }
 
     private suspend fun writeMcp(name: String, value: JsonElement): Result<Unit> = runCatching {
         client.rpc("config/batchWrite", buildJsonObject {
@@ -1342,6 +1640,15 @@ class CodexChatBackend(
             put("url", url)
             if (headers.isNotEmpty()) put("http_headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
         })
+
+    /** Edits the saved headers in place, including for a server that is turned off. */
+    internal suspend fun updateMcpHeaders(name: String, url: String, headers: Map<String, String>): Result<Unit> = runCatching {
+        val config = readMcpConfig().o(name)
+        check('.' !in name && McpDeviceId.isAppEndpoint(url) && config.str("url") == url &&
+            config.o("env_http_headers").orEmpty().keys.none(McpDeviceId::isHeader)) { L.settings.mcpDeviceId.serverChanged }
+        writeConfigValue("mcp_servers.$name.http_headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
+        client.rpc("config/mcpServer/reload")
+    }
 
     suspend fun removeMcp(name: String): Result<Unit> = writeMcp(name, JsonNull)
 
@@ -1598,6 +1905,10 @@ class CodexChatBackend(
             "thread/queue/changed" -> if (tid != null && tid == attachedId) refreshQueue(tid)
             "model/rerouted" -> if (tid == attachedId) _toasts.tryEmit("Codex switched from ${p.str("fromModel")} to ${p.str("toModel")}")
         }
+        if (tid != null && method == "turn/completed") {
+            val turn = p.o("turn")
+            store.onTurnEnded(kind, tid, turn.str("status") == "failed" || turn.o("error") != null, turn.str("status") == "interrupted")
+        }
         if (tid != null && tid != attachedId) {
             // a reply running in a chat that is not on screen: keep its live copy current
             if (method == "turn/started" && tid in sentTo && shadows.size < MAX_SHADOWS) shadows.getOrPut(tid) { CodexTranscript(tid) }
@@ -1659,7 +1970,7 @@ class CodexChatBackend(
             files.takeIf { it.isNotEmpty() }?.let { "Attached files: " + it.joinToString(", ") }
         ).joinToString("\n")
         if (subject.isBlank()) return
-        val model = if (TITLE_MODEL in allModelIds) TITLE_MODEL else _selectedModelId.value
+        val model = if (TITLE_MODEL in allModelIds && _account.value != null) TITLE_MODEL else _selectedModelId.value
         backendScope.launch {
             // like Codex's own app: no MCP servers for the hidden thread (nothing to start, nothing it could call)
             val mcp = mcpServerNames().getOrDefault(emptySet())
@@ -1687,7 +1998,7 @@ class CodexChatBackend(
                     put("threadId", temp)
                     put("input", JsonArray(listOf(textInput(prompt))))
                     put("outputSchema", TITLE_SCHEMA)
-                    if (model == TITLE_MODEL) put("effort", "low")
+                    pickTitleEffort(model, modelEfforts[model].orEmpty())?.let { put("effort", it) }
                 })
                 if (started.isFailure) return@launch
                 val answer = kotlinx.coroutines.withTimeoutOrNull(90_000) { done.await() } ?: return@launch
@@ -1802,6 +2113,21 @@ class CodexChatBackend(
 
         /** The small model Codex's own app names chats with (when the plan offers it; else the chat's model). */
         private const val TITLE_MODEL = "gpt-5.6-luna"
+        /** Lowest effort tried first when naming a chat with a model other than [TITLE_MODEL]. */
+        private val TITLE_EFFORT_ORDER = listOf("none", "minimal", "low", "medium")
+
+        internal fun buildCollaborationMode(model: String, effort: String, planMode: Boolean): JsonObject = buildJsonObject {
+            put("mode", if (planMode) "plan" else "default")
+            put("settings", buildJsonObject {
+                put("model", model)
+                put("reasoning_effort", effort.takeIf { it.isNotBlank() }?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("developer_instructions", JsonNull)
+            })
+        }
+
+        internal fun pickTitleEffort(model: String, supportedEfforts: List<String>): String? =
+            if (model == TITLE_MODEL) "low"
+            else TITLE_EFFORT_ORDER.firstOrNull { it in supportedEfforts } ?: supportedEfforts.firstOrNull()
         /** One title of at most 36 characters, as Codex's own app asks for it. */
         private val TITLE_SCHEMA = buildJsonObject {
             put("type", "object")

@@ -329,7 +329,7 @@ private class SandboxClient(private val conversationId: String, private val onLo
         WebResourceResponse("text/html", "utf-8", code, reason(code), emptyMap(), body.byteInputStream())
 
     // HTTP reason phrase, never a translated string: WebResourceResponse throws on non-ASCII, and a user whose
-    // language is not written in ASCII crashed here on the first answer that was not 200.
+    // language is not written in ASCII crashed here on the first answer that was not 200 (issue #309).
     private fun reason(code: Int) = HttpReason.of(code)
 
     // all of the app's WebViews share one renderer: a death left unhandled makes Chromium kill the whole app. The view

@@ -30,9 +30,9 @@ data class ChatInputActionCluster(
 )
 
 /** Maps each [AgentKind] to its mid-turn message dispatch policy. */
-fun midTurnSendModeOf(agent: AgentKind): MidTurnSendMode = when (agent) {
-    AgentKind.AGY, AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.OPENCODE -> MidTurnSendMode.QUEUE
-    AgentKind.LOCAL, AgentKind.ACP -> MidTurnSendMode.BLOCKED
+fun midTurnSendModeOf(agent: AgentKind, queueEnabled: Boolean = false): MidTurnSendMode = when (agent) {
+    AgentKind.AGY, AgentKind.CLAUDE, AgentKind.CODEX, AgentKind.OPENCODE, AgentKind.DSH -> MidTurnSendMode.QUEUE
+    AgentKind.LOCAL, AgentKind.ACP -> if (queueEnabled) MidTurnSendMode.QUEUE else MidTurnSendMode.BLOCKED
 }
 
 /**

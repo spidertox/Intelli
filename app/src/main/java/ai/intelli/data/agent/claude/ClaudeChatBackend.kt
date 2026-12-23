@@ -2,6 +2,7 @@ package ai.intelli.data.agent.claude
 
 import android.app.Application
 import android.util.Log
+import ai.intelli.data.agent.queue.QueueDelivery
 import ai.intelli.data.agent.AgentChatBackend
 import ai.intelli.data.agent.ChatSessionStore
 import ai.intelli.data.remote.SlashCommandItem
@@ -27,6 +28,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -73,6 +75,10 @@ class ClaudeChatBackend(
 
     private val _isStreaming = MutableStateFlow(false)
     override val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
+
+    /** Set by Teams for a member's chat (before its first message): persona, the member's MCP server, tool limits. */
+    @Volatile
+    var teamSetup: CrewSpawnFrame? = null
 
     private val _isTurnActive = MutableStateFlow(false)
     /** A turn is in progress (including while waiting for an approval). */
@@ -301,25 +307,37 @@ class ClaudeChatBackend(
         }
     }
 
-    override fun sendMessage(content: String) {
-        trySendMessage(content)
+    override fun sendMessage(content: String, delivery: QueueDelivery?) {
+        trySendMessage(content, delivery)
     }
 
-    override fun trySendMessage(content: String): Boolean {
-        val atts = store.attachments.value
-        if (content.isBlank() && atts.isEmpty()) return false
-        val conv = store.currentConversation.value ?: return false
-        if (conv.agent != AgentKind.CLAUDE) return false
-        if (ClaudeTranscript.isSubagentId(conv.id)) {
-            _controlMessages.tryEmit(L.agent.claudeChatBackend.aSubagentChatCanOnlyBe)
+    override fun trySendMessage(content: String, delivery: QueueDelivery?): Boolean {
+        val atts = delivery?.message?.attachments ?: store.attachments.value
+        if (content.isBlank() && atts.isEmpty()) {
+            delivery?.rejected()
             return false
         }
-        store.attachments.value = emptyList()
-        sendPrompt(conv, content.trim(), atts)
+        val conv = store.currentConversation.value ?: run {
+            delivery?.rejected()
+            return false
+        }
+        if (conv.agent != AgentKind.CLAUDE) {
+            delivery?.rejected()
+            return false
+        }
+        if (ClaudeTranscript.isSubagentId(conv.id)) {
+            _controlMessages.tryEmit(L.agent.claudeChatBackend.aSubagentChatCanOnlyBe)
+            delivery?.rejected()
+            return false
+        }
+        if (delivery == null) store.attachments.value = emptyList()
+        sendPrompt(conv, content.trim(), atts, delivery)
         return true
     }
 
-    private fun sendPrompt(conv: Conversation, text: String, atts: List<ChatAttachment>) {
+    private var pendingDelivery: Pair<String, QueueDelivery>? = null
+
+    private fun sendPrompt(conv: Conversation, text: String, atts: List<ChatAttachment>, delivery: QueueDelivery? = null) {
         val displayText = text.ifBlank { if (atts.any { it.isImage }) L.agent.claudeChatBackend.image else L.agent.claudeChatBackend.attachment }
         val title = if (conv.title == "New Chat" || conv.title.isBlank()) {
             val first = ai.intelli.data.remote.PromptExpansion.collapse(displayText).lines().firstOrNull { it.isNotBlank() } ?: L.agent.claudeChatBackend.chat
@@ -340,6 +358,10 @@ class ClaudeChatBackend(
                 attachedId = conv.id
             }
             if (processLive && transcript.isTurnActive) {
+                if (delivery != null) {
+                    delivery.rejected()
+                    return@launch
+                }
                 // Claude is replying: the CLI queues it (command_lifecycle "queued") and delivers it at the next tool
                 // boundary, or as the next turn. Its replay adds it to the chat once it is delivered ("started").
                 synchronized(queuedByChat) {
@@ -359,6 +381,7 @@ class ClaudeChatBackend(
                 send(frame)
                 return@launch
             }
+            if (delivery != null) pendingDelivery = uuid to delivery
             transcript.addLocalUserMessage(uuid, displayText, atts)
             if (!processLive) {
                 awaitingProcess = true
@@ -713,6 +736,43 @@ class ClaudeChatBackend(
         switchProvider(sw.modelId)
     }
 
+    /** Headless model switch (Teams): applies [modelId] directly, restarting on another provider without a UI confirmation dialog. */
+    fun selectModelDirect(modelId: String) {
+        val target = modelId.ifBlank { "default" }
+        val previous = _selectedModelId.value
+        if (providerOf(target) != providerOf(previous)) {
+            switchProvider(target)
+            return
+        }
+        val sameProvider = providerOf(target)
+        if (sameProvider.isNotEmpty()) {
+            val p = _providers.value.find { it.id == sameProvider }
+            if (p != null && p.limitsOf(rawModel(target)) != p.limitsOf(rawModel(previous))) {
+                switchProvider(target)
+                return
+            }
+        }
+        controlsTouched = true
+        setSelectedModel(target)
+        val levels = _modelInfos.value.find { it.value == target }?.supportedEffortLevels.orEmpty()
+        if (_effort.value != null && levels.isNotEmpty() && _effort.value !in levels) setEffort(null)
+        applyControl(
+            live = ClaudeControlRequestBody(subtype = "set_model", model = rawModel(target)),
+            spawn = BridgeConfigFrame(model = target),
+            what = L.agent.claudeChatBackend.model,
+            revert = { setSelectedModel(previous) },
+            configureLive = true
+        )
+    }
+
+    /** Updates the Teams persona/tools frame for this chat (and sends it immediately if the socket is already open). */
+    fun updateTeamSetup(setup: CrewSpawnFrame) {
+        teamSetup = setup
+        backendScope.launch(worker) {
+            if (socket != null) send(ClaudeJson.encodeToString(BridgeConfigFrame(crew = setup)))
+        }
+    }
+
     fun cancelProviderSwitch() {
         _pendingProviderSwitch.value = null
     }
@@ -749,7 +809,12 @@ class ClaudeChatBackend(
     private fun restartOn(modelId: String) {
         backendScope.launch(worker) {
             if (socket == null && !processLive) return@launch // not connected: the next connect sends the new model
-            send(ClaudeJson.encodeToString(BridgeConfigFrame(type = "bridge_restart", model = modelId, effort = _effort.value ?: "default")))
+            send(ClaudeJson.encodeToString(BridgeConfigFrame(
+                type = "bridge_restart",
+                model = modelId,
+                effort = _effort.value ?: "default",
+                thinking = if (_thinkingEnabled.value) "on" else "off"
+            )))
         }
     }
 
@@ -767,11 +832,12 @@ class ClaudeChatBackend(
         applyControl(
             live = ClaudeControlRequestBody(
                 subtype = "apply_flag_settings",
-                settings = buildJsonObject { put("effortLevel", level?.let { JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull) }
+                settings = buildJsonObject { put("effortLevel", level?.let { JsonPrimitive(it) } ?: JsonNull) }
             ),
             spawn = BridgeConfigFrame(effort = level ?: "default"),
             what = L.agent.claudeChatBackend.effort,
-            revert = { _effort.value = previous }
+            revert = { _effort.value = previous },
+            configureLive = true
         )
     }
 
@@ -779,19 +845,17 @@ class ClaudeChatBackend(
         val previous = _thinkingEnabled.value
         controlsTouched = true
         _thinkingEnabled.value = enabled
-        // a custom provider gets a thinking budget only when its page sets one (many providers reject the parameter)
+        // a custom provider gets a thinking budget only when its page sets one (many providers reject the parameter);
+        // explicit JSON null clears a prior `0` override on a live process so default/adaptive thinking resumes
         val budget = providerOf(_selectedModelId.value).let { id ->
             if (id.isEmpty()) 31999 else _providers.value.find { it.id == id }?.limitsOf(rawModel(_selectedModelId.value))?.thinkingBudget ?: 0
         }
         applyControl(
-            live = if (enabled && budget == 0) null else ClaudeControlRequestBody(
-                subtype = "set_max_thinking_tokens",
-                max_thinking_tokens = if (enabled) budget else 0,
-                thinking_display = if (enabled) "summarized" else null
-            ),
+            live = thinkingControlBody(enabled, budget),
             spawn = BridgeConfigFrame(thinking = if (enabled) "on" else "off"),
             what = L.agent.claudeChatBackend.thinking,
-            revert = { _thinkingEnabled.value = previous }
+            revert = { _thinkingEnabled.value = previous },
+            configureLive = true
         )
     }
 
@@ -822,7 +886,7 @@ class ClaudeChatBackend(
     ) {
         backendScope.launch(worker) {
             if (socket == null) return@launch
-            if (!processLive || configureLive) send(ClaudeJson.encodeToString(spawn))
+            if (!processLive) send(ClaudeJson.encodeToString(spawn))
             if (!processLive || live == null) return@launch
             val reply = request(live, timeoutMs = 15_000)
             when {
@@ -831,7 +895,10 @@ class ClaudeChatBackend(
                     revert()
                     _controlMessages.tryEmit(L.agent.claudeChatBackend.claudeCodeRefusedTheWhatChange(what, reply.error ?: L.agent.claudeChatBackend.unknownError))
                 }
-                else -> syncApplied()
+                else -> {
+                    if (configureLive) send(ClaudeJson.encodeToString(spawn))
+                    syncApplied()
+                }
             }
         }
     }
@@ -1277,9 +1344,13 @@ class ClaudeChatBackend(
             "mcp" -> if (arg.isBlank()) ClaudeAppCommand.Mcp else null
             "config" -> if (arg.isBlank()) ClaudeAppCommand.Settings else null
             "clear", "new" -> ClaudeAppCommand.NewChat
-            "model" -> if (arg.isBlank()) ClaudeAppCommand.ModelPicker else {
-                selectModel(arg)
-                ClaudeAppCommand.Done(L.agent.claudeChatBackend.modelSetToArg(arg))
+            "model" -> when {
+                arg.isBlank() -> ClaudeAppCommand.ModelPicker
+                _isTurnActive.value -> ClaudeAppCommand.Done("Wait for the reply to finish or stop it to switch models")
+                else -> {
+                    selectModel(arg)
+                    ClaudeAppCommand.Done(L.agent.claudeChatBackend.modelSetToArg(arg))
+                }
             }
             "effort" -> when {
                 arg.isBlank() -> ClaudeAppCommand.ModelPicker
@@ -1523,6 +1594,9 @@ class ClaudeChatBackend(
                     when (ev) {
                         is ClaudeSocketEvent.Opened -> {
                             socket = ev.socket
+                            // a Teams member's chat: its setup reaches the bridge before any prompt starts the process
+                            (teamSetup ?: ai.intelli.data.agent.AgentTeamLinks.claude?.invoke(id))
+                                ?.let { ev.socket.send(ClaudeJson.encodeToString(BridgeConfigFrame(crew = it))) }
                             while (outbox.isNotEmpty()) ev.socket.send(outbox.removeFirst())
                         }
                         is ClaudeSocketEvent.Frame -> if (attachedId == id) handleFrame(ev.frame)
@@ -1589,6 +1663,13 @@ class ClaudeChatBackend(
                     return
                 }
                 if (data == null || isReply) return
+                pendingDelivery?.let { (id, item) ->
+                    if (type == "assistant" || type == "stream_event" || type == "result" ||
+                        (type == "user" && data["uuid"]?.jsonPrimitive?.contentOrNull == id)) {
+                        item.accepted()
+                        pendingDelivery = null
+                    }
+                }
                 if (awaitingProcess && type != "stream_event" && type != "rate_limit_event" && type != "command_lifecycle") {
                     awaitingProcess = false
                     clearStartupNotice()
@@ -1599,6 +1680,9 @@ class ClaudeChatBackend(
                 }
                 when (type) {
                     "result" -> {
+                        val failed = data["is_error"]?.jsonPrimitive?.contentOrNull == "true" ||
+                            data["subtype"]?.jsonPrimitive?.contentOrNull?.startsWith("error") == true
+                        attachedId?.let { store.onTurnEnded(kind, it, failed, false) }
                         queuedRestart?.let {
                             queuedRestart = null
                             restartOn(it)
@@ -1651,6 +1735,22 @@ class ClaudeChatBackend(
                 processLive = st.live
                 when (frame.event) {
                     "attached" -> {
+                        if (lastSeq >= 0 && st.next_seq <= lastSeq) {
+                            // the bridge numbers this chat's lines from the start again (it was restarted, or forgot
+                            // the chat): its new lines would all look already seen and be dropped, leaving the chat on
+                            // "Claude Code is starting…" until it is opened again. Reload from the transcript; a chat
+                            // not on disk yet just follows the new numbering
+                            Log.w(TAG, "the bridge restarted its numbering (${st.next_seq} <= $lastSeq): reloading")
+                            val id = attachedId ?: return
+                            if (isOnDisk(id)) {
+                                backendScope.launch(worker) { loadAndAttach(id) }
+                            } else {
+                                lastSeq = st.buffer_start_seq - 1
+                                socket = null
+                                connect(id, st.buffer_start_seq)
+                            }
+                            return
+                        }
                         if (lastSeq >= 0 && lastSeq + 1 < st.buffer_start_seq) {
                             // output was dropped from the buffer while we were away: reload from the transcript
                             // (a chat not written to disk yet keeps what it shows)
@@ -1679,6 +1779,9 @@ class ClaudeChatBackend(
                         dropQueued(L.agent.claudeChatBackend.claudeCodeStoppedBeforeItWas)
                         val err = frame.error.orEmpty()
                         if (transcript.isTurnActive || (frame.exit_code ?: 0) != 0) {
+                            pendingDelivery?.second?.rejected()
+                            pendingDelivery = null
+                            attachedId?.let { store.onTurnEnded(kind, it, true, false) }
                             if ((frame.exit_code ?: 0) != 0) {
                                 transcript.addError(L.agent.claudeChatBackend.claudeCodeStopped, err.ifBlank { L.agent.claudeChatBackend.theClaudeProcessExitedWithCode(frame.exit_code) })
                             }
@@ -1695,6 +1798,9 @@ class ClaudeChatBackend(
                 if (replayUntilSeq != null) finishReplay()
                 failReplies(err)
                 dropQueued(err)
+                pendingDelivery?.second?.rejected()
+                pendingDelivery = null
+                attachedId?.let { store.onTurnEnded(kind, it, true, false) }
                 transcript.addError(
                     if (err.contains("not found", ignoreCase = true)) L.agent.claudeChatBackend.claudeCodeIsNotInstalled else L.agent.claudeChatBackend.claudeCodeUnavailable,
                     if (err.contains("not found", ignoreCase = true)) L.agent.claudeChatBackend.errorInstallItFromSettingsClaude(err) else err
@@ -1775,6 +1881,8 @@ class ClaudeChatBackend(
     }
 
     private fun detachLocked() {
+        pendingDelivery?.second?.rejected()
+        pendingDelivery = null
         socketJob?.cancel()
         socketJob = null
         socket?.close()
@@ -1912,6 +2020,17 @@ class ClaudeChatBackend(
             "plan" to L.agent.claudeChatBackend.plan,
             "auto" to L.agent.claudeChatBackend.auto,
             "dontAsk" to L.agent.claudeChatBackend.dontAsk
+        )
+
+        /** Control body for `set_max_thinking_tokens`: 0 disables, >0 sets a budget, explicit JsonNull restores default/adaptive thinking. */
+        internal fun thinkingControlBody(enabled: Boolean, budget: Int): ClaudeControlRequestBody = ClaudeControlRequestBody(
+            subtype = "set_max_thinking_tokens",
+            max_thinking_tokens = when {
+                !enabled -> JsonPrimitive(0)
+                budget > 0 -> JsonPrimitive(budget)
+                else -> JsonNull
+            },
+            thinking_display = if (enabled && budget > 0) "summarized" else null
         )
     }
 }

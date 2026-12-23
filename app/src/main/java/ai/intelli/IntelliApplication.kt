@@ -75,6 +75,10 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work
             ai.intelli.ui.chat.ChatTails.trimMemory()
             ai.intelli.ui.components.CodeBlockCache.trim(keep)
             ai.intelli.ui.components.MarkdownTextCache.trim(keep)
+            // the theme cards' pictures: drawn again (off the main thread) when a theme picker is opened
+            ai.intelli.theme.trimThemeCardWallpapers()
+            // the pages' shared wallpaper (Notes, Files…): drawn again (off the main thread) when one shows
+            ai.intelli.theme.trimPageWallpaper()
         }
     }
 
@@ -98,8 +102,12 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work
         if (ai.intelli.crash.CrashHandler.isCrashProcess(this)) return
         // loads the saved server addresses, Remote mode and the SSH key into memory before anything connects
         ai.intelli.data.preferences.AuthPreferences(this)
+        // Load the shared Compose state for Developer options before any screen takes a snapshot.
+        ai.intelli.data.debug.DeveloperOptions.init(this)
         // whether replies show their cost (Settings → Appearance), from the prefs file just read
         ai.intelli.data.preferences.ReplyCostSetting.init(this)
+        // jump-to-bottom button position, opacity, idle fade and gap above the input box
+        ai.intelli.data.preferences.JumpButtonSetting.init(this)
         // how the app talks to the Antigravity hub: gRPC, or its WebSocket once gRPC is gone (saved mode, default AUTO)
         ai.intelli.data.remote.core.hubws.HubTransport.init(this)
         // where chat pictures that arrive as data are kept as files (its trim runs in the background)
@@ -108,6 +116,12 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work
         ai.intelli.theme.ThemeManager.init(this)
         // the chat wallpaper choice (the user's picture, if any, loads in the background)
         ai.intelli.theme.ChatWallpaper.init(this)
+        // the terminal: the app theme's colors or Termux's own black look (Settings → Terminal)
+        ai.intelli.theme.ThemeTerminal.init(this)
+        // picture pets (pet packs): the list loads in the background; power state for their still frames
+        ai.intelli.ui.components.pet.pack.PetPacks.init(this)
+        ai.intelli.ui.components.pet.pack.PetStore.init(this)
+        ai.intelli.ui.components.pet.pack.PackPower.start(this)
         // the app language (Settings → Language), from its cache, before the first screen draws
         ai.intelli.i18n.LanguageManager.init(this)
         UpdateCheckWorker.schedule(this)

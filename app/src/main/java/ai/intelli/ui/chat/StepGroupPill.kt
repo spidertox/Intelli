@@ -54,6 +54,8 @@ import ai.intelli.theme.QuotaGreen
 import ai.intelli.ui.components.MarkdownBlock
 import kotlinx.coroutines.delay
 import ai.intelli.i18n.L
+import ai.intelli.ui.components.LocalTalkBackOn
+import ai.intelli.ui.components.a11yMinTouchTarget
 
 /**
  * A run of agent steps folded into one pill: "Working 12s · 5 tool calls · 2 running" while the agent works,
@@ -108,6 +110,7 @@ fun StepGroupPill(group: ChatFeedItem.StepGroup, onToggle: () -> Unit, modifier:
     ) {
         Row(
             modifier = Modifier
+                .a11yMinTouchTarget(LocalTalkBackOn.current)
                 .clip(RoundedCornerShape(10.dp))
                 .clickable(
                     onClickLabel = if (group.expanded) L.chat.stepGroupPill.hideSteps else L.chat.stepGroupPill.showSteps,

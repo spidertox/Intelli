@@ -59,6 +59,8 @@ import ai.intelli.theme.*
 import ai.intelli.i18n.L
 
 private val IMAGE_FILE_REGEX = Regex(".*\\.(png|jpe?g|webp|gif)(\\?.*)?$", RegexOption.IGNORE_CASE)
+// image files whose read counts toward the header's picture badge before the step's detail is loaded
+private val BADGE_IMAGE_EXTS = setOf("png", "jpg", "jpeg", "webp", "gif", "bmp")
 
 /**
  * Clean, professional inline tool call component matching Cursor & Claude developer UI.
@@ -144,6 +146,16 @@ fun AgentToolCallCard(
     val isRejected = toolCall.status == "REJECTED"
     val isSuccess = toolCall.status == "SUCCESS" || (toolCall.status != "FAILED" && !isTerminated && !isRejected && !isPendingApproval && toolCall.exitCode == 0)
     val isFailed = toolCall.status == "FAILED" || (toolCall.exitCode != null && toolCall.exitCode != 0 && !isTerminated && !isRejected)
+    // the header's picture count: an image file read whose step came without its detail (Antigravity) counts as 1
+    // until opening it reads the real pictures (no fetch, just the file name)
+    val badgeCount = remember(shownImages.size, isViewFile, toolCall.detailPending, isSuccess, toolCall.filePath) {
+        when {
+            shownImages.isNotEmpty() -> shownImages.size
+            isViewFile && toolCall.detailPending && isSuccess &&
+                toolCall.filePath?.substringAfterLast('/')?.substringAfterLast('.', "")?.lowercase() in BADGE_IMAGE_EXTS -> 1
+            else -> 0
+        }
+    }
 
     val actionPrefix = when {
         isPendingApproval && isMcp -> L.components.agentToolCallCard.approveMcp
@@ -309,10 +321,14 @@ fun AgentToolCallCard(
                 modifier = Modifier.weight(1f)
             )
 
+            // an Android Automation tool while the virtual screen runs: watch it live
+            if (isMcp && toolCall.name.contains("android_")) ai.intelli.ui.vscreen.VScreenWatchLink()
+
             // Pristine Circular Terminate (Stop) Button while Running
             if (isRunning && onTerminate != null && isBash) {
                 Box(
                     modifier = Modifier
+                        .a11yMinTouchTarget(LocalTalkBackOn.current)
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(ai.intelli.theme.AppColors.danger.copy(alpha = 0.18f))
@@ -333,7 +349,7 @@ fun AgentToolCallCard(
             }
 
             // the tool returned pictures: shown framed when the card is opened
-            if (shownImages.isNotEmpty()) {
+            if (badgeCount > 0) {
                 Row(
                     modifier = Modifier
                         .padding(horizontal = 4.dp)
@@ -344,7 +360,7 @@ fun AgentToolCallCard(
                 ) {
                     Icon(Icons.Default.Image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(11.dp))
                     Spacer(modifier = Modifier.width(3.dp))
-                    Text(shownImages.size.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(badgeCount.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -465,7 +481,7 @@ fun AgentToolCallCard(
 
                             IconButton(
                                 onClick = { showFullScreenViewer = true },
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(26.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Fullscreen,
@@ -487,7 +503,7 @@ fun AgentToolCallCard(
                                         snackbarHostState = snackbarHostState
                                     )
                                 },
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(26.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Download,
@@ -589,6 +605,8 @@ fun AgentToolCallCard(
                             val commandOpen = ToolCallExpansionCache.isPartOpen(toolCall, "command")
                             var commandLong by remember(toolCall.id) { mutableStateOf(false) }
                             Column(Modifier.weight(1f)) {
+                                // the chat's text selection: the command is the card's first text (its island)
+                                val commandFeed = ai.intelli.ui.components.feedselect.rememberFeedText(0L)
                                 Text(
                                     text = commandPrefix,
                                     fontFamily = if (isBash || isMcp) FontFamily.Monospace else FontFamily.Default,
@@ -597,7 +615,11 @@ fun AgentToolCallCard(
                                     color = ClaudeTerracotta,
                                     maxLines = if (commandOpen) Int.MAX_VALUE else COMMAND_FOLD_LINES,
                                     overflow = TextOverflow.Ellipsis,
-                                    onTextLayout = { if (!commandOpen) commandLong = it.hasVisualOverflow }
+                                    onTextLayout = {
+                                        commandFeed?.onTextLayout?.invoke(it)
+                                        if (!commandOpen) commandLong = it.hasVisualOverflow
+                                    },
+                                    modifier = commandFeed?.modifier ?: Modifier
                                 )
                                 if (commandLong || commandOpen) {
                                     Text(
@@ -621,7 +643,7 @@ fun AgentToolCallCard(
                             val fileLinks = LocalFileLinkHandler.current
                             IconButton(
                                 onClick = { fileLinks.onOpenFile(java.net.URLEncoder.encode(openPath, "UTF-8")) },
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
@@ -637,7 +659,7 @@ fun AgentToolCallCard(
                             onClick = {
                                 if (SafeClipboard.copy(context, "Tool Output", toolCall.output)) Toast.makeText(context, L.components.agentToolCallCard.outputCopied, Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ContentCopy,
@@ -736,11 +758,14 @@ fun AgentToolCallCard(
     }
 
     if (showFullOutput) {
-        ToolOutputDialog(
-            title = toolCall.command,
-            output = toolCall.output,
-            onDismiss = { showFullOutput = false }
-        )
+        // a window of its own: never part of the chat's text selection (it has its own)
+        androidx.compose.runtime.CompositionLocalProvider(ai.intelli.ui.components.feedselect.LocalFeedItem provides null) {
+            ToolOutputDialog(
+                title = toolCall.command,
+                output = toolCall.output,
+                onDismiss = { showFullOutput = false }
+            )
+        }
     }
 
     if (showFullScreenViewer) {

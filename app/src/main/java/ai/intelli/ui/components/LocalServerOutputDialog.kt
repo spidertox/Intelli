@@ -88,7 +88,7 @@ fun LocalServerOutputDialog(
 
     val dialogBg = ai.intelli.theme.AppColors.editorBg
     val dialogBorder = BorderStroke(1.dp, ai.intelli.theme.AppColors.editorBorder)
-    val consoleBg = ai.intelli.theme.AppColors.terminalBg
+    val consoleBg = ai.intelli.theme.ThemeTerminal.bg
     val textPrimary = ai.intelli.theme.AppColors.editorText
 
     Dialog(
@@ -360,7 +360,7 @@ fun LocalServerOutputDialog(
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 10.sp,
                                 lineHeight = 13.sp,
-                                color = ai.intelli.theme.AppColors.editorText
+                                color = ai.intelli.theme.ThemeTerminal.on(ai.intelli.theme.AppColors.editorText)
                             )
                         }
                     } else {
@@ -375,7 +375,7 @@ fun LocalServerOutputDialog(
                                 text = L.components.localServerOutput.noBridgeProcessRunningTapRestart,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp,
-                                color = ai.intelli.theme.AppColors.editorMuted,
+                                color = ai.intelli.theme.ThemeTerminal.on(ai.intelli.theme.AppColors.editorMuted, 0.6f),
                                 lineHeight = 18.sp
                             )
                         }

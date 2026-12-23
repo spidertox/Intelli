@@ -220,7 +220,7 @@ fun GitCloneDialog(
                         }
                     }
                     if (!isRunning) {
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = onDismiss, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)) {
                             Icon(Icons.Default.Close, contentDescription = L.common.close, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -312,7 +312,7 @@ fun GitCloneDialog(
                                     cleanLine.startsWith("✅") -> ai.intelli.theme.AppColors.success
                                     cleanLine.startsWith("⚠️") || cleanLine.startsWith("warning:") -> ai.intelli.theme.AppColors.warning
                                     cleanLine.startsWith("=") || cleanLine.startsWith("[") -> ai.intelli.theme.AppColors.info
-                                    else -> ai.intelli.theme.AppColors.editorText
+                                    else -> ai.intelli.theme.AppColors.onTerminal(ai.intelli.theme.AppColors.editorText)
                                 }
                                 Text(
                                     text = cleanLine,

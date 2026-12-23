@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"gemini-server/pkg/procgroup"
 )
 
 var sessionIDRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -46,10 +48,12 @@ var upgrader = websocket.Upgrader{
 //	GET    /api/claude/auth/login/{id}          login state; POST …/code {"code"}; DELETE cancels
 //	GET    /api/claude/usage[?refresh=1]        plan limits & cost (`get_usage`)
 //	GET|PUT /api/claude/settings                ~/.claude/settings.json
+//	PATCH   /api/claude/settings                {"api_timeout_sec": seconds}, 0 clears the override
 //	/api/claude/providers[/{id}[/fetch-models]] custom Anthropic-compatible providers (see providers.go)
 //	GET|PUT /api/claude/memory?scope=user|project&cwd=  CLAUDE.md
 //	GET|DELETE /api/claude/memory/auto?cwd=[&name=]     notes Claude saved by itself for the project
 //	GET|POST|DELETE /api/claude/mcp             MCP servers (status / add / remove)
+//	POST   /api/claude/mcp/device-id            update the phone tools key of a configured MCP server
 //	GET    /api/claude/plugins                  installed + available plugins, marketplaces
 //	POST   /api/claude/plugins/{install|uninstall|enable|disable|update|marketplace-add|marketplace-remove|marketplace-update}
 //	GET    /api/claude/cli/job; POST /api/claude/cli/{install|update}
@@ -74,6 +78,8 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.handleAutoMemory(w, r)
 	case path == "/mcp":
 		m.handleMcp(w, r)
+	case path == "/mcp/device-id" && r.Method == http.MethodPost:
+		m.handleMcpDeviceID(w, r)
 	case path == "/plugins" || strings.HasPrefix(path, "/plugins/"):
 		m.handlePlugins(w, r, strings.TrimPrefix(strings.TrimPrefix(path, "/plugins"), "/"))
 	case path == "/cli/job" || strings.HasPrefix(path, "/cli/"):
@@ -419,6 +425,8 @@ func (m *Manager) serveSessionWS(w http.ResponseWriter, r *http.Request) {
 			var o SpawnOptions
 			_ = json.Unmarshal(msg, &o)
 			sess.Configure(o)
+			// a Teams member whose setup changed: its next prompt starts a process on the new one
+			sess.RestartForCrew()
 		case "bridge_restart":
 			// options of the new process (another provider), applied by the next prompt
 			var o SpawnOptions
@@ -428,6 +436,10 @@ func (m *Manager) serveSessionWS(w http.ResponseWriter, r *http.Request) {
 		case "bridge_kill":
 			sess.Kill()
 		default:
+			if head.Type == "user" {
+				// the setup changed while a turn ran: restart now that it is over
+				sess.RestartForCrew()
+			}
 			if err := sess.Write(msg); err != nil {
 				sub.send(errorMessage(err.Error()))
 			}
@@ -446,6 +458,7 @@ func (m *Manager) runCLI(timeout time.Duration, args ...string) ([]byte, error) 
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = m.HomeDir
+	procgroup.HideConsole(cmd)
 	return cmd.Output()
 }
 

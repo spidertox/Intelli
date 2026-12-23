@@ -41,6 +41,8 @@ import ai.intelli.theme.QuotaRed
 import ai.intelli.theme.isAppInDarkTheme
 import ai.intelli.ui.components.ClaudeAccent
 import ai.intelli.i18n.L
+import ai.intelli.ui.components.LocalTalkBackOn
+import ai.intelli.ui.components.a11yMinTouchTarget
 
 @Composable
 fun claudeCardColor(): Color = ai.intelli.theme.AppColors.card
@@ -148,7 +150,8 @@ fun ControlChip(
     onLongClickLabel: String? = null
 ) {
     Surface(
-        modifier = modifier.clip(RoundedCornerShape(14.dp)).then(
+        // TalkBack on: a tappable chip is at least 48dp (nothing changes otherwise)
+        modifier = modifier.a11yMinTouchTarget(LocalTalkBackOn.current && (onClick != null || onLongClick != null)).clip(RoundedCornerShape(14.dp)).then(
             when {
                 onLongClick != null -> Modifier.combinedClickable(
                     onLongClickLabel = onLongClickLabel,

@@ -817,6 +817,8 @@ func agentName(agent string) string {
 		return "OpenCode"
 	case "agy":
 		return "Antigravity"
+	case "dsh":
+		return "DeepSeek Harness"
 	case "", "user":
 		return "User"
 	}

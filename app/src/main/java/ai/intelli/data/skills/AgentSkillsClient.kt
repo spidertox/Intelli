@@ -90,7 +90,8 @@ private data class AgyPluginStatesReply(val success: Boolean = false, val error:
  * work where the agents run (this phone, or the PC in server mode).
  */
 object AgentSkillsClient {
-    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+    // (coerceInputValues: a list the bridge sends as null, e.g. "replaced" when nothing was replaced, reads as empty)
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
 
     private val _changes = kotlinx.coroutines.flow.MutableSharedFlow<AgentKind>(extraBufferCapacity = 8)
     /** An agent's skills or plugins were changed here: its "/" menu is read again (the app's view model listens). */
@@ -110,6 +111,7 @@ object AgentSkillsClient {
         AgentKind.ACP -> "acp"
         // (has no skills; never asked)
         AgentKind.LOCAL -> "local"
+        AgentKind.DSH -> "dsh"
     }
 
     private fun url(path: String) = AuthPreferences.currentBridgeHttpUrl.trimEnd('/') + "/api/agent-skills" + path

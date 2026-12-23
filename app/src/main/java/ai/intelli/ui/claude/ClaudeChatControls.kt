@@ -86,6 +86,8 @@ import kotlinx.coroutines.delay
 import ai.intelli.i18n.L
 import ai.intelli.ui.components.mergedIntoRow
 import ai.intelli.ui.components.toggleRowSemantics
+import ai.intelli.ui.components.LocalTalkBackOn
+import ai.intelli.ui.components.a11yMinTouchTarget
 
 /** Provider chips of the Claude model sheet besides "@provider": every model, and the Claude plan's own. */
 private const val FILTER_ALL = "all"
@@ -276,11 +278,13 @@ fun ClaudeControlsStrip(
 fun ClaudeModelSheet(
     backend: ClaudeChatBackend,
     account: ClaudeAccountManager,
+    apiModelsOnly: Boolean,
     onDismiss: () -> Unit
 ) {
     val models by backend.modelInfos.collectAsState()
     val fallback by backend.availableModels.collectAsState()
     val selected by backend.selectedModelId.collectAsState()
+    val isRunning by backend.isCurrentChatActivelyRunning.collectAsState()
     val active by backend.activeModel.collectAsState()
     val effort by backend.effort.collectAsState()
     val thinking by backend.thinkingEnabled.collectAsState()
@@ -325,7 +329,7 @@ fun ClaudeModelSheet(
             // Claude's own models need the Claude login; the providers' models only their key
             val signedOut = accountState == ai.intelli.data.agent.claude.ClaudeStatus.SIGNED_OUT
             val rows = when {
-                signedOut -> emptyList()
+                signedOut || apiModelsOnly -> emptyList()
                 models.isNotEmpty() -> models.map { Triple(it.value, it.displayName.ifBlank { it.value }, it.description) }
                 else -> fallback.filter { ClaudeChatBackend.providerOf(it.id).isEmpty() }.map { Triple(it.id, it.displayName, it.description) }
             }
@@ -336,7 +340,7 @@ fun ClaudeModelSheet(
             // picked comes back; one that is gone falls back to the Claude plan (All while signed out of Claude)
             val chips = if (customSections.isEmpty()) emptyList() else buildList {
                 add(ai.intelli.ui.models.ProviderChip(FILTER_ALL, L.models.providerFilter.all, rows.size + customCount))
-                add(ai.intelli.ui.models.ProviderChip(FILTER_PLAN, L.common.claude, rows.size, ClaudeChatBackend.providerOf(selected).isEmpty()))
+                if (!apiModelsOnly) add(ai.intelli.ui.models.ProviderChip(FILTER_PLAN, L.common.claude, rows.size, ClaudeChatBackend.providerOf(selected).isEmpty()))
                 customSections.forEach { p ->
                     add(ai.intelli.ui.models.ProviderChip("@${p.id}", p.name, p.models.size, ClaudeChatBackend.providerOf(selected) == p.id))
                 }
@@ -344,11 +348,11 @@ fun ClaudeModelSheet(
             val shownFilter = when {
                 chips.isEmpty() -> FILTER_ALL
                 chips.any { it.key == providerFilter } -> providerFilter!!
-                signedOut -> FILTER_ALL
+                signedOut || apiModelsOnly -> FILTER_ALL
                 else -> FILTER_PLAN
             }
             // the Claude plan's models and its usage (5h / 7d, groups) show under All and Claude only
-            val showPlan = shownFilter == FILTER_ALL || shownFilter == FILTER_PLAN
+            val showPlan = !apiModelsOnly && (shownFilter == FILTER_ALL || shownFilter == FILTER_PLAN)
             val shownCustom = when (shownFilter) {
                 FILTER_ALL -> customSections
                 FILTER_PLAN -> emptyList()
@@ -411,8 +415,16 @@ fun ClaudeModelSheet(
                 val isSel = value == selected
                 Surface(
                     onClick = {
-                        backend.selectModel(value)
-                        onDismiss()
+                        if (isRunning) {
+                            android.widget.Toast.makeText(
+                                context,
+                                "Wait for the reply to finish or stop it to switch models",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            backend.selectModel(value)
+                            onDismiss()
+                        }
                     },
                     enabled = groupControl == null,
                     shape = RoundedCornerShape(14.dp),
@@ -775,7 +787,7 @@ private fun SubagentsChip(subagents: List<ai.intelli.domain.model.Conversation>,
     var open by remember { mutableStateOf(false) }
     Box {
         Surface(
-            modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { open = true },
+            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).clip(RoundedCornerShape(14.dp)).clickable { open = true },
             shape = RoundedCornerShape(14.dp),
             color = if (running > 0) green.copy(alpha = 0.14f) else MaterialTheme.colorScheme.background,
             border = BorderStroke(1.dp, if (running > 0) green.copy(alpha = 0.45f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
@@ -874,6 +886,7 @@ private fun SubagentTreeRow(row: SubagentTreeItem, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp)
+            .a11yMinTouchTarget(LocalTalkBackOn.current)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             // the tree's guide lines: one per level above this row

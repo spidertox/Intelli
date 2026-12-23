@@ -32,6 +32,8 @@ import ai.intelli.ui.components.bouncyVerticalScroll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ai.intelli.i18n.L
+import ai.intelli.ui.settings.SettingsSection
+import ai.intelli.ui.settings.search.searchableSetting
 import ai.intelli.ui.components.mergedIntoRow
 import ai.intelli.ui.components.toggleRowSemantics
 
@@ -128,7 +130,13 @@ fun ConnectPcScreen(cardBg: Color, cardBorder: BorderStroke) {
             val onToggleEnabled: (Boolean) -> Unit = { on ->
                 if (!on && active != null) confirmOff = true else PcConnect.setEnabled(on)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.toggleRowSemantics(enabled, onToggleEnabled)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.searchableSetting(
+                    SettingsSection.CONNECT_PC, L.pc.connectPc.connectToPc, hint = L.pc.connectPc.useTheAgentsRunningOnYour,
+                    keywords = "vscode computer desktop remote ssh"
+                ).toggleRowSemantics(enabled, onToggleEnabled)
+            ) {
                 Box(Modifier.size(38.dp).background(PcAccent.copy(alpha = 0.14f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.Computer, null, tint = PcAccent, modifier = Modifier.size(22.dp))
                 }
@@ -177,7 +185,10 @@ fun ConnectPcScreen(cardBg: Color, cardBorder: BorderStroke) {
                         onRemove = { removing = pc }
                     )
                 }
-                Button(onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { showAdd = true },
+                    modifier = Modifier.searchableSetting(SettingsSection.CONNECT_PC, L.pc.connectPc.addAPc, keywords = "pair new computer code").fillMaxWidth()
+                ) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(L.pc.connectPc.addAPc)
                 }
             }
