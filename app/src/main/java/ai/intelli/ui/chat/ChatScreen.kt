@@ -433,19 +433,6 @@ fun ChatScreen(
     // a Claude Code subagent's transcript: it can only be read
     val isReadOnlyChat = currentConv?.readOnly == true
     // subagents of the chat on screen (and theirs), newest first: the agents chip of the Claude strip
-    val chatSubagents = remember(conversations, currentConv?.id) {
-        val root = currentConv?.id
-        if (root == null) emptyList() else {
-            val byParent = conversations.filter { it.parentConversationId != null }.groupBy { it.parentConversationId }
-            val seen = HashSet<String>()
-            val out = ArrayList<ai.intelli.domain.model.Conversation>()
-            fun collect(id: String) {
-                byParent[id].orEmpty().forEach { c -> if (seen.add(c.id)) { out.add(c); collect(c.id) } }
-            }
-            collect(root)
-            out.sortedByDescending { it.createdAt }
-        }
-    }
     val newChatAgent by viewModel.newChatAgent.collectAsState()
     val isClaudeChat = currentConv?.agent == ai.intelli.domain.model.AgentKind.CLAUDE
     val isOpenCodeChat = currentConv?.agent == ai.intelli.domain.model.AgentKind.OPENCODE
@@ -558,8 +545,6 @@ fun ChatScreen(
     val userEmail by viewModel.userEmail.collectAsState()
     val projectId by viewModel.projectId.collectAsState()
     val tier by viewModel.tier.collectAsState()
-    val summarizingModelName by viewModel.summarizingModelName.collectAsState()
-    val pendingQueuedUserMessage by viewModel.pendingQueuedUserMessage.collectAsState()
     val contextWindowLimit by viewModel.contextWindowLimit.collectAsState()
 
     val summaryModelIdPref by viewModel.summaryModelIdPref.collectAsState()
@@ -568,14 +553,10 @@ fun ChatScreen(
     val incomingMarkdownPreview by viewModel.incomingMarkdownPreview.collectAsState()
     val isDevModeEnabled by viewModel.isDevModeEnabled.collectAsState()
     val chatFontScale by viewModel.chatFontScale.collectAsState(initial = 1.0f)
-    val claudeCompacting by claudeBackend.isCompacting.collectAsState()
     // Antigravity: a /compact the user sent is running; the chat's context window reading (/context, its chip)
-    val agyCompacting by viewModel.agyBackend.isCompacting.collectAsState()
     val agyContextUsage by viewModel.agyBackend.contextUsage.collectAsState()
     var showAgyContext by remember { mutableStateOf(false) }
-    val bridgeStatusMessage by viewModel.bridgeStatusMessage.collectAsState()
     val isServerOnline by viewModel.isServerOnline.collectAsState()
-    val isReconnecting by viewModel.isReconnecting.collectAsState()
     val isBridgeOnline by viewModel.isBridgeOnline.collectAsState()
     val connectionState by viewModel.connectionState.collectAsState()
     val conversationError by viewModel.conversationError.collectAsState()
@@ -583,8 +564,6 @@ fun ChatScreen(
     val isActivelyRunning by viewModel.isCurrentChatActivelyRunning.collectAsState()
     // TalkBack on: the chat speaks "Reply finished", approvals and questions (ChatTalkBackAnnouncer); off: nothing runs
     val talkBackOn = ai.intelli.ui.components.rememberTalkBackOn()
-    val isBackgroundActive by viewModel.isCurrentChatBackgroundActive.collectAsState()
-    val queuedMessages by viewModel.queuedMessages.collectAsState()
     val quotaSummary by viewModel.quotaSummary.collectAsState()
     val preferredModelName by viewModel.preferredModelName.collectAsState()
     val isLocalToolsEnabled by viewModel.isLocalToolsEnabled.collectAsState(initial = false)
@@ -647,15 +626,9 @@ fun ChatScreen(
     val isNetworkInspectorEnabled by viewModel.isNetworkInspectorEnabled.collectAsState()
     val isFloatingNetworkInspectorEnabled by viewModel.isFloatingNetworkInspectorEnabled.collectAsState()
     var showNetworkInspectorDialog by remember { mutableStateOf(false) }
-    val isTranscribingAudio by viewModel.isTranscribingAudio.collectAsState()
-    val pendingLoginUrl by viewModel.pendingLoginUrl.collectAsState()
-    val agyLoginIssue by viewModel.agyLoginIssue.collectAsState()
     val hubStatus by viewModel.hubStatus.collectAsState()
     val systemConnectionState by viewModel.systemConnectionState.collectAsState()
-    val isNetworkConnected by viewModel.isNetworkConnectedState.collectAsState()
     val isAnyGenerationOrTaskActive by viewModel.isAnyGenerationOrTaskActive.collectAsState()
-    val screenAwakeReasons by viewModel.screenAwakeReasons.collectAsState()
-    var screenAwakeInfoOpen by remember { mutableStateOf(false) }
 
     DisposableEffect(isAnyGenerationOrTaskActive) {
         val window = (context as? Activity)?.window
@@ -877,7 +850,6 @@ fun ChatScreen(
     // Per-agent health for the status dot, accounts, new-chat picker and empty chat (only enabled agents)
     val enabledAgents by viewModel.enabledAgents.collectAsState()
     val isApplyingAgents by viewModel.isApplyingAgents.collectAsState()
-    val claudeStartup by claudeBackend.startupStatus.collectAsState()
     val claudeModelList by claudeBackend.availableModels.collectAsState()
     val claudeModelsError by claudeBackend.modelsError.collectAsState()
     val claudeModelsRefreshing by claudeBackend.isRefreshingModels.collectAsState()
@@ -893,12 +865,6 @@ fun ChatScreen(
         isCodexChat -> codexAccountState == CodexState.SIGNED_OUT && codexHasCustomModels
         isClaudeChat -> claudeState.needsSignIn && claudeHasCustomModels
         else -> false
-    }
-    val needsApiModel = apiModelsOnly && if (isCodexChat) {
-        val providerId = codexProviderOf(selectedModelId)
-        codexProviders.none { it.id == providerId }
-    } else {
-        claudeProviders.none { it.id == claudeProviderId }
     }
     val claudeStatusError by viewModel.claudeAccount.statusError.collectAsState()
     // a reply failed because the Claude sign-in expired while the app stayed open: once the re-check confirms the
@@ -1020,37 +986,8 @@ fun ChatScreen(
     )
 
     // Codex's "/" commands that open a screen of the app instead of going to Codex
-    val handleCodexCommand: (ai.intelli.data.agent.codex.CodexChatBackend.AppCommand) -> Unit = { cmd ->
-        when (cmd) {
-            ai.intelli.data.agent.codex.CodexChatBackend.AppCommand.MODEL_PICKER -> openChatModelSelector()
-            ai.intelli.data.agent.codex.CodexChatBackend.AppCommand.SETTINGS -> { openCodexSettings = true; showSettingsDialog = true }
-            ai.intelli.data.agent.codex.CodexChatBackend.AppCommand.MCP -> {
-                codexSettingsPage = ai.intelli.ui.codex.CodexSettingsPage.MCP
-                showSettingsDialog = true
-            }
-            ai.intelli.data.agent.codex.CodexChatBackend.AppCommand.NEW_CHAT -> viewModel.startNewChat(ai.intelli.domain.model.AgentKind.CODEX)
-        }
-    }
 
     // Slash commands Claude's CLI only shows in a terminal: the app opens its own screen instead
-    val handleClaudeCommand: (ai.intelli.data.agent.claude.ClaudeAppCommand) -> Unit = { cmd ->
-        when (cmd) {
-            ai.intelli.data.agent.claude.ClaudeAppCommand.Usage -> showClaudeUsage = true
-            ai.intelli.data.agent.claude.ClaudeAppCommand.Context -> showClaudeContext = true
-            ai.intelli.data.agent.claude.ClaudeAppCommand.ModelPicker -> openChatModelSelector()
-            ai.intelli.data.agent.claude.ClaudeAppCommand.Mcp -> {
-                claudeSettingsPage = ai.intelli.ui.claude.ClaudeSettingsPage.MCP
-                showSettingsDialog = true
-            }
-            ai.intelli.data.agent.claude.ClaudeAppCommand.Settings -> {
-                claudeSettingsPage = ai.intelli.ui.claude.ClaudeSettingsPage.DEFAULTS
-                showSettingsDialog = true
-            }
-            ai.intelli.data.agent.claude.ClaudeAppCommand.NewChat -> viewModel.startNewChat(ai.intelli.domain.model.AgentKind.CLAUDE)
-            is ai.intelli.data.agent.claude.ClaudeAppCommand.Done ->
-                ai.intelli.ui.components.AppToastHelper.showToast(cmd.message, ai.intelli.ui.components.ChatToastType.SUCCESS)
-        }
-    }
     var showAccountsDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -1066,8 +1003,6 @@ fun ChatScreen(
     }
 
     val attachments by viewModel.attachments.collectAsState()
-    val isUploadingAttachment by viewModel.isUploadingAttachment.collectAsState()
-    val attachmentProgress by viewModel.attachmentProgress.collectAsState()
 
     val photoPickerLauncher = rememberFilePickerLauncher(
         contract = PickImagesContract()
@@ -1207,31 +1142,6 @@ fun ChatScreen(
         }
     }
     // The `/` and `@` popups depend only on the command / mention being typed, so ordinary typing doesn't redraw this screen
-    val slashTrigger by remember {
-        derivedStateOf {
-            val text = inputState.text
-            val index = text.lastIndexOf('/')
-            val isCommand = index == 0 || (index > 0 && text[index - 1].isWhitespace())
-            if (isCommand && !text.subSequence(index, text.length).contains(' ')) {
-                SlashTrigger(index, text.subSequence(index + 1, text.length).toString(), text.subSequence(0, index).isBlank())
-            } else null
-        }
-    }
-    val mentionTrigger by remember {
-        derivedStateOf {
-            val text = inputState.text
-            // The word being typed at the cursor (not just the end of the text), with nothing selected. Its @ must start
-            // the text or follow a space, so an email address (user@example.com) is no mention.
-            val selection = inputState.selection
-            val cursor = selection.end
-            val index = if (selection.collapsed) text.subSequence(0, cursor).lastIndexOf('@') else -1
-            if (index >= 0 && (index == 0 || text[index - 1].isWhitespace()) &&
-                text.subSequence(index + 1, cursor).none { it.isWhitespace() }
-            ) {
-                MentionTrigger(index, cursor, text.subSequence(index + 1, cursor).toString())
-            } else null
-        }
-    }
     var pendingMessageAction by remember { mutableStateOf<PendingMessageAction?>(null) }
     // Project checkpoints: the open chat's restore points, the "go back" sheet, and the one-time "track this project?"
     val messageCheckpoints by viewModel.messageCheckpoints.collectAsState()
@@ -1257,7 +1167,6 @@ fun ChatScreen(
     val terminatedToolDialogState by viewModel.terminatedToolDialog.collectAsState()
     val isConversationsLoading by viewModel.isConversationsLoading.collectAsState()
     val hasReceivedInitialSync by viewModel.hasReceivedInitialSync.collectAsState()
-    val isLoadingConversation by remember(screenFeedState) { derivedStateOf { screenFeedState.value.loading } }
     val mcpServers by viewModel.mcpServers.collectAsState()
     val isMcpLoading by viewModel.isMcpLoading.collectAsState()
     val isMcpRefreshing by viewModel.isMcpRefreshing.collectAsState()
@@ -1291,9 +1200,6 @@ fun ChatScreen(
     val openCodeSlashCommands by openCodeBackend.slashCommands.collectAsState()
     // each agent's own list (what it really loads: the user's, the plugins' and the project's skills, its commands)
     val dshSlashCommands by viewModel.dshBackend.slashCommands.collectAsState()
-    val effectiveSlashCommands = ai.intelli.ui.acp.acpEffectiveSlashCommands(
-        if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat) emptyList() else if (isDshChat) dshSlashCommands else allSlashCommands
-    )
 
     // the "/" menu follows the open chat's project
     LaunchedEffect(currentConv?.id, currentConv?.workspaceUri, currentConv?.agent) {
@@ -1422,7 +1328,6 @@ fun ChatScreen(
     val feedSnapshot = freshFeed ?: lastFeed[0]?.takeIf { messages.isNotEmpty() }
     /** The messages the rows on screen were made from (the live [messages] may be a frame ahead). */
     val rowMessages = feedSnapshot?.messages ?: emptyList()
-    val feedNotReady = feedSnapshot == null && messages.isNotEmpty()
     // folding steps into pills parses nothing: done here, so opening or closing a pill is instant
     val feedItems = remember(feedSnapshot, groupAgentSteps, groupStepsMin, expandedStepGroups) {
         StepGroups.apply(feedSnapshot?.rows ?: emptyList(), groupAgentSteps, groupStepsMin, expandedStepGroups, rowMessages)
@@ -1494,11 +1399,9 @@ fun ChatScreen(
             }
         }
     }
-    val isAtBottom by isAtBottomState
 
     // The rows' messages as they are right now, for an action that runs on a tap (editing a prompt): read when tapped,
     // so that action is made once and doesn't change on every update
-    val latestRowMessages by rememberUpdatedState(rowMessages)
 
     // C: is any row of the newest message on screen? While none is, message updates are paced (see readingOlder)
     val newestMessageFirstRow = remember(feedItems) { firstRowOfNewestMessage(feedItems) }
@@ -1732,7 +1635,6 @@ fun ChatScreen(
         (ai.intelli.ui.acp.isAcpChatOnScreen() && ai.intelli.ui.acp.acpHasPendingApprovalsOnScreen()) ||
         (isDshChat && dshPending.isNotEmpty()) ||
         lastToolCalls.any { it.status == "PENDING_APPROVAL" || it.status == "AWAITING_CHOICE" }
-    val showWorkingRow = (isRunningOrStreaming || holdingTail) && !waitingForUser && !footerShown
 
     val currentModel = if (isClaudeChat) {
         claudeModelList.find { it.id == selectedModelId } ?: AiModel(
@@ -1783,9 +1685,7 @@ fun ChatScreen(
             family = ai.intelli.domain.model.ModelFamily.OTHER
         )
     } else AiModel.findInList(enabledModels, selectedModelId, preferredModelName)
-    val currentQuota = quotas.find { it.modelId == selectedModelId }
 
-    val activeChatProject by IdeDaemonManager.activeProject.collectAsState()
     val usedProjects by IdeDaemonManager.projects.collectAsState()
     var showProjectDropdown by remember { mutableStateOf(false) }
 
@@ -1820,40 +1720,9 @@ fun ChatScreen(
     }
     val showJarvisShortcut = jarvisEnabled && !isJarvisTextChat
     var showJarvisModeConfirmation by rememberSaveable { mutableStateOf(false) }
-    val newChatAgentPicker: @Composable () -> Unit = {
-        val teamMembers by ai.intelli.data.teams.TeamCore.members.collectAsState()
-        val teamVersion by ai.intelli.data.teams.TeamCore.version.collectAsState()
-        val teamPending by ai.intelli.data.teams.TeamCore.pending.collectAsState()
-        val teamChats = remember(teamVersion) { if (ai.intelli.data.teams.TeamCore.attached) ai.intelli.data.teams.TeamCore.chats() else emptyList() }
-        val teamsAvailable = !isInFloatingWindow && ai.intelli.data.teams.TeamCore.attached && (teamMembers.isNotEmpty() || teamChats.isNotEmpty())
-        val linkedTeamMember = remember(currentConv?.id, teamPending, teamVersion) {
-            if (ai.intelli.data.teams.TeamCore.attached) ai.intelli.data.teams.TeamCore.memberOfChat(currentConv?.id) else null
-        }
-        ai.intelli.ui.components.AgentPicker(
-            selected = currentConv?.agent ?: newChatAgent,
-            onSelect = pickAgent,
-            modifier = Modifier.padding(top = 16.dp),
-            agents = enabledAgents,
-            statusColors = agentEntries.associate { it.agent to it.color },
-            statusLabels = agentEntries.associate { it.agent to it.label },
-            onNewJarvisChat = if (showJarvisShortcut) { { showJarvisModeConfirmation = true } } else null,
-            teamsSelected = linkedTeamMember != null,
-            onOpenTeams = if (teamsAvailable) { { ai.intelli.ui.teams.TeamsOverlayState.showNewChatPicker.value = true } } else null
-        )
-    }
 
     /** Opens a chat Jarvis points at (a task of its team) and keeps the way back to the Jarvis chat. */
     // made once (it goes to the Jarvis cards in the list): reads the chat, rows and scroll position when tapped
-    val openJarvisLinkedChat: (String) -> Unit = remember(viewModel, conversationBackStack) {
-        { targetId ->
-            val currentId = currentConv?.id
-            if (!currentId.isNullOrBlank() && !currentId.equals(targetId, ignoreCase = true)) {
-                ai.intelli.ui.components.ChatViewStash.save(currentId, linkOpenGroups.keys.toSet())
-                conversationBackStack.add(currentId)
-            }
-            viewModel.selectConversation(targetId)
-        }
-    }
     val navigateBackConversation: () -> Unit = {
         while (conversationBackStack.isNotEmpty()) {
             val prevId = conversationBackStack.removeAt(conversationBackStack.lastIndex)
@@ -2162,6 +2031,179 @@ fun ChatScreen(
                 modifier = Modifier.hiddenWhileOffscreen(!showArtifactsDrawer && !(showLocalTerminalDialog && isInFloatingWindow)),
                 drawerContent = drawerContent
             ) {
+        // DEX register limit: this content lambda captured so many ChatScreen locals that its
+        // generated method had 256 parameters, over the 255-register invoke limit, and ART
+        // rejected the class on launch (VerifyError). The declarations below therefore live
+        // inside the lambda instead of being captured by it: flow values are collected here
+        // (shadowing the outer ones, which the drawer and dialogs still use), and state that
+        // only this content uses is declared here. Do not move them back out.
+        val conversations by viewModel.conversations.collectAsState()
+        val jarvisConversations by viewModel.jarvisConversations.collectAsState()
+        val jarvisEnabled by ai.intelli.data.jarvis.JarvisPreferences.enabled.state.collectAsState()
+        val currentConv by viewModel.currentConversation.collectAsState()
+        val newChatAgent by viewModel.newChatAgent.collectAsState()
+        val openCodePending by openCodeBackend.pendingPermissions.collectAsState()
+        val openCodeState by openCodeBackend.state.collectAsState()
+        val codexPending by codexBackend.pendingApprovals.collectAsState()
+        val codexState by codexBackend.chatState.collectAsState()
+        val claudePending by claudeBackend.pendingPermissions.collectAsState()
+        val artifacts by viewModel.artifacts.collectAsState()
+        val selectedModelId by viewModel.selectedModelId.collectAsState()
+        val enabledModels by viewModel.enabledModels.collectAsState()
+        val isDevModeEnabled by viewModel.isDevModeEnabled.collectAsState()
+        val chatFontScale by viewModel.chatFontScale.collectAsState(initial = 1.0f)
+        val isServerOnline by viewModel.isServerOnline.collectAsState()
+        val conversationError by viewModel.conversationError.collectAsState()
+        val isActivelyRunning by viewModel.isCurrentChatActivelyRunning.collectAsState()
+        val isLocalToolsEnabled by viewModel.isLocalToolsEnabled.collectAsState(initial = false)
+        val isLocalToolsInstalled by viewModel.isLocalToolsInstalled.collectAsState(initial = false)
+        val useSshTerminal by viewModel.useSshTerminal.collectAsState(initial = false)
+        val agyHubUrl by viewModel.agyHubUrl.collectAsState(initial = AuthPreferences.currentHubUrl)
+        val showMessageStats by viewModel.showMessageStats.collectAsState()
+        val chatHeaderItems by viewModel.chatHeaderItems.collectAsState()
+        val systemConnectionState by viewModel.systemConnectionState.collectAsState()
+        val isAnyGenerationOrTaskActive by viewModel.isAnyGenerationOrTaskActive.collectAsState()
+        val cloudProjects by ai.intelli.data.agent.agy.AgyCloud.projects.collectAsState()
+        val voiceCall by ai.intelli.data.voice.AgyVoiceCall.state.collectAsState()
+        val pendingApprovals by viewModel.pendingApprovals.collectAsState()
+        val enabledAgents by viewModel.enabledAgents.collectAsState()
+        val claudeState by viewModel.claudeAccount.state.collectAsState()
+        val claudeStatusError by viewModel.claudeAccount.statusError.collectAsState()
+        val attachments by viewModel.attachments.collectAsState()
+        val messageCheckpoints by viewModel.messageCheckpoints.collectAsState()
+        val thinkingPref by viewModel.thinkingPreference.collectAsState()
+        val installedPlugins by viewModel.installedPlugins.collectAsState()
+        val chatSubagents = remember(conversations, currentConv?.id) {
+            val root = currentConv?.id
+            if (root == null) emptyList() else {
+                val byParent = conversations.filter { it.parentConversationId != null }.groupBy { it.parentConversationId }
+                val seen = HashSet<String>()
+                val out = ArrayList<ai.intelli.domain.model.Conversation>()
+                fun collect(id: String) {
+                    byParent[id].orEmpty().forEach { c -> if (seen.add(c.id)) { out.add(c); collect(c.id) } }
+                }
+                collect(root)
+                out.sortedByDescending { it.createdAt }
+            }
+        }
+        val summarizingModelName by viewModel.summarizingModelName.collectAsState()
+        val pendingQueuedUserMessage by viewModel.pendingQueuedUserMessage.collectAsState()
+        val claudeCompacting by claudeBackend.isCompacting.collectAsState()
+        val agyCompacting by viewModel.agyBackend.isCompacting.collectAsState()
+        val bridgeStatusMessage by viewModel.bridgeStatusMessage.collectAsState()
+        val isReconnecting by viewModel.isReconnecting.collectAsState()
+        val isBackgroundActive by viewModel.isCurrentChatBackgroundActive.collectAsState()
+        val queuedMessages by viewModel.queuedMessages.collectAsState()
+        val isTranscribingAudio by viewModel.isTranscribingAudio.collectAsState()
+        val pendingLoginUrl by viewModel.pendingLoginUrl.collectAsState()
+        val agyLoginIssue by viewModel.agyLoginIssue.collectAsState()
+        val isNetworkConnected by viewModel.isNetworkConnectedState.collectAsState()
+        val screenAwakeReasons by viewModel.screenAwakeReasons.collectAsState()
+        var screenAwakeInfoOpen by remember { mutableStateOf(false) }
+        val claudeStartup by claudeBackend.startupStatus.collectAsState()
+        val needsApiModel = apiModelsOnly && if (isCodexChat) {
+            val providerId = codexProviderOf(selectedModelId)
+            codexProviders.none { it.id == providerId }
+        } else {
+            claudeProviders.none { it.id == claudeProviderId }
+        }
+        val handleCodexCommand: (ai.intelli.data.agent.codex.CodexChatBackend.AppCommand) -> Unit = { cmd ->
+            when (cmd) {
+                ai.intelli.data.agent.codex.CodexChatBackend.AppCommand.MODEL_PICKER -> openChatModelSelector()
+                ai.intelli.data.agent.codex.CodexChatBackend.AppCommand.SETTINGS -> { openCodexSettings = true; showSettingsDialog = true }
+                ai.intelli.data.agent.codex.CodexChatBackend.AppCommand.MCP -> {
+                    codexSettingsPage = ai.intelli.ui.codex.CodexSettingsPage.MCP
+                    showSettingsDialog = true
+                }
+                ai.intelli.data.agent.codex.CodexChatBackend.AppCommand.NEW_CHAT -> viewModel.startNewChat(ai.intelli.domain.model.AgentKind.CODEX)
+            }
+        }
+        val handleClaudeCommand: (ai.intelli.data.agent.claude.ClaudeAppCommand) -> Unit = { cmd ->
+            when (cmd) {
+                ai.intelli.data.agent.claude.ClaudeAppCommand.Usage -> showClaudeUsage = true
+                ai.intelli.data.agent.claude.ClaudeAppCommand.Context -> showClaudeContext = true
+                ai.intelli.data.agent.claude.ClaudeAppCommand.ModelPicker -> openChatModelSelector()
+                ai.intelli.data.agent.claude.ClaudeAppCommand.Mcp -> {
+                    claudeSettingsPage = ai.intelli.ui.claude.ClaudeSettingsPage.MCP
+                    showSettingsDialog = true
+                }
+                ai.intelli.data.agent.claude.ClaudeAppCommand.Settings -> {
+                    claudeSettingsPage = ai.intelli.ui.claude.ClaudeSettingsPage.DEFAULTS
+                    showSettingsDialog = true
+                }
+                ai.intelli.data.agent.claude.ClaudeAppCommand.NewChat -> viewModel.startNewChat(ai.intelli.domain.model.AgentKind.CLAUDE)
+                is ai.intelli.data.agent.claude.ClaudeAppCommand.Done ->
+                    ai.intelli.ui.components.AppToastHelper.showToast(cmd.message, ai.intelli.ui.components.ChatToastType.SUCCESS)
+            }
+        }
+        val isUploadingAttachment by viewModel.isUploadingAttachment.collectAsState()
+        val attachmentProgress by viewModel.attachmentProgress.collectAsState()
+        val slashTrigger by remember {
+            derivedStateOf {
+                val text = inputState.text
+                val index = text.lastIndexOf('/')
+                val isCommand = index == 0 || (index > 0 && text[index - 1].isWhitespace())
+                if (isCommand && !text.subSequence(index, text.length).contains(' ')) {
+                    SlashTrigger(index, text.subSequence(index + 1, text.length).toString(), text.subSequence(0, index).isBlank())
+                } else null
+            }
+        }
+        val mentionTrigger by remember {
+            derivedStateOf {
+                val text = inputState.text
+                // The word being typed at the cursor (not just the end of the text), with nothing selected. Its @ must start
+                // the text or follow a space, so an email address (user@example.com) is no mention.
+                val selection = inputState.selection
+                val cursor = selection.end
+                val index = if (selection.collapsed) text.subSequence(0, cursor).lastIndexOf('@') else -1
+                if (index >= 0 && (index == 0 || text[index - 1].isWhitespace()) &&
+                    text.subSequence(index + 1, cursor).none { it.isWhitespace() }
+                ) {
+                    MentionTrigger(index, cursor, text.subSequence(index + 1, cursor).toString())
+                } else null
+            }
+        }
+        val isLoadingConversation by remember(screenFeedState) { derivedStateOf { screenFeedState.value.loading } }
+        val effectiveSlashCommands = ai.intelli.ui.acp.acpEffectiveSlashCommands(
+            if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat) emptyList() else if (isDshChat) dshSlashCommands else allSlashCommands
+        )
+        val feedNotReady = feedSnapshot == null && messages.isNotEmpty()
+        val isAtBottom by isAtBottomState
+        val latestRowMessages by rememberUpdatedState(rowMessages)
+        val showWorkingRow = (isRunningOrStreaming || holdingTail) && !waitingForUser && !footerShown
+        val currentQuota = quotas.find { it.modelId == selectedModelId }
+        val activeChatProject by IdeDaemonManager.activeProject.collectAsState()
+        val newChatAgentPicker: @Composable () -> Unit = {
+            val teamMembers by ai.intelli.data.teams.TeamCore.members.collectAsState()
+            val teamVersion by ai.intelli.data.teams.TeamCore.version.collectAsState()
+            val teamPending by ai.intelli.data.teams.TeamCore.pending.collectAsState()
+            val teamChats = remember(teamVersion) { if (ai.intelli.data.teams.TeamCore.attached) ai.intelli.data.teams.TeamCore.chats() else emptyList() }
+            val teamsAvailable = !isInFloatingWindow && ai.intelli.data.teams.TeamCore.attached && (teamMembers.isNotEmpty() || teamChats.isNotEmpty())
+            val linkedTeamMember = remember(currentConv?.id, teamPending, teamVersion) {
+                if (ai.intelli.data.teams.TeamCore.attached) ai.intelli.data.teams.TeamCore.memberOfChat(currentConv?.id) else null
+            }
+            ai.intelli.ui.components.AgentPicker(
+                selected = currentConv?.agent ?: newChatAgent,
+                onSelect = pickAgent,
+                modifier = Modifier.padding(top = 16.dp),
+                agents = enabledAgents,
+                statusColors = agentEntries.associate { it.agent to it.color },
+                statusLabels = agentEntries.associate { it.agent to it.label },
+                onNewJarvisChat = if (showJarvisShortcut) { { showJarvisModeConfirmation = true } } else null,
+                teamsSelected = linkedTeamMember != null,
+                onOpenTeams = if (teamsAvailable) { { ai.intelli.ui.teams.TeamsOverlayState.showNewChatPicker.value = true } } else null
+            )
+        }
+        val openJarvisLinkedChat: (String) -> Unit = remember(viewModel, conversationBackStack) {
+            { targetId ->
+                val currentId = currentConv?.id
+                if (!currentId.isNullOrBlank() && !currentId.equals(targetId, ignoreCase = true)) {
+                    ai.intelli.ui.components.ChatViewStash.save(currentId, linkOpenGroups.keys.toSet())
+                    conversationBackStack.add(currentId)
+                }
+                viewModel.selectConversation(targetId)
+            }
+        }
         ai.intelli.ui.agents.BridgeVersionDialog()
         if (pendingLoginUrl != null) {
             val targetUrl = pendingLoginUrl!!
