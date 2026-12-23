@@ -2,8 +2,9 @@
 
 - **Date:** 2026-12-23
 - **Baseline in Intelli:** `v2.0.12` (`version_code: 157`), last synced with upstream at commit `630bba5` (AntiGem `v2.0.6`)
-- **Upstream Target:** `github.com/antigem/antigem` tag `v2.0.9` (`version_code: 169`), encompassing `v2.0.7`, `v2.0.8`, and `v2.0.9` (`703` files changed upstream: `450` Kotlin source files, `24` test files, `116` Go bridge files, `netcap`, `termux-terminal-emulator`, Gradle build tasks, resources, and assets)
-- **Target Integration Branch:** `sync/antigem-v2.0.9` (released as next Intelli `version_code: 158+` / `v2.0.13` after all 4 phases pass CI and user confirmation)
+- **Upstream Target:** `v2.0.9` (`version_code: 169`), encompassing upstream `v2.0.7`, `v2.0.8`, and `v2.0.9` (`703` files changed upstream: `450` Kotlin source files, `24` test files, `116` Go bridge files, `netcap`, `termux-terminal-emulator`, Gradle build tasks, resources, and assets)
+- **Target Integration Branch:** `sync/v2.0.9` (released as next Intelli `version_code: 158+` / `v2.0.13` after all 4 phases pass CI and user confirmation)
+- **Branding Rule (User Mandate):** NEVER use the word `antigem` / `AntiGem` in ANY Intelli UI string (`en.json`), resource/log/notification text, repository/catalog index/format, branch name, commit message, or code comments — always use `Intelli` / `Intelli AI` / `intelli` (`sync/v2.0.9`).
 
 ---
 
@@ -88,7 +89,7 @@ Per user requirement (*all ecosystems belong to Intelli; create what does not ex
   - `MiniAppStore.kt`: keep `spidertox/Intelli-mini-apps`, `"intelli-mini-apps.json"`, and Intelli's existing `SIGNER` fingerprint.
   - `LanguageRepo.kt`: keep `spidertox/Intelli-languages` and existing dual index format support (`"intelli-language-index"` / `"antigem-language-index"`).
 - **New Intelli Pets Repo (`spidertox/Intelli-pets`) Built & Seeded in Phase 4:**
-  - `PetStore.kt`: configure `DEFAULT_REPO = "spidertox/Intelli-pets"` (and `OLD_DEFAULT_REPO = "antigem/antigem_pets"` only for fallback compatibility), accepting `"intelli-pet-index"` (primary) and `"antigem-pet-index"` (compat) plus Intelli hash/commit pinning rules.
+  - `PetStore.kt`: configure `DEFAULT_REPO = "spidertox/Intelli-pets"` and `"intelli-pet-index"` ONLY (never embed upstream `antigem` words/strings/URLs as fallbacks) plus Intelli hash/commit pinning rules.
   - During Phase 4 (before release), create & publish **`spidertox/Intelli-pets`** on GitHub seeded cleanly with reviewed starter pet packs & `intelli-pet-index` index generator so `Settings → Pets → Pet Store` works out of the box from Intelli's own repository.
 
 ### 3.3 Exhaustive `AgentKind` & Intelli-Exclusive Module Matrix
@@ -145,8 +146,8 @@ Replace Intelli's simpler queue card with upstream's universal persistent editab
 ## 4. Approaches Considered & Picked
 
 ### Alternatives Evaluated
-1. **Phased 4-Batch Integration on `sync/antigem-v2.0.9` (Selected):**
-   - Port the ~700 upstream files in 4 cohesive, dependency-ordered batches onto `sync/antigem-v2.0.9` (opened via Draft/Feature PR against `main` or stacked branches merged into `sync/antigem-v2.0.9`), running `.github/workflows/ci.yml` (`go test ./...`, node browser extension tests, `:app:testDebugUnitTest`, `:app:assembleDebug`) after every batch before proceeding to the next.
+1. **Phased 4-Batch Integration on `sync/v2.0.9` (Selected):**
+   - Port the ~700 upstream files in 4 cohesive, dependency-ordered batches onto `sync/v2.0.9` (opened via Draft/Feature PR against `main` or stacked branches merged into `sync/v2.0.9`), running `.github/workflows/ci.yml` (`go test ./...`, node browser extension tests, `:app:testDebugUnitTest`, `:app:assembleDebug`) after every batch before proceeding to the next.
    - *Trade-off:* 4 separate CI cycles (~5–10 min each), much faster debugging, isolated conflict resolution across the 108 overlapping files, zero risk of an uncompilable mega-diff.
 2. **Single Big-Bang Branch (Rejected):**
    - Copy/merge all ~700 files in one pass and debug all Go, Kotlin, KSP/Gradle codegen, i18n, and merge conflicts together at the end.
@@ -176,11 +177,11 @@ Each batch leaves the branch compiling and passing `ci.yml` cleanly:
 ### Phase 4 — Teams, Android Virtual Screen, Pets Ecosystem & Final Release Verification
 - **Teams:** `agy_ide_bridge/pkg/claude/crew.go`, `pkg/opencode/crew.go`, `agy_ide_bridge/pkg/handlers/agy_step*.go`, `data/teams/*`, `ui/teams/*`, `TeamDmHandoff.kt`, `data/agent/AgentTeamLinks.kt`, `HiddenChats.kt`, Manifest `RoutineAlarmReceiver`, Sidebar & New Chat Teams shortcuts, `MemberEditor` / `PlanUi` (`LOCAL` & `ACP` excluded cleanly), sensitive field masking (`TeamSecret` / API fields).
 - **Android Virtual Screen:** `data/vscreen/*`, `ui/vscreen/*`, Manifest `VScreenActivity` / `VScreenStopReceiver` / `VScreenBinderProvider`, Proguard `VScreenService` / `VScreenMain` keep rules, draggable preview button, ADB/Shizuku/root helper fixes (`ShizukuShell`, `AdbConnectManager`, `AndroidAutomation`).
-- **Pets Ecosystem & `spidertox/Intelli-pets`:** Picture Pets (`GIF`/`APNG`/`SVG`/sprite import/export/editor), `Pets MCP`, create & seed **`spidertox/Intelli-pets`** (`intelli-pet-index` + reviewed starter packs) on GitHub and configure `PetStore` (`spidertox/Intelli-pets` primary, `antigem/antigem_pets` fallback compat), floating pet badge/glance panel/double-tap action, `BackgroundRecovery` reboot/swipe restoration, `FloatingChatActivity` startup fix, `Jarvis` custom avatar/task fixes.
+- **Pets Ecosystem & `spidertox/Intelli-pets`:** Picture Pets (`GIF`/`APNG`/`SVG`/sprite import/export/editor), `Pets MCP`, create & seed **`spidertox/Intelli-pets`** (`intelli-pet-index` + reviewed starter packs) on GitHub and configure `PetStore` (`spidertox/Intelli-pets` + `intelli-pet-index`), floating pet badge/glance panel/double-tap action, `BackgroundRecovery` reboot/swipe restoration, `FloatingChatActivity` startup fix, `Jarvis` custom avatar/task fixes.
 - **Final Sweep & Release Prep:**
-  - Verify zero leftover `ai.antigem` / `ai.antidev` / `com.telemetrydeck` / `.antigem_bridge` / `ui/donate` leaks.
+  - Verify zero leftover upstream-brand identifiers (`antigem`, `antidev`, `com.telemetrydeck`, `.antigem_bridge`, `ui/donate`) in source, resources, UI strings, branches, or commits.
   - Run full CI verification (`ci.yml`: Go tests, Node browser extension tests, Kotlin unit tests, Debug APK build; plus release dry-check for NDK / `netcap` pin readiness).
-  - Merge `sync/antigem-v2.0.9` → `main` and bump `version.json` (`v2.0.13`, `version_code: 158+`) once approved by user so `release.yml` publishes `netcap-v1.1.1` + arm64/chroot/x86_64 APKs + PostHog R8 symbols.
+  - Merge `sync/v2.0.9` → `main` and bump `version.json` (`v2.0.13`, `version_code: 158+`) once approved by user so `release.yml` publishes `netcap-v1.1.1` + arm64/chroot/x86_64 APKs + PostHog R8 symbols.
 
 ---
 
