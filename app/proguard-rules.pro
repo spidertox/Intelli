@@ -128,3 +128,33 @@
 # and the AAR ships no keep rules.
 -keep class com.google.ai.edge.litertlm.** { *; }
 -dontwarn com.google.ai.edge.litertlm.**
+
+# Issue #7: release 2.0.13 (158) crashes on first composition (MainActivity / CHAT) with
+#   java.lang.VerifyError: Verifier rejected class w82: Object w82.invoke(Object, Object)
+#   failed to verify: [0x5D9] Rejecting invocation, expected 0 argument registers,
+#   method signature has 1 or more
+# "expected 0 argument registers" is the ART verifier reading an invoke/range whose
+# argument-count byte wrapped to 0: R8 whole-program optimization (inlining /
+# specialization of @Composable methods and their lambdas, proguard-android-optimize.txt,
+# AGP 9.5.1 / Kotlin 2.3.20) emitted a call wider than the dex format allows, so ART
+# rejects the lambda class before any app code in it can run. Debug builds are unaffected
+# (R8 never runs), which matches the report (release-only, 5 s uptime, first screen).
+# Same failure family as the known R8 unverifiable-dex bug in Compose code
+# (https://issuetracker.google.com/issues/573664753), whose documented workaround is to
+# exclude @Composable methods from R8 optimization. Apply it to androidx Compose and to
+# Intelli's own composables (the rejected class is an app-side Compose lambda reached
+# from MainActivity), while leaving shrinking/obfuscation of everything else on.
+# Remove these once the bundled R8 is fixed and a release build is verified on device;
+# if a future release still VerifyErrors, the fallback is -dontoptimize for one release.
+-keepclasseswithmembers class androidx.** {
+    @androidx.compose.runtime.Composable <methods>;
+}
+-keepclassmembers class androidx.** {
+    @androidx.compose.runtime.Composable <methods>;
+}
+-keepclasseswithmembers class ai.intelli.** {
+    @androidx.compose.runtime.Composable <methods>;
+}
+-keepclassmembers class ai.intelli.** {
+    @androidx.compose.runtime.Composable <methods>;
+}
