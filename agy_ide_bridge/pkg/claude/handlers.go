@@ -552,7 +552,11 @@ func (m *Manager) writeHistory(w http.ResponseWriter, id string, plan *historyPl
 		// never fitted a budget grown by a fixed step: a 12 MB reply kept the turn before it out for good)
 		fmt.Fprintf(bw, `,"has_more":%t,"first_off":%d,"page_bytes":%d,"prev_turn_bytes":%d`, plan.hasMore, plan.firstOff(), plan.pageBytes, plan.prevTurnBytes)
 	}
-	if t := m.FindTranscript(id); t != "" {
+	t := plan.path
+	if t == "" {
+		t = m.FindTranscript(id)
+	}
+	if t != "" {
 		if fi, err := os.Stat(t); err == nil {
 			fmt.Fprintf(bw, `,"updated_at":%d,"size_bytes":%d`, fi.ModTime().UnixMilli(), fi.Size())
 		}
