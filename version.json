@@ -1,8 +1,9 @@
 {
-  "version_code": 158,
-  "version_name": "2.0.13",
+  "version_code": 159,
+  "version_name": "2.0.14",
   "min_supported_version_code": 2,
   "changelog": [
+    "Crash Fix: fixed the startup crash in v2.0.13 (VerifyError on launch) by excluding @Composable methods from R8 optimization in the release build. If v2.0.13 crashes when you open it, update to this version.",
     "DeepSeek Harness (DSH) & Custom Providers: added DeepSeek Harness as a built-in agent, custom OpenAI/Anthropic endpoints for Codex and OpenCode with replay-masked API keys, and CLI uninstall that keeps chats, settings, and logins",
     "AI Teams, Virtual Screen & Pets: added Teams (members, templates, 1:1 DMs, group chats, tasks, and routines), Android Virtual Screen via ADB/Shizuku/root, and Picture Pets with floating badge and Pet Store support",
     "Universal Message Queue & Chat UX: added persistent pause/edit/reorder message queue across all 7 agents (including Local and ACP), Chat Read Aloud with sentence/word highlight, expandable composer, step grouping, agent logos, actionable notifications, and unified onboarding wizard",
@@ -10,5 +11,5 @@
     "Browser Automation & Deep Settings Search: added file/camera uploads, Playwright/Puppeteer DevTools endpoint (CDP), resource blocking, terminal custom fonts, Developer Options, and compile-time settings search with scroll-and-highlight",
     "Security, Stability & 16 KB Support: upgraded Go bridge to 1.26.12 with git/archive hardening and procgroup cleanup, added 16 KB-aligned Termux terminal JNI (NDK 27.1.12297006), netcap 1.1.1, ASCII HTTP reason and foreground-service crash guards, and automatic chroot DNS refresh"
   ],
-  "is_critical": false
+  "is_critical": true
 }
