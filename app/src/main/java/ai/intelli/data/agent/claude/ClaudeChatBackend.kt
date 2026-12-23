@@ -50,7 +50,9 @@ class ClaudeChatBackend(
     private val backendScope: CoroutineScope,
     private val store: ChatSessionStore,
     private val prefs: ClaudePreferences,
-    private val client: ClaudeBridgeClient = ClaudeBridgeClient()
+    private val client: ClaudeBridgeClient = ClaudeBridgeClient(),
+    /** Big tool outputs come as previews, read whole when their card is opened (the chat screen's chats only). */
+    private val toolPreviews: Boolean = false
 ) : AgentChatBackend {
 
     override val kind = AgentKind.CLAUDE
@@ -286,6 +288,8 @@ class ClaudeChatBackend(
     }
 
     override fun selectConversation(id: String) {
+        // opened again: its newest turns only, as on a first open
+        historyBytes.remove(id)
         val conv = _conversations.value.find { it.id == id }
             ?: Conversation(id = id, title = L.agent.claudeChatBackend.claudeChat, sessionId = id, agent = AgentKind.CLAUDE, readOnly = ClaudeTranscript.isSubagentId(id))
         showConversation(conv, loading = true)
@@ -486,6 +490,92 @@ class ClaudeChatBackend(
         _conversations.value.any { it.id == id } && synchronized(localConversations) { id !in localConversations }
 
     /** Stops listening to the current chat (another agent's chat is being opened). */
+    /** Chats opened on their newest part whose older turns are not loaded. */
+    private val olderNotLoaded: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Bytes of a chat's newest turns loaded (absent: [PAGE_BYTES]); [loadOlder] raises it. */
+    private val historyBytes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /**
+     * The budget that brings at least one more turn than the loaded page: its bytes plus the turn before it (at least
+     * [PAGE_BYTES] more). A budget grown by a fixed step from the start never reached past a turn bigger than the page
+     * (a 12 MB reply kept the 1 MB turn before it out for ~27 requests, each sending the 12 MB turn again).
+     */
+    private val nextPageBytes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Notes what the next older page asks for (see [nextPageBytes]); nothing from a bridge without the sizes. */
+    private fun notePage(id: String, h: ClaudeHistoryResponse) {
+        if (h.has_more && h.page_bytes > 0) nextPageBytes[id] = h.page_bytes + maxOf(PAGE_BYTES, h.prev_turn_bytes)
+        else nextPageBytes.remove(id)
+    }
+    @Volatile private var loadingOlder = false
+
+    override fun hasOlderHistory(id: String): Boolean = id in olderNotLoaded
+
+    /** Tool calls whose full result is being read (each once at a time). */
+    private val detailsLoading: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    override fun requestToolDetail(toolCall: ToolCall) {
+        if (!toolPreviews || !toolCall.detailPending) return
+        val id = store.currentConversation.value?.id ?: return
+        if (!detailsLoading.add(toolCall.id)) return
+        backendScope.launch(worker) {
+            try {
+                val entry = client.toolResult(id, toolCall.id).getOrNull() ?: return@launch
+                if (attachedId != id) return@launch
+                transcript.applyFullResult(entry)
+                emitNow()
+            } finally {
+                detailsLoading.remove(toolCall.id)
+            }
+        }
+    }
+
+    /**
+     * Reads the chat's history again with a bigger page and shows it (the turns already shown stay, the older ones come
+     * before them). With a live Claude process the chat is attached again, so its part comes back from the event stream
+     * (see [rereadPage]).
+     */
+    override fun loadOlder() {
+        val id = store.currentConversation.value?.id ?: return
+        if (id !in olderNotLoaded) return
+        rereadPage(id, maxOf((historyBytes[id] ?: PAGE_BYTES) + PAGE_BYTES, nextPageBytes[id] ?: 0L))
+    }
+
+    override fun trimToNewest() {
+        val id = store.currentConversation.value?.id ?: return
+        if (_messages.value.size <= TRIM_MESSAGES) return
+        rereadPage(id, PAGE_BYTES)
+    }
+
+    /** Reads the chat's newest [bytes] of history again and shows them instead of what is loaded (see [loadOlder]). */
+    private fun rereadPage(id: String, bytes: Long) {
+        if (loadingOlder) return
+        loadingOlder = true
+        backendScope.launch(worker) {
+            try {
+                if (attachedId != id) return@launch
+                if (processLive || transcript.isTurnActive) {
+                    // a process is running for the chat (also after its turn ended, e.g. VS Code keeps it): read it
+                    // again the way it opens, the bigger page and then the process's part replayed from the bridge
+                    // (a plain reread would drop that part); what is on screen stays until the replay is done
+                    historyBytes[id] = bytes
+                    loadAndAttach(id, quiet = true)
+                    return@launch
+                }
+                val h = client.history(id, tailBytes = bytes, previews = toolPreviews).getOrNull() ?: return@launch
+                if (attachedId != id || processLive || transcript.isTurnActive) return@launch
+                historyBytes[id] = bytes
+                transcript.reset(id)
+                h.entries.forEach { transcript.applyHistory(it) }
+                transcript.finishHistory()
+                if (h.has_more) olderNotLoaded.add(id) else olderNotLoaded.remove(id)
+                notePage(id, h)
+                emitNow()
+            } finally {
+                loadingOlder = false
+            }
+        }
+    }
+
     fun detach() {
         _isStreaming.value = false
         _isTurnActive.value = false
@@ -883,6 +973,23 @@ class ClaudeChatBackend(
                     ?.let { runCatching { ClaudeJson.decodeFromJsonElement<ClaudeExportResult>(it) }.getOrNull() }
             }
             withContext(Dispatchers.Main) { onResult(res) }
+        }
+    }
+
+    /** Newest page first. Discard each transcript once memory has extracted its text. */
+    internal suspend fun memoryPages(id: String, tailOnly: Boolean, consume: (List<ChatMessage>) -> Boolean) {
+        var before = -1L
+        while (true) {
+            val h = client.history(id, full = true, tailBytes = if (tailOnly) PAGE_BYTES else 4_000_000L,
+                previews = true, beforeOff = before).getOrThrow()
+            check(h.success) { h.error ?: "History unavailable" }
+            val t = ClaudeTranscript().apply { reset(id) }
+            h.entries.forEach { t.applyHistory(it) }
+            t.finishHistory()
+            if (consume(t.toChatMessages())) return
+            if (tailOnly || !h.has_more) return
+            check(h.first_off >= 0 && (before < 0 || h.first_off < before))
+            before = h.first_off
         }
     }
 
@@ -1314,9 +1421,12 @@ class ClaudeChatBackend(
         _needsLogin.value = false
     }
 
-    private suspend fun loadAndAttach(id: String) {
-        _isLoadingConversation.value = true
-        val res = client.history(id)
+    /** [quiet]: the chat is already on screen (an older page of it): no loading state, it would show the chat's kept tail. */
+    private suspend fun loadAndAttach(id: String, quiet: Boolean = false) {
+        if (!quiet) _isLoadingConversation.value = true
+        ai.intelli.ui.chat.ChatPerf.mark("request", "history", id)
+        // a long chat opens on its newest turns (older ones: loadOlder)
+        val res = client.history(id, tailBytes = historyBytes[id] ?: PAGE_BYTES, previews = toolPreviews)
         if (attachedId != id) return
         if (ClaudeTranscript.isSubagentId(id)) {
             res.onSuccess { h -> showSubagent(id, h) }
@@ -1327,6 +1437,9 @@ class ClaudeChatBackend(
             transcript.reset(id)
             h.entries.forEach { transcript.applyHistory(it) }
             transcript.finishHistory()
+            if (h.has_more) olderNotLoaded.add(id) else olderNotLoaded.remove(id)
+            notePage(id, h)
+            ai.intelli.ui.chat.ChatPerf.mark("history applied", "entries=${h.entries.size} live=${h.state.live} more=${h.has_more}", id)
             lastSeq = h.state.buffer_start_seq - 1
             processLive = h.state.live
             // resuming a chat continues on the model it last used (a running process is checked once attached)
@@ -1352,6 +1465,8 @@ class ClaudeChatBackend(
             }
             connect(id, h.state.buffer_start_seq)
         }.onFailure {
+            // an older page that did not come: the chat stays as it is (the screen asks again)
+            if (quiet) return
             if (it.isBridgeUnreachable() && BridgeStartup.isStartingUp()) {
                 // the app just started and the local server is not up yet: keep loading and try again
                 backendScope.launch(worker) {
@@ -1527,7 +1642,9 @@ class ClaudeChatBackend(
                         }
                     }
                 }
-                if (type == "stream_event") scheduleEmit() else emitNow()
+                // the frequent lines (streamed tokens, each step's message, each tool result) are shown together every
+                // 40 ms; the rest (a turn's end, a permission request, status) at once
+                if (type == "stream_event" || type == "assistant" || type == "user") scheduleEmit() else emitNow()
             }
             "bridge_state" -> {
                 val st = frame.state ?: return
@@ -1674,6 +1791,9 @@ class ClaudeChatBackend(
         replayUntilSeq = null
         replayDeadline?.cancel()
         replayDeadline = null
+        // the chat left keeps nothing in memory (its transcript held every tool output): opening it again loads it
+        transcript.reset("")
+        _messages.value = emptyList()
     }
 
     private fun scheduleEmit() {
@@ -1690,7 +1810,7 @@ class ClaudeChatBackend(
         if (replayUntilSeq != null) return
         val id = attachedId ?: return
         if (store.currentConversation.value?.id != id) return
-        val msgs = transcript.toChatMessages()
+        val msgs = ai.intelli.ui.chat.ChatPerf.emit { transcript.toChatMessages() }
         _messages.value = msgs
         val active = transcript.isTurnActive
         _isTurnActive.value = active
@@ -1750,6 +1870,10 @@ class ClaudeChatBackend(
     }
 
     companion object {
+        /** Bytes of transcript lines a chat opens with, and how many more each loadOlder adds (whole turns, at least one). */
+        private const val PAGE_BYTES = 500_000L
+        /** Messages of the open chat above which [trimToNewest] goes back to its newest turns. */
+        private const val TRIM_MESSAGES = 80
         private const val TAG = "ClaudeChatBackend"
 
         /** The provider id of a custom model ("@openrouter/x" → "openrouter"), "" for Claude's own models. */

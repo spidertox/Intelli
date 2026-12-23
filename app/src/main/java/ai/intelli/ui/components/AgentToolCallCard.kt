@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import ai.intelli.data.remote.HubMediaResolver
 import ai.intelli.data.remote.dto.AskQuestionResponseItemDto
 import ai.intelli.domain.model.ToolCall
 import ai.intelli.domain.model.ToolType
@@ -134,28 +133,10 @@ fun AgentToolCallCard(
         (toolCall.output.startsWith("file://") && toolCall.output.matches(IMAGE_FILE_REGEX))
     }
 
-    var resolvedImageUri by remember(toolCall.output) {
-        mutableStateOf(if (isImageOutput && toolCall.output.isNotBlank()) HubMediaResolver.getResolvedUriSync(context, toolCall.output) else "")
-    }
-    var isResolvingImage by remember(toolCall.output) {
-        mutableStateOf(isImageOutput && toolCall.output.isNotBlank() && !HubMediaResolver.isLocalOrCached(context, toolCall.output))
-    }
+    val resolvedImageUri = if (isImageOutput) chatImageSource(toolCall.output) else ""
+    val isResolvingImage = resolvedImageUri == null
     var showFullScreenViewer by remember { mutableStateOf(false) }
     var showFullOutput by remember { mutableStateOf(false) }
-
-    LaunchedEffect(toolCall.output, isImageOutput) {
-        if (isImageOutput && toolCall.output.isNotBlank()) {
-            if (!HubMediaResolver.isLocalOrCached(context, toolCall.output)) {
-                isResolvingImage = true
-                val res = HubMediaResolver.resolveMediaUri(context, toolCall.output)
-                if (res.isNotBlank()) resolvedImageUri = res
-                isResolvingImage = false
-            } else {
-                resolvedImageUri = HubMediaResolver.getResolvedUriSync(context, toolCall.output)
-                isResolvingImage = false
-            }
-        }
-    }
 
     val isPendingApproval = toolCall.status == "PENDING_APPROVAL"
     val isRunning = toolCall.status == "RUNNING"
@@ -414,31 +395,9 @@ fun AgentToolCallCard(
 
         // Always-visible Image Preview for Generate Image tool (once generated)
         if (isImageOutput && !isRunning && (toolCall.output.isNotBlank() || isSuccess)) {
-            val displayUri = resolvedImageUri.ifBlank { toolCall.output }
-            val coilData: Any? = remember(displayUri, resolvedImageUri) {
-                    val cachedFile = HubMediaResolver.cachedFile(toolCall.output)
-                    when {
-                        cachedFile != null -> cachedFile
-                        displayUri.startsWith("data:image/") -> {
-                            try {
-                                val b64 = displayUri.substringAfter("base64,")
-                                if (b64.isNotBlank()) {
-                                    android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
-                                } else null
-                            } catch (_: Exception) { displayUri }
-                        }
-                        displayUri.startsWith("file://") -> {
-                            val f = java.io.File(displayUri.removePrefix("file://"))
-                            if (f.exists() && f.canRead()) f else displayUri
-                        }
-                        displayUri.isNotBlank() -> {
-                            val f = java.io.File(displayUri)
-                            if (f.exists() && f.canRead()) f else displayUri
-                        }
-                        else -> null
-                    }
-                }
-                Surface(
+            val displayUri = resolvedImageUri.orEmpty()
+            val coilData = displayUri.takeIf { it.isNotBlank() }
+            Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = ai.intelli.theme.AppColors.terminalBg,
                     modifier = Modifier
@@ -477,7 +436,8 @@ fun AgentToolCallCard(
                             } else {
                                 AsyncImage(
                                     model = ImageRequest.Builder(context)
-                                        .data(coilData)
+                                        .chatData(coilData)
+                                        .size(1024)
                                         .crossfade(true)
                                         .build(),
                                     contentDescription = toolCall.command,
@@ -784,7 +744,7 @@ fun AgentToolCallCard(
     }
 
     if (showFullScreenViewer) {
-        val displayUri = resolvedImageUri.ifBlank { toolCall.output }
+        val displayUri = resolvedImageUri.orEmpty()
         FullScreenImageDialog(
             imageUrl = displayUri,
             title = toolCall.command,

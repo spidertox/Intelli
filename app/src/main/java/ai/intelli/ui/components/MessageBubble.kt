@@ -518,8 +518,10 @@ fun UserMessageBubble(
                 val lineCount = remember(displayContent) { displayContent.lines().size }
                 // Keyed on the message so an edited/resent prompt always starts collapsed
                 var isTextExpanded by remember(message.id, displayContent) { mutableStateOf(false) }
-                // Measured, not guessed: wrapped lines count too, and short text never gets the toggle
-                var isTextOverflowing by remember(message.id, displayContent) { mutableStateOf(false) }
+                // Measured, not guessed: wrapped lines count too, and short text never gets the toggle. Read in the same
+                // layout pass that measures the text (see the Layout below): the bubble has its final height in its first
+                // frame (a toggle added a frame later made the chat jump when it opened or a long prompt came into view)
+                val textOverflows = remember(message.id, displayContent) { booleanArrayOf(false) }
 
                 // Slash commands that expanded (plugins, custom commands) stand out from the typed text
                 val styledContent = remember(displayContent) {
@@ -538,19 +540,23 @@ fun UserMessageBubble(
                     }
                 }
                 if (displayContent.isNotBlank() && !(audioAtts.isNotEmpty() && (displayContent == "Voice note" || displayContent == "Voice message"))) {
-                    Column {
-                        SelectionContainer {
-                            Text(
-                                text = styledContent,
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = if (isTextExpanded) Int.MAX_VALUE else 6,
-                                overflow = TextOverflow.Ellipsis,
-                                onTextLayout = { if (!isTextExpanded) isTextOverflowing = it.hasVisualOverflow }
-                            )
+                    // the text, and under it the Show more / Show less toggle, placed only when the text is cut (known
+                    // while the text is measured, so both come in the same frame)
+                    androidx.compose.ui.layout.Layout(content = {
+                        Box {
+                            SelectionContainer {
+                                Text(
+                                    text = styledContent,
+                                    fontSize = 15.sp,
+                                    lineHeight = 22.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = if (isTextExpanded) Int.MAX_VALUE else 6,
+                                    overflow = TextOverflow.Ellipsis,
+                                    onTextLayout = { if (!isTextExpanded) textOverflows[0] = it.hasVisualOverflow }
+                                )
+                            }
                         }
-                        if (isTextExpanded || isTextOverflowing) {
+                        Column {
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(
                                 modifier = Modifier
@@ -574,6 +580,18 @@ fun UserMessageBubble(
                                     modifier = Modifier.clearAndSetSemantics { contentDescription = toggleText.replace("▲", "").replace("▼", "").trim() }
                                 )
                             }
+                        }
+                    }) { measurables, constraints ->
+                        // the text first: measuring it reports whether it is cut (onTextLayout, above)
+                        // (each child as in the Column this was: no minimum size of its own)
+                        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                        val text = measurables[0].measure(loose)
+                        val toggle = if (isTextExpanded || textOverflows[0]) measurables[1].measure(loose) else null
+                        val width = maxOf(text.width, toggle?.width ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
+                        val height = (text.height + (toggle?.height ?: 0)).coerceIn(constraints.minHeight, constraints.maxHeight)
+                        layout(width, height) {
+                            text.placeRelative(0, 0)
+                            toggle?.placeRelative(0, text.height)
                         }
                     }
                 }
@@ -1154,7 +1172,7 @@ private fun formatUserDisplayContent(content: String): String {
 }
 
 /** Where a picture attachment is read from: its local copy, its bridge address, or its path. */
-internal fun attachmentRawUri(attachment: ai.intelli.domain.model.ChatAttachment): String {
+internal fun attachmentRawUri(attachment: ai.intelli.domain.model.ChatAttachment, includeData: Boolean = true): String {
     val path = attachment.path
     return when {
         !attachment.localUri.isNullOrBlank() -> attachment.localUri
@@ -1162,7 +1180,7 @@ internal fun attachmentRawUri(attachment: ai.intelli.domain.model.ChatAttachment
         path.startsWith("data:image/") || path.startsWith("http://") || path.startsWith("https://") || path.startsWith("content://") -> path
         path.startsWith("file://") -> path
         path.isNotBlank() -> "file://$path"
-        !attachment.base64.isNullOrBlank() -> "data:${attachment.mimeType ?: "image/jpeg"};base64,${attachment.base64}"
+        includeData && !attachment.base64.isNullOrBlank() -> "data:${attachment.mimeType ?: "image/jpeg"};base64,${attachment.base64}"
         else -> ""
     }
 }
@@ -1183,66 +1201,24 @@ internal fun UserMessageImageItem(
     onImageClick: ((String) -> Unit)?
 ) {
     val context = LocalContext.current
-    val rawUri = remember(attachment) { attachmentRawUri(attachment).let { if (it.startsWith("data:") && !attachment.base64.isNullOrBlank()) "" else it } }
-    val memKey = remember(rawUri) { HubMediaResolver.normalizeKey(rawUri) }
-    var resolvedUri by remember(rawUri) {
-        mutableStateOf(if (rawUri.isNotBlank()) HubMediaResolver.getResolvedUriSync(context, rawUri) else "")
-    }
-    // only when the caller wants to hear of a failure (a user's own pictures keep nothing extra)
-    val load = if (onFailed != null) remember(rawUri) { ImageLoadState() } else null
-
-    LaunchedEffect(rawUri) {
-        if (rawUri.isNotBlank() && !HubMediaResolver.isLocalOrCached(context, rawUri)) {
-            val res = HubMediaResolver.resolveMediaUri(context, rawUri)
-            if (res.isNotBlank()) {
-                resolvedUri = res
-            }
-        }
-        load?.fetching?.value = false
-    }
-
-    // a bridge file needs the authenticated fetch above; Coil alone would be refused
-    val finalUri = resolvedUri.ifBlank { if (HubMediaResolver.isBridgeFileUrl(rawUri)) "" else rawUri }
-    val coilData: Any? = remember(finalUri, attachment.base64, memKey) {
-        val cachedFile = HubMediaResolver.cachedFile(memKey)
-        when {
-            cachedFile != null -> cachedFile
-            finalUri.startsWith("data:image/") -> {
-                try {
-                    val b64 = finalUri.substringAfter("base64,")
-                    android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
-                } catch (e: Exception) {
-                    finalUri
-                }
-            }
-            !attachment.base64.isNullOrBlank() -> {
-                try {
-                    android.util.Base64.decode(attachment.base64, android.util.Base64.DEFAULT)
-                } catch (e: Exception) {
-                    finalUri
-                }
-            }
-            finalUri.isNotBlank() -> finalUri
-            else -> null
-        }
-    }
+    val rawUri = remember(attachment) { attachmentRawUri(attachment, includeData = false) }
+    val finalUri = chatImageSource(rawUri, attachment.base64, attachment.mimeType)
+    val coilData = finalUri?.takeIf { it.isNotBlank() }
+    val memKey = remember(coilData) { if (coilData?.startsWith("data:") == true) "" else HubMediaResolver.normalizeKey(coilData.orEmpty()) }
+    val load = if (onFailed != null) remember(attachment) { ImageLoadState() } else null
 
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             .then(if (onImageClick == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = L.components.a11y.viewImage) {
-                when {
-                    finalUri.isNotBlank() -> onImageClick(finalUri)
-                    // image kept only as data (e.g. a reopened Claude chat)
-                    !attachment.base64.isNullOrBlank() -> onImageClick("data:${attachment.mimeType ?: "image/jpeg"};base64,${attachment.base64}")
-                }
+                coilData?.let(onImageClick)
             })
     ) {
         if (coilData != null) {
             AsyncImage(
                 model = coil.request.ImageRequest.Builder(context)
-                    .data(coilData)
+                    .chatData(coilData)
                     .memoryCacheKey(memKey.ifBlank { null }?.let { k -> sizePx?.let { "$k@$it" } ?: k })
                     .apply { sizePx?.let { size(it) } }
                     .crossfade(false)
@@ -1260,24 +1236,20 @@ internal fun UserMessageImageItem(
             )
         }
     }
-    if (load != null && onFailed != null) ImageFailureWatch(load, coilData, onFailed)
+    if (load != null && onFailed != null && finalUri != null) ImageFailureWatch(load, coilData, onFailed)
 }
 
-/** A picture's fetch for [ImageFailureWatch]: still running (nothing has failed yet), and the data Coil could not draw. */
+/** The source Coil could not draw. */
 private class ImageLoadState {
-    val fetching = mutableStateOf(true)
     val failedOn = mutableStateOf<Any?>(null)
 }
 
 /**
- * Tells [onFailed] that a picture cannot be shown, once that is sure: its fetch is over (so nothing is cancelled when
- * the caller swaps the picture out) and there is nothing to draw, or Coil could not draw [data]. An error on a path
- * still being fetched does not count: the fetch may replace it. Its own scope: the picture is not composed again when
- * the fetch ends.
+ * Called once resolution has finished. An empty source or a Coil failure means the picture cannot be shown.
  */
 @Composable
 private fun ImageFailureWatch(load: ImageLoadState, data: Any?, onFailed: () -> Unit) {
-    if (!load.fetching.value && (data == null || load.failedOn.value == data)) {
+    if (data == null || load.failedOn.value == data) {
         LaunchedEffect(Unit) { onFailed() }
     }
 }
@@ -1293,6 +1265,7 @@ private fun UserMessageImagesGrid(
     if (attachments.size == 1) {
         UserMessageImageItem(
             attachment = attachments.first(),
+            sizePx = 720,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(180.dp),
@@ -1306,6 +1279,7 @@ private fun UserMessageImagesGrid(
             for (att in attachments) {
                 UserMessageImageItem(
                     attachment = att,
+                    sizePx = 480,
                     modifier = Modifier
                         .weight(1f)
                         .height(130.dp),
@@ -1328,6 +1302,7 @@ private fun UserMessageImagesGrid(
                     for (att in row) {
                         UserMessageImageItem(
                             attachment = att,
+                            sizePx = 480,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(110.dp),

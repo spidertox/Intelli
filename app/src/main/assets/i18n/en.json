@@ -991,6 +991,7 @@
     "chat.stepGroupPill.read": "Read",
     "chat.feedWindow.loadingEarlierMessages": "Loading earlier messages…",
     "chat.feedWindow.tooMuchLoaded": "Too much of this chat is loaded to show older messages on this phone. Go back to the end of the chat to free it.",
+    "chat.trajectoryEngine.outputCutMore": "⋯ {size} more ⋯",
     "chat.trajectoryEngine.executionEncounteredAnError": "Execution encountered an error",
     "chat.trajectoryEngine.maximumStepLimitReachedMaxGenerator": "Maximum step limit reached (max generator invocations)",
     "chat.trajectoryEngine.maximumForcedInvocationLimitReached": "Maximum forced invocation limit reached",

@@ -67,7 +67,12 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work
             else -> return
         }
         ai.intelli.ui.chat.ChatFeedCache.trimToCurrent()
+        // the open chat's newest part goes to disk: it shows at once if the process is ended and the chat opened again
+        @Suppress("DEPRECATION")
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) ai.intelli.ui.chat.ChatTails.onAppHidden()
         if (keep < 1f) {
+            // other chats' newest parts kept in memory (their copies on disk stay)
+            ai.intelli.ui.chat.ChatTails.trimMemory()
             ai.intelli.ui.components.CodeBlockCache.trim(keep)
             ai.intelli.ui.components.MarkdownTextCache.trim(keep)
         }
