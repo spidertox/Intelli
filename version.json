@@ -3,7 +3,7 @@
   "version_name": "2.0.16",
   "min_supported_version_code": 2,
   "changelog": [
-    "Crash Fix: fixed the real cause of the startup crash in v2.0.13-v2.0.15. The chat screen's content captured so many values that its generated method exceeded Android's 255-register limit and the app was rejected on launch. Those values are now declared inside the screen instead. If the app crashes when you open it, update to this version.",
+    "Crash Fix: fixed the real cause of the startup crash in v2.0.13-v2.0.15. The chat screen's content captured so many values that its generated method exceeded Android's 255-register limit and the app was rejected on launch. Those values are now declared inside the screen instead. If the app crashes when you open it, update to this version (2.0.16).",
     "DeepSeek Harness (DSH) & Custom Providers: added DeepSeek Harness as a built-in agent, custom OpenAI/Anthropic endpoints for Codex and OpenCode with replay-masked API keys, and CLI uninstall that keeps chats, settings, and logins",
     "AI Teams, Virtual Screen & Pets: added Teams (members, templates, 1:1 DMs, group chats, tasks, and routines), Android Virtual Screen via ADB/Shizuku/root, and Picture Pets with floating badge and Pet Store support",
     "Universal Message Queue & Chat UX: added persistent pause/edit/reorder message queue across all 7 agents (including Local and ACP), Chat Read Aloud with sentence/word highlight, expandable composer, step grouping, agent logos, actionable notifications, and unified onboarding wizard",
