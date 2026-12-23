@@ -195,6 +195,7 @@ android {
     namespace = "ai.intelli"
     compileSdk = 37
     compileSdkMinor = 1
+    ndkVersion = libs.versions.androidNdk.get()
     defaultConfig {
         applicationId = "ai.intelli"
         minSdk = 24
@@ -335,7 +336,7 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
   implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
-  implementation("androidx.work:work-runtime-ktx:2.10.0")
+  implementation("androidx.work:work-runtime-ktx:2.10.5")
   // Home-screen widgets (chats, quick actions, one chat, scripts): Compose-style code drawn as RemoteViews
   implementation("androidx.glance:glance-appwidget:1.2.0")
   implementation("androidx.glance:glance-material3:1.2.0")
@@ -400,7 +401,7 @@ dependencies {
   coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
   // Termux Terminal Emulator with Native PTY Support (Terminal View is compiled from source)
-  implementation("com.github.termux.termux-app:terminal-emulator:v0.118.1")
+  implementation(project(":termux-terminal-emulator"))
   implementation("com.google.guava:listenablefuture:1.0")
 
   // Local tests: jUnit, coroutines, Android runner
@@ -624,9 +625,11 @@ if (packsObb) {
 
 
 // Bundle built-in extensions. The app-owned runtime lives in src/main/assets/browser-runtime.
+// google-flow is no longer shipped: phones that already have it keep their copy (copyAssets never deletes), new
+// installs don't get it. Its source stays in extensions/ for the runtime tests.
 val bundleBrowserExtensions by tasks.registering(Sync::class) {
     from(rootProject.file("extensions")) {
-        exclude("**/test/**", "**/node_modules/**", "**/.storage/**", "**/.intelli-state/**")
+        exclude("**/test/**", "**/node_modules/**", "**/.storage/**", "**/.intelli-state/**", "google-flow/**")
     }
     into(layout.buildDirectory.dir("generated/browserExtensionAssets/browser-extensions"))
 }
