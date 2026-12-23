@@ -105,7 +105,7 @@ fun ChrootBuildScreen(onClose: () -> Unit) {
             IconButton(onClick = { if (!busy) onClose() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.common.back, tint = AppColors.onBackground) }
             Column(Modifier.weight(1f)) {
                 Text(L.common.ubuntuChrootRoot, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = AppColors.onBackground)
-                Text(L.settings.chrootBuild.needsTheChrootBuildOfAntigem, fontSize = 11.5.sp, color = AppColors.textSecondary)
+                Text(L.settings.chrootBuild.needsTheChrootBuildOfIntelli, fontSize = 11.5.sp, color = AppColors.textSecondary)
             }
         }
         HorizontalDivider(color = AppColors.border.copy(alpha = 0.5f))
@@ -146,7 +146,7 @@ fun ChrootBuildScreen(onClose: () -> Unit) {
                 }
                 is ChrootBuildStep.Downloaded -> ChrootNote(
                     if (s.opened) L.settings.chrootBuild.downloadedConfirmTheUpdateInAndroids
-                    else L.settings.chrootBuild.downloadedAllowAntigemToInstallApps,
+                    else L.settings.chrootBuild.downloadedAllowIntelliToInstallApps,
                     if (s.opened) AppColors.success else AppColors.warning
                 )
                 is ChrootBuildStep.Failed -> ChrootNote(s.message, AppColors.danger)
@@ -175,7 +175,7 @@ fun ChrootBuildScreen(onClose: () -> Unit) {
             OutlinedButton(
                 onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_PAGE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
                 modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)
-            ) { Text(L.settings.chrootBuild.openTheReleasesPageAntigemV) }
+            ) { Text(L.settings.chrootBuild.openTheReleasesPageIntelliV) }
         }
     }
 }

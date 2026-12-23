@@ -1,8 +1,9 @@
 package ai.intelli.ui.drawer
 
-import ai.intelli.theme.themeWallpaper
+import ai.intelli.theme.pageWallpaper
 import ai.intelli.data.clipboard.SafeClipboard
-import ai.intelli.ui.components.accent
+import ai.intelli.ui.components.AgentLogo
+import ai.intelli.ui.components.label
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.animation.AnimatedVisibility
@@ -100,6 +101,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import ai.intelli.ui.components.LocalTalkBackOn
+import ai.intelli.ui.components.a11yMinTouchTarget
 
 /** Group key of the pinned chats when grouping by workspace (can't clash with a folder name). */
 private const val PINNED_GROUP = "\u0000pinned"
@@ -150,6 +153,18 @@ fun ChatHistoryDrawer(
     /** Starts a Jarvis text chat (the command center) with that agent, or Jarvis' own agent for null. */
     onNewJarvisChat: ((ai.intelli.domain.model.AgentKind?) -> Unit)? = null,
     enabledAgents: Set<ai.intelli.domain.model.AgentKind> = emptySet(),
+    /** Teams is ready and has members or chats: adds the Teams filter icon and shows Group/Team chats in the list. */
+    teamsEnabled: Boolean = false,
+    teamChats: List<ai.intelli.data.teams.TeamChat> = emptyList(),
+    selectedTeamChatId: String? = null,
+    teamChatSpeaking: Map<String, String> = emptyMap(),
+    teamChatUnread: Map<String, Int> = emptyMap(),
+    onSelectTeamChat: ((String) -> Unit)? = null,
+    onNewGroupChat: (() -> Unit)? = null,
+    onNewMemberChat: (() -> Unit)? = null,
+    onOpenTeamsHub: (() -> Unit)? = null,
+    onDeleteTeamChat: ((String) -> Unit)? = null,
+    onMuteTeamChat: ((String, Long) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -186,11 +201,33 @@ fun ChatHistoryDrawer(
         val base = if (enabledAgents.isNotEmpty()) enabledAgents else conversations.map { it.agent }.distinct().toSet()
         ai.intelli.domain.model.AgentKind.entries.filter { it in base }
     }
-    val showFilterBar = (visibleAgents.size + if (jarvisEnabled) 1 else 0) > 1
+    val showFilterBar = (visibleAgents.size + (if (jarvisEnabled) 1 else 0) + (if (teamsEnabled) 1 else 0)) > 1
     if (agentFilter != null && agentFilter !in visibleAgents) agentFilter = null
     var jarvisFilter by remember { mutableStateOf(false) }
     if (!jarvisEnabled && jarvisFilter) jarvisFilter = false
+    var teamsFilter by remember { mutableStateOf(false) }
+    if (!teamsEnabled && teamsFilter) teamsFilter = false
     val jarvisIds = remember(jarvisConversations) { jarvisConversations.map { it.id }.toSet() }
+    val teamsHasUnread = remember(teamChatUnread) { teamChatUnread.values.any { it > 0 } }
+    // Group & Team chats shown in "All" and "Teams" tabs (hidden in per-agent / Jarvis / archive views)
+    val visibleTeamChats = remember(teamChats, searchQuery, agentFilter, jarvisFilter, teamsFilter, showArchived, teamsEnabled, pinnedIds) {
+        if (!teamsEnabled || showArchived || jarvisFilter || agentFilter != null) emptyList()
+        else teamChats
+            .filter { it.kind != ai.intelli.data.teams.ChatKind.SIDE }
+            .filter { ch ->
+                searchQuery.isBlank() || ch.title.contains(searchQuery, ignoreCase = true) ||
+                    ch.memberIds.any { id -> ai.intelli.data.teams.TeamCore.member(id)?.name?.contains(searchQuery, ignoreCase = true) == true }
+            }
+            .sortedWith(compareByDescending<ai.intelli.data.teams.TeamChat> { teamChatPinKey(it.id) in pinnedIds }.thenByDescending { it.updatedAt })
+    }
+    val sideTeamChats = remember(teamChats, searchQuery, teamsFilter, showArchived, teamsEnabled) {
+        if (!teamsEnabled || !teamsFilter || showArchived) emptyList()
+        else teamChats
+            .filter { it.kind == ai.intelli.data.teams.ChatKind.SIDE }
+            .filter { ch -> searchQuery.isBlank() || ch.title.contains(searchQuery, ignoreCase = true) }
+            .sortedByDescending { it.updatedAt }
+    }
+    var teamChatToDelete by remember { mutableStateOf<ai.intelli.data.teams.TeamChat?>(null) }
     // archived chats, sub-agent chats included when a parent up the chain is archived (they move with it)
     val archivedIds = remember(conversations, jarvisConversations) {
         val byId = (conversations + jarvisConversations).associateBy { it.id }
@@ -207,10 +244,13 @@ fun ChatHistoryDrawer(
         }
         byId.values.filter(::isArchived).map { it.id }.toSet()
     }
-    val filtered = remember(conversations, jarvisConversations, searchQuery, agentFilter, jarvisFilter, showArchived, archivedIds) {
-        val byAgent = (if (jarvisFilter) jarvisConversations
-        else agentFilter?.let { a -> conversations.filter { it.agent == a } } ?: conversations)
-            .filter { (it.id in archivedIds) == showArchived }
+    val filtered = remember(conversations, jarvisConversations, searchQuery, agentFilter, jarvisFilter, teamsFilter, showArchived, archivedIds) {
+        val byAgent = (when {
+            jarvisFilter -> jarvisConversations
+            teamsFilter -> conversations.filter { ai.intelli.data.teams.TeamCore.memberOfListedChat(it.id) != null }
+            agentFilter != null -> conversations.filter { it.agent == agentFilter }
+            else -> conversations
+        }).filter { (it.id in archivedIds) == showArchived }
         if (searchQuery.isBlank()) byAgent
         else byAgent.filter {
             it.title.contains(searchQuery, ignoreCase = true) ||
@@ -265,8 +305,11 @@ fun ChatHistoryDrawer(
         }
     }
 
-    // not grouped by workspace: date sections (Pinned, Today, Yesterday, …); worked out again each time the sidebar opens
+    // not grouped by workspace: date sections (Pinned, Today, Yesterday, …) mixing normal chats & Group/Team chats
     val chatSections = remember(topLevelChats, pinnedIds, isOpen) { dateSections(topLevelChats, pinnedIds) }
+    val mergedDateSections = remember(topLevelChats, visibleTeamChats, pinnedIds, isOpen) {
+        mergedDateSections(topLevelChats, visibleTeamChats, pinnedIds)
+    }
 
     // grouped by workspace: pinned chats get their own "Pinned" group above the workspaces
     val grouped = remember(topLevelChats, pinnedIds) {
@@ -515,7 +558,7 @@ fun ChatHistoryDrawer(
             },
             title = {
                 Text(
-                    text = L.drawer.chatHistoryDrawer.exitAntigem,
+                    text = L.drawer.chatHistoryDrawer.exitIntelli,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -610,84 +653,34 @@ fun ChatHistoryDrawer(
         )
     }
 
-    if (conversationToDelete != null) {
-        val targetConv = conversationToDelete!!
+    conversationToDelete?.let { target ->
+        DeleteChatDialog(target, onDismiss = { conversationToDelete = null }, onDelete = onDeleteConversation)
+    }
+    teamChatToDelete?.let { target ->
         AlertDialog(
-            onDismissRequest = { conversationToDelete = null },
-            icon = {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            },
-            title = {
-                Text(
-                    text = L.drawer.chatHistoryDrawer.deleteConversation,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Text(
-                    text = L.drawer.chatHistoryDrawer.areYouSureYouWantTo(targetConv.title.ifBlank { L.drawer.chatHistoryDrawer.thisConversation }),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 20.sp
-                )
-            },
+            onDismissRequest = { teamChatToDelete = null },
+            title = { Text(L.teams.teamChat.deleteThisChat, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            text = { Text(L.teams.teamChat.itsLinesAreDeletedTheMembers, fontSize = 13.5.sp) },
             confirmButton = {
-                Button(
-                    onClick = {
-                        val id = targetConv.id
-                        conversationToDelete = null
-                        ai.intelli.data.preferences.PinnedChats.setPinned(id, false)
-                        onDeleteConversation(id)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    ),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(L.common.delete, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                }
+                TextButton(onClick = {
+                    val id = target.id
+                    teamChatToDelete = null
+                    onDeleteTeamChat?.invoke(id)
+                }) { Text(L.teams.teamChat.delete, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { conversationToDelete = null },
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(L.common.cancel, fontSize = 13.5.sp)
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            dismissButton = { TextButton(onClick = { teamChatToDelete = null }) { Text(L.teams.teamChat.cancel) } },
+            containerColor = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(18.dp)
         )
     }
 
-    // the theme's wallpaper in the sidebar too (TEST, see ThemeExtras): drawn behind a see-through sheet, cut to its shape
+    // the theme's wallpaper in the sidebar too (TEST, see ThemeExtras): drawn behind a see-through sheet, cut to its
+    // shape. The pages' shared picture (the left part of the same full-screen wallpaper), not one of its own.
     val sidebarWallpaper = ai.intelli.theme.hasThemeWallpaper()
     ModalDrawerSheet(
         modifier = modifier
             .fillMaxWidth(0.82f)
-            .then(if (sidebarWallpaper) Modifier.clip(DrawerDefaults.shape).themeWallpaper() else Modifier),
+            .then(if (sidebarWallpaper) Modifier.clip(DrawerDefaults.shape).pageWallpaper() else Modifier),
         drawerContainerColor = if (sidebarWallpaper) Color.Transparent else MaterialTheme.colorScheme.surface,
         drawerTonalElevation = 0.dp
     ) {
@@ -698,7 +691,7 @@ fun ChatHistoryDrawer(
                 // the same line as the chat's 52dp top bar title and icons
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 6.dp)
         ) {
-            // ---------------- header: brand on the left; exit, new chat and the ⋮ menu on the right ----------------
+            // ---------------- header: title on the left; exit, new chat and the ⋮ menu on the right ----------------
             // (search, workspace grouping and the archive are in the ⋮ menu)
             Row(
                 modifier = Modifier
@@ -726,6 +719,7 @@ fun ChatHistoryDrawer(
                 fun HeaderIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, active: Boolean, onClick: () -> Unit) {
                     Box(
                         modifier = Modifier
+                            .a11yMinTouchTarget(LocalTalkBackOn.current)
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(if (active) ClaudeTerracotta.copy(alpha = 0.14f) else Color.Transparent)
@@ -744,6 +738,7 @@ fun ChatHistoryDrawer(
                 // Exit app: quiet until pressed (it asks first)
                 Box(
                     modifier = Modifier
+                        .a11yMinTouchTarget(LocalTalkBackOn.current)
                         .size(36.dp)
                         .clip(CircleShape)
                         .clickable { showExitConfirmDialog = true },
@@ -870,7 +865,7 @@ fun ChatHistoryDrawer(
                         // Deep search (message contents, filters)
                         IconButton(
                             onClick = { showFullSearchDialog = true },
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(34.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Tune,
@@ -886,7 +881,7 @@ fun ChatHistoryDrawer(
                                 onSearchQueryChange("")
                                 isSearchActive = false
                             },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -913,7 +908,7 @@ fun ChatHistoryDrawer(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = L.drawer.chatHistoryDrawer.chatsFound(filtered.size),
+                        text = L.drawer.chatHistoryDrawer.chatsFound(filtered.size + visibleTeamChats.size),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
@@ -934,64 +929,30 @@ fun ChatHistoryDrawer(
             Spacer(modifier = Modifier.height(10.dp))
 
             if (showFilterBar) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val allItems = buildList {
-                        add(null to L.drawer.chatHistoryDrawer.all)
-                        visibleAgents.forEach { agent ->
-                            val label = when (agent) {
-                                ai.intelli.domain.model.AgentKind.AGY -> L.common.antigravity
-                                ai.intelli.domain.model.AgentKind.CLAUDE -> L.common.claude
-                                ai.intelli.domain.model.AgentKind.OPENCODE -> L.drawer.chatHistoryDrawer.opencode
-                                ai.intelli.domain.model.AgentKind.CODEX -> L.common.codex
-                                ai.intelli.domain.model.AgentKind.LOCAL -> L.common.onDevice
-                                ai.intelli.domain.model.AgentKind.ACP -> L.common.acpAgents
-                            }
-                            add(agent to label)
-                        }
+                ChatHistoryFilters(
+                    agents = visibleAgents,
+                    selectedAgent = agentFilter,
+                    jarvisEnabled = jarvisEnabled,
+                    jarvisSelected = jarvisFilter,
+                    onSelectAgent = { agent ->
+                        jarvisFilter = false
+                        teamsFilter = false
+                        agentFilter = agent
+                    },
+                    onSelectJarvis = {
+                        agentFilter = null
+                        teamsFilter = false
+                        jarvisFilter = true
+                    },
+                    teamsEnabled = teamsEnabled,
+                    teamsSelected = teamsFilter,
+                    teamsHasUnread = teamsHasUnread,
+                    onSelectTeams = {
+                        agentFilter = null
+                        jarvisFilter = false
+                        teamsFilter = true
                     }
-                    allItems.forEach { (agent, label) ->
-                        val selected = !jarvisFilter && agentFilter == agent
-                        val accent = agent?.accent() ?: ClaudeTerracotta
-                        Text(
-                            text = label,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) accent.copy(alpha = 0.14f) else Color.Transparent)
-                                .selectable(selected = selected, role = Role.RadioButton) { jarvisFilter = false; agentFilter = agent }
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    if (jarvisEnabled) {
-                        val jarvisAccent = ai.intelli.ui.jarvis.Cyan
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (jarvisFilter) jarvisAccent.copy(alpha = 0.14f) else Color.Transparent)
-                                .selectable(selected = jarvisFilter, role = Role.RadioButton) { agentFilter = null; jarvisFilter = true }
-                                .padding(start = 7.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            ai.intelli.ui.jarvis.JarvisBotIcon(15.dp, if (jarvisFilter) jarvisAccent else jarvisAccent.copy(alpha = 0.7f))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = L.common.jarvis,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (jarvisFilter) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (jarvisFilter) jarvisAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                            )
-                        }
-                    }
-                }
+                )
             }
 
             // archive view: say so, or the list looks like chats went missing
@@ -1033,18 +994,27 @@ fun ChatHistoryDrawer(
                 JarvisNewChatRow(agents = visibleAgents, onNew = onNewJarvisChat)
             }
 
+            // the Teams tab: start a new group chat, chat with a member, or open Teams Hub
+            if (teamsEnabled && teamsFilter && !showArchived && (onNewGroupChat != null || onNewMemberChat != null || onOpenTeamsHub != null)) {
+                TeamsDrawerQuickActions(
+                    onNewGroupChat = onNewGroupChat,
+                    onNewMemberChat = onNewMemberChat,
+                    onOpenTeamsHub = onOpenTeamsHub
+                )
+            }
+
             val isEngineConnecting = agyEnabled && (systemConnectionState.status == ai.intelli.data.remote.SystemStatus.STARTING ||
                     systemConnectionState.status == ai.intelli.data.remote.SystemStatus.ACQUIRING_CSRF ||
-                    (systemConnectionState.status == ai.intelli.data.remote.SystemStatus.OFFLINE && isInitialGracePeriod)) && conversations.isEmpty()
+                    (systemConnectionState.status == ai.intelli.data.remote.SystemStatus.OFFLINE && isInitialGracePeriod)) && conversations.isEmpty() && visibleTeamChats.isEmpty()
             val showSkeleton =
-                agyEnabled && (!hasReceivedInitialSync || isLoading) && conversations.isEmpty() && errorMessage.isNullOrBlank()
+                agyEnabled && (!hasReceivedInitialSync || isLoading) && conversations.isEmpty() && visibleTeamChats.isEmpty() && errorMessage.isNullOrBlank()
 
             Crossfade(
                 targetState = when {
                     isEngineConnecting -> "engine_warming"
                     showSkeleton -> "loading"
-                    !errorMessage.isNullOrBlank() && conversations.isEmpty() -> "error"
-                    filtered.isEmpty() -> "empty"
+                    !errorMessage.isNullOrBlank() && conversations.isEmpty() && visibleTeamChats.isEmpty() -> "error"
+                    filtered.isEmpty() && visibleTeamChats.isEmpty() && sideTeamChats.isEmpty() -> "empty"
                     else -> "content"
                 },
                 label = "drawerChatListFade",
@@ -1105,6 +1075,7 @@ fun ChatHistoryDrawer(
                                 text = if (searchQuery.isNotBlank()) L.drawer.chatHistoryDrawer.noValueChatsFoundMatchingSearchquery(if (showArchived) "archived " else "", searchQuery)
                                     else if (showArchived) L.drawer.chatHistoryDrawer.noArchivedChatsArchiveAChat
                                     else if (jarvisFilter) L.drawer.chatHistoryDrawer.noJarvisChatsYetStartOne
+                                    else if (teamsFilter) L.teams.drawer.noTeamChatsYet
                                     else L.drawer.chatHistoryDrawer.noRecentChats,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 modifier = Modifier.padding(horizontal = 24.dp),
@@ -1125,59 +1096,178 @@ fun ChatHistoryDrawer(
                             userScrollEnabled = chatListBounce.userScrollEnabled,
                             overscrollEffect = chatListBounce.overscrollEffect
                         ) {
-                            if (!groupByWorkspace) chatSections.forEachIndexed { sectionIndex, (section, sectionChats) ->
-                                item(key = "sec_${section.name}", contentType = "section") {
-                                    DateSectionHeader(section, first = sectionIndex == 0)
-                                }
-                                val visibleTree =
-                                    buildVisibleChatTree(sectionChats, subagentsByParent, expandedParentIds)
-                                items(visibleTree, key = { it.conv.id }) { item ->
-                                    val conv = item.conv
-                                    val isSelected = conv.id == currentConversationId
-                                    val activeInst = activeInstances.find { it.conversationId == conv.id }
-                                    val isActivelyRunning = conv.isRunning && (systemConnectionState.isHubOnline || conv.agent != ai.intelli.domain.model.AgentKind.AGY)
-                                    val isScheduledOrBackground =
-                                        systemConnectionState.isHubOnline && !isActivelyRunning && (conv.notFullyIdle || conv.hasActivity || activeInst != null)
-
-                                    ChatHistoryItemRow(
-                                        conv = conv,
-                                        isJarvis = conv.id in jarvisIds,
-                                        isSelected = isSelected,
-                                        activeInst = activeInst,
-                                        isActivelyRunning = isActivelyRunning,
-                                        isScheduledOrBackground = isScheduledOrBackground,
-                                        depth = item.depth,
-                                        displayName = if (item.depth > 0) conv.subagentRole?.takeIf { it.isNotBlank() }
-                                            ?: conv.title else conv.title,
-                                        subagents = item.subagents,
-                                        isSubagentsExpanded = item.isExpanded,
-                                        onToggleSubagents = if (item.subagents.isNotEmpty()) {
-                                            {
-                                                expandedParentIds =
-                                                    if (item.isExpanded) expandedParentIds - conv.id else expandedParentIds + conv.id
+                            if (!groupByWorkspace) {
+                                mergedDateSections.forEachIndexed { sectionIndex, (section, entries) ->
+                                    item(key = "sec_${section.name}", contentType = "section") {
+                                        DateSectionHeader(section, first = sectionIndex == 0)
+                                    }
+                                    entries.forEach { entry ->
+                                        when (entry) {
+                                            is DrawerDateEntry.TeamChatItem -> {
+                                                val ch = entry.chat
+                                                item(key = "tc_${ch.id}") {
+                                                    TeamChatDrawerRow(
+                                                        chat = ch,
+                                                        isSelected = ch.id == selectedTeamChatId,
+                                                        isSpeaking = ch.id in teamChatSpeaking,
+                                                        unread = teamChatUnread[ch.id] ?: 0,
+                                                        isPinned = teamChatPinKey(ch.id) in pinnedIds,
+                                                        onSelect = { onSelectTeamChat?.invoke(ch.id) },
+                                                        onTogglePin = {
+                                                            val k = teamChatPinKey(ch.id)
+                                                            ai.intelli.data.preferences.PinnedChats.setPinned(k, k !in pinnedIds)
+                                                        },
+                                                        onToggleMute = {
+                                                            val muted = ch.mutedUntil > System.currentTimeMillis()
+                                                            onMuteTeamChat?.invoke(ch.id, if (muted) 0L else Long.MAX_VALUE)
+                                                        },
+                                                        onOpenTeamsHub = onOpenTeamsHub,
+                                                        onRequestDelete = if (ch.kind != ai.intelli.data.teams.ChatKind.TEAM && onDeleteTeamChat != null) {
+                                                            { teamChatToDelete = ch }
+                                                        } else null
+                                                    )
+                                                }
                                             }
-                                        } else null,
-                                        onSelectConversation = {
-                                            Log.d(
-                                                "CHAT_OPEN_DEBUG",
-                                                "📂 [Drawer] User clicked conversation: id=${conv.id}, title='${conv.title}'"
-                                            )
-                                            onSelectConversation(conv.id)
-                                        },
-                                        onForkConversation = onForkConversation,
-                                        onHandoffConversation = if (enabledAgents.size > 1) onHandoffConversation else null,
-                                        onRequestDelete = { conversationToDelete = it },
-                                        isPinned = item.depth == 0 && conv.id in pinnedIds,
-                                        onTogglePin = if (item.depth == 0) {
-                                            { ai.intelli.data.preferences.PinnedChats.setPinned(conv.id, conv.id !in pinnedIds) }
-                                        } else null,
-                                        claudeActions = claudeActions,
-                                        onTerminateInstance = { inst, title ->
-                                            instanceToTerminate = inst to title
+                                            is DrawerDateEntry.ConvItem -> {
+                                                val visibleTree = buildVisibleChatTree(listOf(entry.conv), subagentsByParent, expandedParentIds)
+                                                items(visibleTree, key = { it.conv.id }) { item ->
+                                                    val conv = item.conv
+                                                    val isSelected = selectedTeamChatId == null && conv.id == currentConversationId
+                                                    val activeInst = activeInstances.find { it.conversationId == conv.id }
+                                                    val isActivelyRunning = conv.isRunning && (systemConnectionState.isHubOnline || conv.agent != ai.intelli.domain.model.AgentKind.AGY)
+                                                    val isScheduledOrBackground =
+                                                        systemConnectionState.isHubOnline && !isActivelyRunning && (conv.notFullyIdle || conv.hasActivity || activeInst != null)
+
+                                                    ChatHistoryItemRow(
+                                                        conv = conv,
+                                                        isJarvis = conv.id in jarvisIds,
+                                                        isSelected = isSelected,
+                                                        activeInst = activeInst,
+                                                        isActivelyRunning = isActivelyRunning,
+                                                        isScheduledOrBackground = isScheduledOrBackground,
+                                                        depth = item.depth,
+                                                        displayName = if (item.depth > 0) conv.subagentRole?.takeIf { it.isNotBlank() }
+                                                            ?: conv.title else conv.title,
+                                                        subagents = item.subagents,
+                                                        isSubagentsExpanded = item.isExpanded,
+                                                        onToggleSubagents = if (item.subagents.isNotEmpty()) {
+                                                            {
+                                                                expandedParentIds =
+                                                                    if (item.isExpanded) expandedParentIds - conv.id else expandedParentIds + conv.id
+                                                            }
+                                                        } else null,
+                                                        onSelectConversation = {
+                                                            Log.d(
+                                                                "CHAT_OPEN_DEBUG",
+                                                                "📂 [Drawer] User clicked conversation: id=${conv.id}, title='${conv.title}'"
+                                                            )
+                                                            onSelectConversation(conv.id)
+                                                        },
+                                                        onForkConversation = onForkConversation,
+                                                        onHandoffConversation = if (enabledAgents.size > 1) onHandoffConversation else null,
+                                                        onRequestDelete = { conversationToDelete = it },
+                                                        isPinned = item.depth == 0 && conv.id in pinnedIds,
+                                                        onTogglePin = if (item.depth == 0) {
+                                                            { ai.intelli.data.preferences.PinnedChats.setPinned(conv.id, conv.id !in pinnedIds) }
+                                                        } else null,
+                                                        claudeActions = claudeActions,
+                                                        onTerminateInstance = { inst, title ->
+                                                            instanceToTerminate = inst to title
+                                                        }
+                                                    )
+                                                }
+                                            }
                                         }
-                                    )
+                                    }
+                                }
+                                if (sideTeamChats.isNotEmpty()) {
+                                    item(key = "sec_side_chats") {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = L.teams.drawer.sideChats,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                letterSpacing = 0.3.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            )
+                                        }
+                                    }
+                                    items(sideTeamChats, key = { "tc_side_${it.id}" }) { ch ->
+                                        TeamChatDrawerRow(
+                                            chat = ch,
+                                            isSelected = ch.id == selectedTeamChatId,
+                                            isSpeaking = ch.id in teamChatSpeaking,
+                                            unread = 0,
+                                            isPinned = false,
+                                            onSelect = { onSelectTeamChat?.invoke(ch.id) },
+                                            onTogglePin = null,
+                                            onToggleMute = null,
+                                            onOpenTeamsHub = onOpenTeamsHub,
+                                            onRequestDelete = if (onDeleteTeamChat != null) { { teamChatToDelete = ch } } else null
+                                        )
+                                    }
                                 }
                             } else {
+                                if (visibleTeamChats.isNotEmpty()) {
+                                    item(key = "hdr_teams_ws") {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            ai.intelli.ui.teams.TeamsEmblemIcon(15.dp, ai.intelli.ui.teams.TeamsAccent)
+                                            Spacer(modifier = Modifier.width(7.dp))
+                                            Text(
+                                                text = L.common.teams,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                                letterSpacing = 0.2.sp
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                            ) {
+                                                Text(
+                                                    text = "${visibleTeamChats.size}",
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    items(visibleTeamChats, key = { "tc_ws_${it.id}" }) { ch ->
+                                        TeamChatDrawerRow(
+                                            chat = ch,
+                                            isSelected = ch.id == selectedTeamChatId,
+                                            isSpeaking = ch.id in teamChatSpeaking,
+                                            unread = teamChatUnread[ch.id] ?: 0,
+                                            isPinned = teamChatPinKey(ch.id) in pinnedIds,
+                                            onSelect = { onSelectTeamChat?.invoke(ch.id) },
+                                            onTogglePin = {
+                                                val k = teamChatPinKey(ch.id)
+                                                ai.intelli.data.preferences.PinnedChats.setPinned(k, k !in pinnedIds)
+                                            },
+                                            onToggleMute = {
+                                                val muted = ch.mutedUntil > System.currentTimeMillis()
+                                                onMuteTeamChat?.invoke(ch.id, if (muted) 0L else Long.MAX_VALUE)
+                                            },
+                                            onOpenTeamsHub = onOpenTeamsHub,
+                                            onRequestDelete = if (ch.kind != ai.intelli.data.teams.ChatKind.TEAM && onDeleteTeamChat != null) {
+                                                { teamChatToDelete = ch }
+                                            } else null
+                                        )
+                                    }
+                                }
                                 grouped.forEach { (groupName, chats) ->
                                     val isExpanded = expandedGroups.contains(groupName)
                                     val displayChats = if (isExpanded) chats else chats.take(5)
@@ -1253,7 +1343,7 @@ fun ChatHistoryDrawer(
                                         buildVisibleChatTree(displayChats, subagentsByParent, expandedParentIds)
                                     items(groupTree, key = { it.conv.id }) { item ->
                                         val conv = item.conv
-                                        val isSelected = conv.id == currentConversationId
+                                        val isSelected = selectedTeamChatId == null && conv.id == currentConversationId
                                         val activeInst = activeInstances.find { it.conversationId == conv.id }
                                         val isActivelyRunning = conv.isRunning && (systemConnectionState.isHubOnline || conv.agent != ai.intelli.domain.model.AgentKind.AGY)
                                         val isScheduledOrBackground =
@@ -1518,7 +1608,7 @@ fun ChatHistoryDrawer(
                                     containerColor = ClaudeTerracotta.copy(alpha = 0.15f),
                                     contentColor = ClaudeTerracotta
                                 ),
-                                modifier = Modifier.height(32.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.Login,
@@ -1723,7 +1813,7 @@ private fun buildVisibleChatTree(
 private fun ChatHistoryItemRow(
     conv: Conversation,
     isSelected: Boolean,
-    /** A Jarvis chat: marked with Jarvis' robot face instead of the chat bubble. */
+    /** A Jarvis chat uses Jarvis' robot face. */
     isJarvis: Boolean = false,
     activeInst: ai.intelli.data.remote.AgyActiveInstance?,
     isActivelyRunning: Boolean,
@@ -1754,12 +1844,10 @@ private fun ChatHistoryItemRow(
     // the chat's actions: a long press on the row opens them in a sheet (no ⋮ button on each row)
     var showActions by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
-    val isClaudeConv = conv.agent == ai.intelli.domain.model.AgentKind.CLAUDE
-    // Claude Code and OpenCode chats: renamed, exported and shared through claudeActions (routed by agent)
-    val isAgentConv = conv.agent != ai.intelli.domain.model.AgentKind.AGY
-    // a read-only chat (a Claude Code subagent) gets fewer actions: copy id, rename, export, share and delete
-    val hasActions = !conv.readOnly || isClaudeConv
+    val hasActions = conversationHasActions(conv)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    // a Teams member's chat (one the user opened): the member's face and name instead of the agent's chat icon
+    val member = if (isSubagent || isJarvis) null else ai.intelli.data.teams.TeamCore.memberOfListedChat(conv.id)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1804,6 +1892,7 @@ private fun ChatHistoryItemRow(
                         ai.intelli.domain.model.AgentKind.OPENCODE -> ai.intelli.ui.components.OpenCodeAccent
                         ai.intelli.domain.model.AgentKind.CODEX -> ai.intelli.ui.components.CodexAccent
                         ai.intelli.domain.model.AgentKind.LOCAL -> ai.intelli.ui.components.LocalAccent
+                        ai.intelli.domain.model.AgentKind.DSH -> ai.intelli.ui.components.DshAccent
                         ai.intelli.domain.model.AgentKind.ACP -> ai.intelli.ui.components.AcpAccent
                         else -> MaterialTheme.colorScheme.onSurface
                     },
@@ -1822,31 +1911,22 @@ private fun ChatHistoryItemRow(
             Spacer(modifier = Modifier.width(8.dp))
         } else {
             Box(contentAlignment = Alignment.Center) {
-                // Claude chats are marked by an orange chat icon (instead of a "Claude" text badge)
-                val isClaudeChat = conv.agent == ai.intelli.domain.model.AgentKind.CLAUDE
-                val isOpenCodeChat = conv.agent == ai.intelli.domain.model.AgentKind.OPENCODE
-                val isCodexChat = conv.agent == ai.intelli.domain.model.AgentKind.CODEX
-                val isLocalChat = conv.agent == ai.intelli.domain.model.AgentKind.LOCAL
-                val isAcpChat = conv.agent == ai.intelli.domain.model.AgentKind.ACP
-                if (isJarvis) {
-                    ai.intelli.ui.jarvis.JarvisBotIcon(19.dp, ai.intelli.ui.jarvis.Cyan.copy(alpha = if (isSelected) 1f else 0.85f))
-                } else Icon(
-                    // an Antigravity cloud chat (Remote Agents) shows a cloud
-                    imageVector = if (conv.isCloud) Icons.Outlined.Cloud else Icons.Outlined.ChatBubbleOutline,
-                    contentDescription = if (conv.isCloud) L.drawer.chatHistoryDrawer.cloudChat else if (isClaudeChat) L.drawer.chatHistoryDrawer.claudeCodeChat else if (isOpenCodeChat) L.drawer.chatHistoryDrawer.opencodeChat else if (isCodexChat) L.drawer.chatHistoryDrawer.codexChat else if (isAcpChat) L.drawer.chatHistoryDrawer.acpChat else null,
-                    tint = when {
-                        conv.isCloud -> ai.intelli.theme.GeminiBlue.copy(alpha = if (isSelected) 1f else 0.85f)
-                        isClaudeChat -> ai.intelli.ui.components.ClaudeAccent.copy(alpha = if (isSelected) 1f else 0.85f)
-                        isOpenCodeChat -> ai.intelli.ui.components.OpenCodeAccent.copy(alpha = if (isSelected) 1f else 0.85f)
-                        isCodexChat -> ai.intelli.ui.components.CodexAccent.copy(alpha = if (isSelected) 1f else 0.85f)
-                        isLocalChat -> ai.intelli.ui.components.LocalAccent.copy(alpha = if (isSelected) 1f else 0.85f)
-                        isAcpChat -> ai.intelli.ui.components.AcpAccent.copy(alpha = if (isSelected) 1f else 0.85f)
-                        // an Antigravity chat stays white when selected (the theme accent read as another agent's colour)
-                        isSelected -> MaterialTheme.colorScheme.onSurface
-                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    },
-                    modifier = Modifier.size(17.dp)
-                )
+                when {
+                    member != null -> ai.intelli.ui.teams.MemberFace(member, 19.dp)
+                    isJarvis -> ai.intelli.ui.jarvis.JarvisBotIcon(19.dp, ai.intelli.ui.jarvis.Cyan.copy(alpha = if (isSelected) 1f else 0.85f))
+                    conv.isCloud -> Icon(
+                        imageVector = Icons.Outlined.Cloud,
+                        contentDescription = L.drawer.chatHistoryDrawer.cloudChat,
+                        tint = GeminiBlue.copy(alpha = if (isSelected) 1f else 0.85f),
+                        modifier = Modifier.size(17.dp)
+                    )
+                    else -> AgentLogo(
+                        agent = conv.agent,
+                        modifier = Modifier.size(17.dp),
+                        background = if (isSelected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                        contentDescription = conv.agent.label()
+                    )
+                }
                 if (statusDotColor != null) {
                     Box(
                         modifier = Modifier
@@ -1866,7 +1946,7 @@ private fun ChatHistoryItemRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = displayName,
+                text = if (member != null) "${member.name} · $displayName" else displayName,
                 fontSize = if (isSubagent) 12.8.sp else 13.5.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else if (isSubagent) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
@@ -1976,127 +2056,246 @@ private fun ChatHistoryItemRow(
         }
     }
 
-    val context = LocalContext.current
+    // kept by the row (not the sheet): a share or export started from the sheet goes on after the sheet closes
     val scope = rememberCoroutineScope()
-    val snackbarHostState = ai.intelli.ui.components.LocalSnackbarHostState.current
 
     if (showRename && claudeActions != null) {
-        var newTitle by remember { mutableStateOf(conv.title) }
-        AlertDialog(
-            onDismissRequest = { showRename = false },
-            title = { Text(L.drawer.chatHistoryDrawer.renameChat, fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    claudeActions.rename(conv.id, newTitle)
-                    showRename = false
-                }, enabled = newTitle.isNotBlank()) { Text(L.common.save) }
-            },
-            dismissButton = { TextButton(onClick = { showRename = false }) { Text(L.common.cancel) } }
-        )
+        RenameChatDialog(conv, claudeActions, onDismiss = { showRename = false })
     }
 
     if (showActions) {
-        val muted = MaterialTheme.colorScheme.onSurfaceVariant
-        fun action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color = muted, danger: Boolean = false, run: () -> Unit) =
-            ChatAction(icon, label, tint, danger) {
-                showActions = false
-                run()
-            }
-        // organize · share and export · more · delete
-        val organize = buildList {
-            if (onTogglePin != null) add(action(Icons.Outlined.PushPin, if (isPinned) L.drawer.chatHistoryDrawer.unpin else L.drawer.chatHistoryDrawer.pinToTop) {
-                onTogglePin()
-                AppToastHelper.showToast(if (isPinned) L.drawer.chatHistoryDrawer.chatUnpinned else L.drawer.chatHistoryDrawer.chatPinned, ChatToastType.SUCCESS)
-            })
-            // every agent: AGY renames go to the daemon annotations
-            if (claudeActions != null) add(action(Icons.Outlined.Edit, L.common.rename) { showRename = true })
-            if (claudeActions != null && !conv.readOnly) add(action(
-                if (conv.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
-                if (conv.archived) L.drawer.chatHistoryDrawer.unarchive else L.drawer.chatHistoryDrawer.archive
-            ) {
-                claudeActions.archive(conv.id, !conv.archived)
-                AppToastHelper.showToast(if (conv.archived) L.drawer.chatHistoryDrawer.chatUnarchived else L.drawer.chatHistoryDrawer.chatArchived, ChatToastType.SUCCESS)
-            })
-        }
-        val share = buildList {
-            add(action(Icons.Outlined.Share, L.common.share, ClaudeTerracotta) {
-                AppToastHelper.showToast(L.drawer.chatHistoryDrawer.preparingAntigemShare, ChatToastType.INFO)
-                scope.launch(Dispatchers.IO) {
-                    ConversationShareHelper.shareConversation(
-                        context = context,
-                        conversationId = conv.id,
-                        title = conv.title,
-                        loadAgentMessages = claudeActions?.takeIf { isAgentConv }?.let { a -> suspend { a.loadMessages(conv.id) } },
-                        snackbarHostState = snackbarHostState
-                    )
-                }
-            })
-            add(action(Icons.Outlined.Description, L.drawer.chatHistoryDrawer.exportMarkdownMd, GeminiBlue) {
-                AppToastHelper.showToast(L.drawer.chatHistoryDrawer.exportingMarkdown, ChatToastType.INFO)
-                scope.launch(Dispatchers.IO) {
-                    ConversationExportHelper.exportConversation(
-                        context = context,
-                        conversationId = conv.id,
-                        title = conv.title,
-                        loadAgentMessages = claudeActions?.takeIf { isAgentConv }?.let { a -> suspend { a.loadMessages(conv.id) } },
-                        format = ConversationExportHelper.ExportFormat.MARKDOWN,
-                        snackbarHostState = snackbarHostState
-                    )
-                }
-            })
-            add(action(Icons.Outlined.Code, L.drawer.chatHistoryDrawer.exportStandaloneHtml, ai.intelli.theme.AppColors.success) {
-                AppToastHelper.showToast(L.drawer.chatHistoryDrawer.exportingHtml, ChatToastType.INFO)
-                scope.launch(Dispatchers.IO) {
-                    ConversationExportHelper.exportConversation(
-                        context = context,
-                        conversationId = conv.id,
-                        title = conv.title,
-                        loadAgentMessages = claudeActions?.takeIf { isAgentConv }?.let { a -> suspend { a.loadMessages(conv.id) } },
-                        format = ConversationExportHelper.ExportFormat.HTML,
-                        snackbarHostState = snackbarHostState
-                    )
-                }
-            })
-            // an icon on the home screen that opens this chat (Settings → Home screen has widgets too)
-            if (!conv.readOnly && conv.parentConversationId == null) add(action(Icons.Outlined.AppShortcut, L.common.addToHomeScreen) {
-                ai.intelli.data.homescreen.HomeShortcuts.pinChat(context, conv.id, conv.agent, conv.title)
-            })
-        }
-        val more = buildList {
-            if (!conv.readOnly && onHandoffConversation != null) add(action(Icons.AutoMirrored.Filled.ArrowForward, L.common.continueInAnotherAgent, MaterialTheme.colorScheme.primary) {
-                onHandoffConversation(conv)
-            })
-            if (!conv.readOnly) add(action(Icons.AutoMirrored.Filled.CallSplit, L.drawer.chatHistoryDrawer.forkConversation, ClaudeTerracotta) {
-                onForkConversation(conv.id)
-            })
-            if (isClaudeConv && claudeActions != null && !conv.readOnly) add(action(Icons.Outlined.Refresh, L.drawer.chatHistoryDrawer.restartChat) {
-                claudeActions.restart(conv.id) { msg ->
-                    scope.launch { android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show() }
-                }
-            })
-            add(action(Icons.Outlined.ContentCopy, L.drawer.chatHistoryDrawer.copyConversationId) {
-                if (SafeClipboard.copy(context, "Conversation ID", conv.id)) AppToastHelper.showToast(L.drawer.chatHistoryDrawer.conversationIdCopied, ChatToastType.SUCCESS)
-            })
-        }
-        // a running subagent is still being written: the bridge refuses to delete it
-        val delete = buildList {
-            if (!conv.readOnly || !conv.isRunning) add(action(Icons.Default.Delete, L.drawer.chatHistoryDrawer.deleteConversation2, MaterialTheme.colorScheme.error, danger = true) {
-                onRequestDelete(conv)
-            })
-        }
         ChatActionsSheet(
             title = displayName,
-            groups = listOf(organize, share, more, delete).filter { it.isNotEmpty() },
+            groups = chatActionGroups(
+                conv = conv,
+                scope = scope,
+                isPinned = isPinned,
+                onTogglePin = onTogglePin,
+                claudeActions = claudeActions,
+                onForkConversation = onForkConversation,
+                onHandoffConversation = onHandoffConversation,
+                onRequestDelete = onRequestDelete,
+                onRename = { showRename = true },
+                onClose = { showActions = false }
+            ),
             onDismiss = { showActions = false }
         )
     }
 }
 
-/** One action in a chat's long-press sheet. */
-private class ChatAction(
+/** A chat has a menu (sidebar long press, chat header ⋮) unless it is a read-only chat of another agent than Claude Code. */
+internal fun conversationHasActions(conv: Conversation): Boolean =
+    !conv.readOnly || conv.agent == ai.intelli.domain.model.AgentKind.CLAUDE
+
+/** Renames [conv] (every agent goes through [claudeActions]; AGY renames go to the daemon annotations). */
+@Composable
+internal fun RenameChatDialog(conv: Conversation, claudeActions: ClaudeDrawerActions, onDismiss: () -> Unit) {
+    var newTitle by remember { mutableStateOf(conv.title) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(L.drawer.chatHistoryDrawer.renameChat, fontWeight = FontWeight.Bold) },
+        text = {
+            OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                claudeActions.rename(conv.id, newTitle)
+                onDismiss()
+            }, enabled = newTitle.isNotBlank()) { Text(L.common.save) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.common.cancel) } }
+    )
+}
+
+/**
+ * A chat's actions in groups (organize · share and export · more · delete), for the sidebar's long-press sheet and the
+ * chat header's ⋮ menu. Each one calls [onClose] first. [scope] must outlive the menu: share and export run on it.
+ * [onTogglePin] null (sub-agent chats) hides Pin.
+ */
+@Composable
+internal fun chatActionGroups(
+    conv: Conversation,
+    scope: kotlinx.coroutines.CoroutineScope,
+    isPinned: Boolean,
+    onTogglePin: (() -> Unit)?,
+    claudeActions: ClaudeDrawerActions?,
+    onForkConversation: (String) -> Unit,
+    onRequestDelete: (Conversation) -> Unit,
+    onRename: () -> Unit,
+    onClose: () -> Unit,
+    onHandoffConversation: ((Conversation) -> Unit)? = null
+): List<List<ChatAction>> {
+    val context = LocalContext.current
+    val snackbarHostState = ai.intelli.ui.components.LocalSnackbarHostState.current
+    val isClaudeConv = conv.agent == ai.intelli.domain.model.AgentKind.CLAUDE
+    // Claude Code and OpenCode chats: renamed, exported and shared through claudeActions (routed by agent)
+    val isAgentConv = conv.agent != ai.intelli.domain.model.AgentKind.AGY
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    fun action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color = muted, danger: Boolean = false, run: () -> Unit) =
+        ChatAction(icon, label, tint, danger) {
+            onClose()
+            run()
+        }
+    // organize · share and export · more · delete
+    val organize = buildList {
+        if (onTogglePin != null) add(action(Icons.Outlined.PushPin, if (isPinned) L.drawer.chatHistoryDrawer.unpin else L.drawer.chatHistoryDrawer.pinToTop) {
+            onTogglePin()
+            AppToastHelper.showToast(if (isPinned) L.drawer.chatHistoryDrawer.chatUnpinned else L.drawer.chatHistoryDrawer.chatPinned, ChatToastType.SUCCESS)
+        })
+        // every agent: AGY renames go to the daemon annotations
+        if (claudeActions != null) add(action(Icons.Outlined.Edit, L.common.rename, run = onRename))
+        if (claudeActions != null && !conv.readOnly) add(action(
+            if (conv.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+            if (conv.archived) L.drawer.chatHistoryDrawer.unarchive else L.drawer.chatHistoryDrawer.archive
+        ) {
+            claudeActions.archive(conv.id, !conv.archived)
+            AppToastHelper.showToast(if (conv.archived) L.drawer.chatHistoryDrawer.chatUnarchived else L.drawer.chatHistoryDrawer.chatArchived, ChatToastType.SUCCESS)
+        })
+    }
+    val share = buildList {
+        add(action(Icons.Outlined.Share, L.common.share, ClaudeTerracotta) {
+            AppToastHelper.showToast(L.drawer.chatHistoryDrawer.preparingIntelliShare, ChatToastType.INFO)
+            scope.launch(Dispatchers.IO) {
+                ConversationShareHelper.shareConversation(
+                    context = context,
+                    conversationId = conv.id,
+                    title = conv.title,
+                    loadAgentMessages = claudeActions?.takeIf { isAgentConv }?.let { a -> suspend { a.loadMessages(conv.id) } },
+                    snackbarHostState = snackbarHostState
+                )
+            }
+        })
+        add(action(Icons.Outlined.Description, L.drawer.chatHistoryDrawer.exportMarkdownMd, GeminiBlue) {
+            AppToastHelper.showToast(L.drawer.chatHistoryDrawer.exportingMarkdown, ChatToastType.INFO)
+            scope.launch(Dispatchers.IO) {
+                ConversationExportHelper.exportConversation(
+                    context = context,
+                    conversationId = conv.id,
+                    title = conv.title,
+                    loadAgentMessages = claudeActions?.takeIf { isAgentConv }?.let { a -> suspend { a.loadMessages(conv.id) } },
+                    format = ConversationExportHelper.ExportFormat.MARKDOWN,
+                    snackbarHostState = snackbarHostState
+                )
+            }
+        })
+        add(action(Icons.Outlined.Code, L.drawer.chatHistoryDrawer.exportStandaloneHtml, ai.intelli.theme.AppColors.success) {
+            AppToastHelper.showToast(L.drawer.chatHistoryDrawer.exportingHtml, ChatToastType.INFO)
+            scope.launch(Dispatchers.IO) {
+                ConversationExportHelper.exportConversation(
+                    context = context,
+                    conversationId = conv.id,
+                    title = conv.title,
+                    loadAgentMessages = claudeActions?.takeIf { isAgentConv }?.let { a -> suspend { a.loadMessages(conv.id) } },
+                    format = ConversationExportHelper.ExportFormat.HTML,
+                    snackbarHostState = snackbarHostState
+                )
+            }
+        })
+        // an icon on the home screen that opens this chat (Settings → Home screen has widgets too)
+        if (!conv.readOnly && conv.parentConversationId == null) add(action(Icons.Outlined.AppShortcut, L.common.addToHomeScreen) {
+            ai.intelli.data.homescreen.HomeShortcuts.pinChat(context, conv.id, conv.agent, conv.title)
+        })
+    }
+    val more = buildList {
+        if (!conv.readOnly && onHandoffConversation != null) add(action(Icons.AutoMirrored.Filled.ArrowForward, L.common.continueInAnotherAgent, MaterialTheme.colorScheme.primary) {
+            onHandoffConversation(conv)
+        })
+        if (!conv.readOnly) add(action(Icons.AutoMirrored.Filled.CallSplit, L.drawer.chatHistoryDrawer.forkConversation, ClaudeTerracotta) {
+            onForkConversation(conv.id)
+        })
+        if (isClaudeConv && claudeActions != null && !conv.readOnly) add(action(Icons.Outlined.Refresh, L.drawer.chatHistoryDrawer.restartChat) {
+            claudeActions.restart(conv.id) { msg ->
+                scope.launch { android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show() }
+            }
+        })
+        add(action(Icons.Outlined.ContentCopy, L.drawer.chatHistoryDrawer.copyConversationId) {
+            if (SafeClipboard.copy(context, "Conversation ID", conv.id)) AppToastHelper.showToast(L.drawer.chatHistoryDrawer.conversationIdCopied, ChatToastType.SUCCESS)
+        })
+    }
+    // a running subagent is still being written: the bridge refuses to delete it
+    val delete = buildList {
+        if (!conv.readOnly || !conv.isRunning) add(action(Icons.Default.Delete, L.drawer.chatHistoryDrawer.deleteConversation2, MaterialTheme.colorScheme.error, danger = true) {
+            onRequestDelete(conv)
+        })
+    }
+    return listOf(organize, share, more, delete).filter { it.isNotEmpty() }
+}
+
+/** Asks before deleting [targetConv] (sidebar long press and the chat header's ⋮ menu); a yes unpins it, then [onDelete]. */
+@Composable
+internal fun DeleteChatDialog(targetConv: Conversation, onDismiss: () -> Unit, onDelete: (String) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        },
+        title = {
+            Text(
+                text = L.drawer.chatHistoryDrawer.deleteConversation,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Text(
+                text = L.drawer.chatHistoryDrawer.areYouSureYouWantTo(targetConv.title.ifBlank { L.drawer.chatHistoryDrawer.thisConversation }),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 20.sp
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val id = targetConv.id
+                    onDismiss()
+                    ai.intelli.data.preferences.PinnedChats.setPinned(id, false)
+                    onDelete(id)
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(L.common.delete, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(L.common.cancel, fontSize = 13.5.sp)
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(18.dp)
+    )
+}
+
+/** One action in a chat's long-press sheet or the chat header's ⋮ menu. */
+internal class ChatAction(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
     val label: String,
     val tint: Color,
@@ -2167,6 +2366,94 @@ private fun ChatActionsSheet(title: String, groups: List<List<ChatAction>>, onDi
                 }
             }
         }
+    }
+}
+
+/**
+ * The chat header's ⋮ menu (Settings → Appearance → Chat Header Icons → Chat menu): the same actions as a long press on
+ * the chat in the sidebar, as a dropdown under the button (place it inside the button's Box). [conv] null (a new chat
+ * with no message yet) shows nothing. Keep it composed while the button is shown: its rename and delete dialogs stay up
+ * after the dropdown closes, and share / export run on its scope.
+ */
+@Composable
+fun ChatHeaderActionsMenu(
+    conv: Conversation?,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    claudeActions: ClaudeDrawerActions?,
+    onForkConversation: (String) -> Unit,
+    onDeleteConversation: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val pinnedIds by ai.intelli.data.preferences.PinnedChats.ids.collectAsState()
+    var renameTarget by remember { mutableStateOf<Conversation?>(null) }
+    var deleteTarget by remember { mutableStateOf<Conversation?>(null) }
+    renameTarget?.let { target ->
+        if (claudeActions != null) RenameChatDialog(target, claudeActions, onDismiss = { renameTarget = null })
+    }
+    deleteTarget?.let { target ->
+        DeleteChatDialog(target, onDismiss = { deleteTarget = null }, onDelete = onDeleteConversation)
+    }
+    if (conv == null) return
+    // like the sidebar: only top-level chats can be pinned
+    val topLevel = conv.parentConversationId == null || conv.parentConversationId == conv.id
+    val isPinned = topLevel && conv.id in pinnedIds
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(12.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        modifier = Modifier.widthIn(min = 220.dp, max = 300.dp)
+    ) {
+        val groups = chatActionGroups(
+            conv = conv,
+            scope = scope,
+            isPinned = isPinned,
+            onTogglePin = if (topLevel) {
+                { ai.intelli.data.preferences.PinnedChats.setPinned(conv.id, !isPinned) }
+            } else null,
+            claudeActions = claudeActions,
+            onForkConversation = onForkConversation,
+            onRequestDelete = { deleteTarget = it },
+            onRename = { renameTarget = conv },
+            onClose = onDismiss
+        )
+        val title = (if (topLevel) null else conv.subagentRole?.takeIf { it.isNotBlank() }) ?: conv.title
+        if (title.isNotBlank()) {
+            Text(
+                text = title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .semantics { heading() }
+            )
+        }
+        groups.forEachIndexed { groupIndex, group ->
+            if (groupIndex > 0 || title.isNotBlank()) HorizontalDivider(
+                modifier = Modifier.padding(vertical = 4.dp),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+            )
+            group.forEach { a ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            a.label,
+                            fontSize = 13.5.sp,
+                            color = if (a.danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    leadingIcon = { Icon(a.icon, contentDescription = null, tint = a.tint, modifier = Modifier.size(18.dp)) },
+                    onClick = a.onClick
+                )
+            }
+        }
+        // Teams: hand this chat to a member
+        ai.intelli.ui.teams.TeamChatMenuItems(conv = conv, onClose = onDismiss)
     }
 }
 
@@ -2281,7 +2568,7 @@ fun SearchChatsDialog(
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -2346,7 +2633,7 @@ fun SearchChatsDialog(
                         if (query.isNotEmpty()) {
                             IconButton(
                                 onClick = { query = "" },
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
@@ -2678,5 +2965,296 @@ private fun JarvisNewChatRow(
             )
         }
         Icon(Icons.Filled.Add, contentDescription = L.drawer.chatHistoryDrawer.newJarvisChat, tint = accent)
+    }
+}
+
+private fun teamChatPinKey(chatId: String) = "teamchat_$chatId"
+
+private sealed interface DrawerDateEntry {
+    val updatedAt: Long
+    val pinKey: String
+    data class ConvItem(val conv: Conversation) : DrawerDateEntry {
+        override val updatedAt get() = conv.updatedAt
+        override val pinKey get() = conv.id
+    }
+    data class TeamChatItem(val chat: ai.intelli.data.teams.TeamChat) : DrawerDateEntry {
+        override val updatedAt get() = chat.updatedAt
+        override val pinKey get() = teamChatPinKey(chat.id)
+    }
+}
+
+private fun mergedDateSections(
+    chats: List<Conversation>,
+    teamChats: List<ai.intelli.data.teams.TeamChat>,
+    pinnedIds: Set<String>
+): List<Pair<DateSection, List<DrawerDateEntry>>> {
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val today = cal.timeInMillis
+    cal.add(Calendar.DAY_OF_YEAR, -1)
+    val yesterday = cal.timeInMillis
+    cal.add(Calendar.DAY_OF_YEAR, -6)
+    val week = cal.timeInMillis
+    cal.add(Calendar.DAY_OF_YEAR, -23)
+    val month = cal.timeInMillis
+
+    val all = (chats.map { DrawerDateEntry.ConvItem(it) } + teamChats.map { DrawerDateEntry.TeamChatItem(it) })
+        .sortedWith(compareByDescending<DrawerDateEntry> { it.pinKey in pinnedIds }.thenByDescending { it.updatedAt })
+    val bySection = all.groupBy { e ->
+        val t = e.updatedAt
+        when {
+            e.pinKey in pinnedIds -> DateSection.PINNED
+            t >= today -> DateSection.TODAY
+            t >= yesterday -> DateSection.YESTERDAY
+            t >= week -> DateSection.WEEK
+            t >= month -> DateSection.MONTH
+            else -> DateSection.OLDER
+        }
+    }
+    return DateSection.entries.mapNotNull { section -> bySection[section]?.let { section to it } }
+}
+
+/**
+ * The Teams filter tab's quick actions header (mirrors [JarvisNewChatRow]):
+ * primary card to start a new Group Chat, plus compact pills for Member DM & Teams Hub.
+ */
+@Composable
+private fun TeamsDrawerQuickActions(
+    onNewGroupChat: (() -> Unit)?,
+    onNewMemberChat: (() -> Unit)?,
+    onOpenTeamsHub: (() -> Unit)?
+) {
+    val accent = ai.intelli.ui.teams.TeamsAccent
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        if (onNewGroupChat != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(accent.copy(alpha = 0.09f))
+                    .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                    .clickable(onClick = onNewGroupChat)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ai.intelli.ui.teams.TeamsEmblemIcon(26.dp, accent)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = L.teams.drawer.newGroupChat,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = L.teams.drawer.chatWithMembersTogether,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        maxLines = 2
+                    )
+                }
+                Icon(Icons.Filled.Add, contentDescription = L.teams.drawer.newGroupChat, tint = accent)
+            }
+        }
+        if (onNewMemberChat != null || onOpenTeamsHub != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (onNewMemberChat != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onNewMemberChat)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Outlined.AddComment, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = L.teams.drawer.memberDm,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                if (onOpenTeamsHub != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onOpenTeamsHub)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            ai.intelli.ui.teams.TeamsEmblemIcon(14.dp, accent)
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = L.teams.drawer.openTeams,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A Group or Team chat row inside the normal sidebar list, matching [ChatHistoryItemRow] geometry. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun TeamChatDrawerRow(
+    chat: ai.intelli.data.teams.TeamChat,
+    isSelected: Boolean,
+    isSpeaking: Boolean,
+    unread: Int,
+    isPinned: Boolean,
+    onSelect: () -> Unit,
+    onTogglePin: (() -> Unit)?,
+    onToggleMute: (() -> Unit)?,
+    onOpenTeamsHub: (() -> Unit)?,
+    onRequestDelete: (() -> Unit)?
+) {
+    val faces = remember(chat.memberIds) { chat.memberIds.mapNotNull { ai.intelli.data.teams.TeamCore.member(it) }.take(3) }
+    val muted = chat.mutedUntil > System.currentTimeMillis()
+    var showMenu by remember { mutableStateOf(false) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val hasActions = onTogglePin != null || onToggleMute != null || onRequestDelete != null || onOpenTeamsHub != null
+
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (isSelected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                .combinedClickable(
+                    onClick = onSelect,
+                    onLongClick = if (hasActions) {
+                        {
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            showMenu = true
+                        }
+                    } else null
+                )
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                ai.intelli.ui.teams.StackedMemberFaces(faces = faces, size = 21.dp)
+                if (isSpeaking) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .align(Alignment.TopEnd)
+                            .offset(x = 2.dp, y = (-2).dp)
+                            .background(ai.intelli.theme.AppColors.success, CircleShape)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = chat.title,
+                fontSize = 13.5.sp,
+                fontWeight = if (isSelected || unread > 0) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            if (chat.kind != ai.intelli.data.teams.ChatKind.SIDE) {
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = ai.intelli.ui.teams.TeamsAccent.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = if (chat.kind == ai.intelli.data.teams.ChatKind.TEAM) L.teams.drawer.teamLabel else L.teams.drawer.groupLabel,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ai.intelli.ui.teams.TeamsAccent,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+            }
+            if (unread > 0) {
+                Spacer(modifier = Modifier.width(5.dp))
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(ai.intelli.ui.teams.TeamsAccent)
+                )
+            } else if (chat.updatedAt > 0L) {
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = formatRelativeTime(chat.updatedAt),
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false },
+            shape = RoundedCornerShape(12.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            if (onTogglePin != null) {
+                DropdownMenuItem(
+                    leadingIcon = { Icon(Icons.Outlined.PushPin, null, modifier = Modifier.size(18.dp)) },
+                    text = { Text(if (isPinned) L.drawer.chatHistoryDrawer.unpin else L.drawer.chatHistoryDrawer.pinToTop) },
+                    onClick = { showMenu = false; onTogglePin() }
+                )
+            }
+            if (onToggleMute != null) {
+                DropdownMenuItem(
+                    text = { Text(if (muted) L.teams.teamChat.unmute else L.teams.teamChat.muteUntilIUnmute) },
+                    onClick = { showMenu = false; onToggleMute() }
+                )
+            }
+            if (onOpenTeamsHub != null) {
+                DropdownMenuItem(
+                    leadingIcon = { ai.intelli.ui.teams.TeamsEmblemIcon(18.dp, ai.intelli.ui.teams.TeamsAccent) },
+                    text = { Text(L.teams.drawer.openTeams) },
+                    onClick = { showMenu = false; onOpenTeamsHub() }
+                )
+            }
+            if (onRequestDelete != null) {
+                DropdownMenuItem(
+                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                    text = { Text(L.teams.teamChat.deleteChat, color = MaterialTheme.colorScheme.error) },
+                    onClick = { showMenu = false; onRequestDelete() }
+                )
+            }
+        }
     }
 }

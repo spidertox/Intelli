@@ -260,7 +260,7 @@ object X11DesktopManager {
         val prefix = LocalEnvironmentManager.getPrefixDir(ctx)
         val bin = LocalEnvironmentManager.getBinDir(ctx)
         val dpkgInfo = File(prefix, "var/lib/dpkg/info")
-        val companion = listOf(COMPANION_INTELLI, "antigem-termux-x11", COMPANION_OFFICIAL).firstOrNull { File(dpkgInfo, "$it.list").exists() }
+        val companion = listOf(COMPANION_INTELLI, COMPANION_OFFICIAL).firstOrNull { File(dpkgInfo, "$it.list").exists() }
             ?.takeIf { File(bin, "termux-x11").exists() }
         val running = xServerPids().isNotEmpty()
         val previous = _state.getAndUpdate {
@@ -350,7 +350,7 @@ object X11DesktopManager {
     /** Downloads Intelli's Termux:X11 build and opens the system installer. */
     fun installApp() = runTask(Task.APP) {
         val url = FORK_APK_URL
-        appendLog(L.x11.desktopManager.downloadingAntigemsTermuxX11Build)
+        appendLog(L.x11.desktopManager.downloadingIntellisTermuxX11Build)
         appendLog(url)
         // private cache: on Android 10 and older other apps could swap a file in externalCacheDir before it installs
         val dir = File(appContext.cacheDir, "x11").apply { mkdirs() }
@@ -361,7 +361,7 @@ object X11DesktopManager {
         if (opened) {
             appendLog(L.x11.desktopManager.openedTheInstallerConfirmTheInstall)
         } else {
-            report(L.x11.desktopManager.allowAntigemToInstallAppsThe, isError = true)
+            report(L.x11.desktopManager.allowIntelliToInstallAppsThe, isError = true)
         }
     }
 
@@ -383,7 +383,7 @@ object X11DesktopManager {
         }
         val enableRepo = "apt-get update && apt-get install -y $KEEP_CONFIGS x11-repo && apt-get update"
         val deb = File(LocalEnvironmentManager.getTmpDir(appContext), "$COMPANION_INTELLI.deb")
-        appendLog(L.x11.desktopManager.findingTheLatestCompanionAntigemPackage(COMPANION_INTELLI))
+        appendLog(L.x11.desktopManager.findingTheLatestCompanionIntelliPackage(COMPANION_INTELLI))
         val url = latestForkDebUrl()
         appendLog(url)
         download(url, deb) { pct -> _state.update { it.copy(progress = L.x11.desktopManager.downloadingNamePct(COMPANION_INTELLI, pct)) } }
@@ -579,7 +579,7 @@ object X11DesktopManager {
             if (!chrootSessionRunning(install, session)) {
                 val tail = ChrootSetup.asUser(appContext, install, "tail -n 20 ~/.cache/intelli-x11-session.log 2>/dev/null").out
                 if (tail.isNotEmpty()) {
-                    appendLog(L.x11.desktopManager.endOfCacheAntigemX11Session)
+                    appendLog(L.x11.desktopManager.endOfCacheIntelliX11Session)
                     tail.forEach(::appendLog)
                 }
                 report(L.x11.desktopManager.labelStoppedRightAfterStartingThe(desktop.label), isError = true)

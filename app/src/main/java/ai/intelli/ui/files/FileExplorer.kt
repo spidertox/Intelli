@@ -1,5 +1,7 @@
 package ai.intelli.ui.files
 
+import ai.intelli.theme.pageWallpaper
+import ai.intelli.theme.chatPartBackground
 import ai.intelli.data.clipboard.SafeClipboard
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -256,6 +258,7 @@ fun FileExplorer(
     var newIsDir by remember { mutableStateOf<Boolean?>(null) }
     var newProjectOpen by remember { mutableStateOf(false) }
     var actionsFor by remember { mutableStateOf<ExplorerEntry?>(null) }
+    val favorites by ExplorerPrefs.favorites.collectAsState()
     var openWithFor by remember { mutableStateOf<ExplorerEntry?>(null) }
     var deleteTargets by remember { mutableStateOf<List<ExplorerEntry>?>(null) }
     var renameTarget by remember { mutableStateOf<ExplorerEntry?>(null) }
@@ -571,7 +574,8 @@ fun FileExplorer(
         }
     }
 
-    val shown = remember(entries, settings) { arrange(entries, settings) }
+    // rows are keyed by path: a listing that repeats a name (Android storage can) would crash the list
+    val shown = remember(entries, settings) { arrange(entries, settings).distinctBy { it.path } }
     val visible: List<ExplorerEntry> = when {
         searching && deep -> deepResults.orEmpty()
         searching && query.isNotBlank() -> shown.filter { it.name.contains(query.trim(), ignoreCase = true) }
@@ -593,12 +597,13 @@ fun FileExplorer(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        // the chat's wallpaper behind the page (Settings → Chat wallpaper); its background and top bar then let it show
+        modifier = modifier.fillMaxSize().pageWallpaper(),
+        containerColor = chatPartBackground(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
+            Surface(color = chatPartBackground()) {
                 Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                     when {
                         selecting && onPickFiles != null -> {
@@ -651,7 +656,7 @@ fun FileExplorer(
                                     scope.launch {
                                         deepLoading = true
                                         src().search(path, query.trim(), settings.showHidden)
-                                            .onSuccess { deepResults = it.first; deepTruncated = it.second }
+                                            .onSuccess { deepResults = it.first.distinctBy { e -> e.path }; deepTruncated = it.second }
                                             .onFailure { snack(it.message ?: L.files.fileExplorer.searchFailed) }
                                         deepLoading = false
                                     }
@@ -664,7 +669,7 @@ fun FileExplorer(
                                     scope.launch {
                                         deepLoading = true
                                         src().search(path, query.trim(), settings.showHidden)
-                                            .onSuccess { deepResults = it.first; deepTruncated = it.second }
+                                            .onSuccess { deepResults = it.first.distinctBy { e -> e.path }; deepTruncated = it.second }
                                             .onFailure { snack(it.message ?: L.files.fileExplorer.searchFailed) }
                                         deepLoading = false
                                     }
@@ -847,7 +852,7 @@ fun FileExplorer(
             when {
                 !storageOk && (!loaded || entries.isEmpty()) -> EmptyState(
                     Icons.Outlined.PhoneAndroid, L.files.fileExplorer.allowAccessToThisPhonesFiles,
-                    L.files.fileExplorer.antigemNeedsAllFilesAccessTo
+                    L.files.fileExplorer.intelliNeedsAllFilesAccessTo
                 ) {
                     Button(onClick = { ai.intelli.data.local.TermuxStorageSetupManager.requestStoragePermission(context) }) { Text(L.common.allow) }
                 }
@@ -991,7 +996,17 @@ fun FileExplorer(
     if (placesOpen) {
         PlacesSheet(
             roots = roots, projects = projects, recent = ExplorerPrefs.recentFolders(), currentPath = path,
-            onPick = { placesOpen = false; go(it) }, onDismiss = { placesOpen = false }
+            onPick = { placesOpen = false; go(it) }, onDismiss = { placesOpen = false },
+            favorites = favorites.filter { it.side == side },
+            onPickFavorite = { f ->
+                placesOpen = false
+                if (f.isDir) go(f.path) else {
+                    // a file: show its folder, then open it as a tap on it would
+                    go(f.path.substringBeforeLast('/').ifBlank { "/" })
+                    openEntry(ExplorerEntry(name = f.name, path = f.path, isDir = false))
+                }
+            },
+            onRemoveFavorite = { f -> ExplorerPrefs.removeFavorite(f) }
         )
     }
 
@@ -1082,7 +1097,13 @@ fun FileExplorer(
             onViewArchive = { close(); archiveFor = e },
             onCopyPath = { close(); if (copyText(context, e.path)) snack(L.files.fileExplorer.pathCopied) },
             onDetails = { close(); detailsFor = e },
-            onDelete = { close(); deleteTargets = listOf(e) }
+            onDelete = { close(); deleteTargets = listOf(e) },
+            isFavorite = favorites.any { it.side == side && it.path == e.path },
+            onToggleFavorite = {
+                close()
+                val starred = ExplorerPrefs.toggleFavorite(side, e.path, e.isDir)
+                snack(if (starred) L.files.fileExplorer.addedNameToFavorites(e.name) else L.files.fileExplorer.removedNameFromFavorites(e.name))
+            }
         )
     }
 

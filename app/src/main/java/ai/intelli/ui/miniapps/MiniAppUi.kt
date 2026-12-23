@@ -90,21 +90,28 @@ object MiniAppShortcuts {
         val updated = stale.mapNotNull { s ->
             val app = MiniApps.find(context, s.id.removePrefix("miniapp:")) ?: return@mapNotNull null
             ShortcutInfoCompat.Builder(context, s.id).setShortLabel(app.name)
-                .setIcon(IconCompat.createWithBitmap(MiniApps.iconBitmap(app, 192)))
+                .setIcon(ai.intelli.data.homescreen.ShortcutIcons.icon(context, s.id) ?: IconCompat.createWithBitmap(MiniApps.iconBitmap(app, 192)))
                 .setIntent(MiniAppLaunchActivity.intent(context, app.id)).build()
         }
         ShortcutManagerCompat.updateShortcuts(context, updated)
     }
+    /** "Add to home screen": the icon dialog first (the app's own icon by default), then the launcher is asked. */
     fun addToHome(context: Context, app: MiniApp) {
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
             Toast.makeText(context, L.miniapps.miniAppUi.thisLauncherCantAddShortcuts, Toast.LENGTH_SHORT).show(); return
         }
-        val info = ShortcutInfoCompat.Builder(context, "miniapp:${app.id}")
-            .setShortLabel(app.name)
-            .setIcon(IconCompat.createWithBitmap(MiniApps.iconBitmap(app, 192)))
-            .setIntent(MiniAppLaunchActivity.intent(context, app.id))
-            .build()
-        ShortcutManagerCompat.requestPinShortcut(context, info, null)
+        val sid = "miniapp:${app.id}"
+        ai.intelli.data.homescreen.ShortcutIconPicker.ask(
+            context,
+            ai.intelli.data.homescreen.ShortcutIconPicker.Request(sid, app.name, { IconCompat.createWithBitmap(MiniApps.iconBitmap(app, 192)) }) { c ->
+                val info = ShortcutInfoCompat.Builder(c, sid)
+                    .setShortLabel(app.name)
+                    .setIcon(ai.intelli.data.homescreen.ShortcutIcons.icon(c, sid) ?: IconCompat.createWithBitmap(MiniApps.iconBitmap(app, 192)))
+                    .setIntent(MiniAppLaunchActivity.intent(c, app.id))
+                    .build()
+                ai.intelli.data.homescreen.HomeShortcuts.pin(c, info)
+            }
+        )
     }
 }
 
@@ -251,7 +258,7 @@ private fun McpCallDialog(d: NativeDialog.McpCall) {
         title = { ai.intelli.ui.components.FilterObscuredTouches(); Text(L.miniapps.miniAppUi.nameWantsToUseTool(d.app.name, d.tool)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(L.miniapps.miniAppUi.antigemToolsServer(d.server), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(L.miniapps.miniAppUi.intelliToolsServer(d.server), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (d.description.isNotBlank()) Text(d.description.take(300), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                 if (d.args.isNotBlank() && d.args != "{}") {
                     Text(L.miniapps.miniAppUi.with, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
@@ -432,7 +439,7 @@ fun AppInfoSheet(app: MiniApp, onDismiss: () -> Unit, onClearData: () -> Unit) {
             // Intelli tools (MCP): whether each call needs the user's OK first
             val mcpServers = remember(app) { MiniAppMcpAccess.servers(app) }
             if (mcpServers.isNotEmpty()) {
-                Text(L.miniapps.miniAppUi.antigemTools, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+                Text(L.miniapps.miniAppUi.intelliTools, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
                 mcpServers.forEach { sv ->
                     val ask = remember(tick) { MiniAppMcpAccess.askSwitch(context, app, sv) }
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).toggleRowSemantics(ask, { MiniAppMcpAccess.setAsk(context, app, sv, it); tick++ }), verticalAlignment = Alignment.CenterVertically) {
@@ -449,7 +456,7 @@ fun AppInfoSheet(app: MiniApp, onDismiss: () -> Unit, onClearData: () -> Unit) {
             BackgroundSection(app, tick) { tick++ }
 
             Text(L.miniapps.miniAppUi.storage, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
-            Text(L.miniapps.miniAppUi.valueDataAntigemMiniAppsId((if (app.signed) L.miniapps.miniAppUi.codeInstalledByAntigemReadOnly else L.miniapps.miniAppUi.codeMiniAppsName(app.folder.name)), app.id),
+            Text(L.miniapps.miniAppUi.valueDataIntelliMiniAppsId((if (app.signed) L.miniapps.miniAppUi.codeInstalledByIntelliReadOnly else L.miniapps.miniAppUi.codeMiniAppsName(app.folder.name)), app.id),
                 style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
             app.sharedId?.let { sid ->
                 val group = remember(app) { MiniApps.sharedGroup(context, app, fresh = true) }
@@ -571,7 +578,7 @@ private fun BackgroundSection(app: MiniApp, tick: Int, refresh: () -> Unit) {
     }
     if ((reminders.length() > 0 || tasks.length() > 0) && !MiniAppScheduler.canExact(context)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(L.miniapps.miniAppUi.remindersMayComeLateAntigemHas, style = MaterialTheme.typography.bodySmall,
+            Text(L.miniapps.miniAppUi.remindersMayComeLateIntelliHas, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:${context.packageName}"))) }

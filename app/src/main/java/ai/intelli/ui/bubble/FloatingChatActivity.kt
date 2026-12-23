@@ -5,7 +5,7 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
+import ai.intelli.SafeComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +28,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import ai.intelli.AppViewMode
 import ai.intelli.MainActivity
+import ai.intelli.data.daemon.IdeDaemonManager
+import ai.intelli.data.homescreen.HomeLinks
+import ai.intelli.data.service.IntelliService
+import ai.intelli.data.service.BackgroundRecovery
 import ai.intelli.theme.GeminiTheme
 import ai.intelli.theme.isSystemInDarkThemeRobust
 import ai.intelli.ui.browser.BrowserScreen
@@ -35,9 +39,10 @@ import ai.intelli.ui.chat.ChatScreen
 import ai.intelli.ui.chat.ChatViewModel
 import ai.intelli.ui.chat.ChatViewModelHolder
 import ai.intelli.ui.components.LocalTerminalContent
+import ai.intelli.ui.components.pet.PetFloating
 import ai.intelli.ui.ide.IdeScreen
 
-class FloatingChatActivity : ComponentActivity() {
+class FloatingChatActivity : SafeComponentActivity() {
 
     private val chatViewModel: ChatViewModel by lazy { ChatViewModelHolder.get(application) }
 
@@ -57,9 +62,18 @@ class FloatingChatActivity : ComponentActivity() {
         if (ai.intelli.theme.AppFontScale.read(this) != appFontScaleSaved) recreate()
     }
 
+    override fun onStart() {
+        super.onStart()
+        IntelliService.startForChatScreen(this)
+    }
+
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        BackgroundRecovery.onUserOpened(this)
+        IdeDaemonManager.init(this)
+        if (savedInstanceState == null) openRequestedChat(intent)
+        PetFloating.attach(this, chatViewModel)
         enableEdgeToEdge()
         overridePendingTransition(0, 0)
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -83,8 +97,13 @@ class FloatingChatActivity : ComponentActivity() {
                 else -> isSystemDark
             }
 
+            // TalkBack on: small buttons get a 48dp touch target (LocalTalkBackOn; nothing changes while it's off)
+            val talkBackOnRoot = ai.intelli.ui.components.rememberTalkBackOn()
             // chat messages divide the app text size out again (Settings → Appearance; see AppFontScale)
-            androidx.compose.runtime.CompositionLocalProvider(ai.intelli.theme.LocalAppFontScale provides appFontScale) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                ai.intelli.theme.LocalAppFontScale provides appFontScale,
+                ai.intelli.ui.components.LocalTalkBackOn provides talkBackOnRoot
+            ) {
             GeminiTheme(darkTheme = useDarkTheme) {
                 FloatingChatWindow(
                     viewModel = chatViewModel,
@@ -105,6 +124,16 @@ class FloatingChatActivity : ComponentActivity() {
         }
         // Guards Android's copy/paste bar bug (crash in LocalFloatingToolbarPopup), see SafeActionModeLayout
         ai.intelli.ui.components.SafeActionModeLayout.wrapContent(this)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRequestedChat(intent)
+    }
+
+    private fun openRequestedChat(intent: Intent) {
+        val target = HomeLinks.parse(intent.data) as? HomeLinks.Target.Chat ?: return
+        chatViewModel.openChatFromOutside(target.id, target.agent)
     }
 
     @Suppress("DEPRECATION")

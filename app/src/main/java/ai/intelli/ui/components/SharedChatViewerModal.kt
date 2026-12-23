@@ -90,7 +90,7 @@ fun SharedChatViewerModal(
                             }
 
                             Text(
-                                text = L.components.sharedChatViewerModal.messagescountMessagesAntigemShared(data.messages.size),
+                                text = L.components.sharedChatViewerModal.messagescountMessagesIntelliShared(data.messages.size),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -100,7 +100,7 @@ fun SharedChatViewerModal(
 
                         IconButton(
                             onClick = onDismiss,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(34.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,

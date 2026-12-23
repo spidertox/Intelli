@@ -120,3 +120,76 @@ func TestAgyStepHandlerSendsOnlyTheAskedStep(t *testing.T) {
 		t.Fatalf("no cascade: status %d", rec.Code)
 	}
 }
+
+func TestMemoryStepsSkipMediaAndKeepIndices(t *testing.T) {
+	field := func(id uint64, value string) string {
+		key := binary.AppendUvarint(nil, id<<3|2)
+		return string(binary.AppendUvarint(key, uint64(len(value)))) + value
+	}
+	large := string(bytes.Repeat([]byte("X"), 1<<20))
+	user := field(19, field(1, "hello")+field(9, large)+field(16, "voice_turn"))
+	planner := field(20, field(1, "answer")+field(3, large))
+	src := stepsReply(user, field(14, large), planner)
+	out, err := agyMemorySteps(bufio.NewReader(bytes.NewReader(src)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := stepsOf(t, out)
+	if len(got) != 3 || got[0] != field(19, field(1, "hello")+field(16, "voice_turn")) || got[1] != "" || got[2] != field(20, field(1, "answer")) {
+		t.Fatalf("wrong projection, size %d", len(out))
+	}
+	if _, err = agyMemorySteps(bufio.NewReader(bytes.NewReader(src[:len(src)-1]))); err == nil {
+		t.Fatal("accepted incomplete chat")
+	}
+}
+
+func TestMemoryStepStreamBoundsAndCompletion(t *testing.T) {
+	src := stepsReply(make([]string, 80)...)
+	for _, tail := range []bool{true, false} {
+		var out bytes.Buffer
+		if err := sendMemorySteps(&out, bufio.NewReader(bytes.NewReader(src)), tail); err != nil {
+			t.Fatal(err)
+		}
+		skipped := 0
+		if tail {
+			skipped = 20
+		}
+		if int(binary.BigEndian.Uint32(out.Bytes())) != skipped || out.Len() != 4*(82-skipped) || int32(binary.BigEndian.Uint32(out.Bytes()[out.Len()-4:])) != -1 {
+			t.Fatal("invalid framing", tail, out.Len())
+		}
+	}
+	var bad bytes.Buffer
+	if err := sendMemorySteps(&bad, bufio.NewReader(bytes.NewReader(src[:len(src)-1])), false); err == nil {
+		t.Fatal("accepted truncated source")
+	}
+}
+
+func TestAgyMemoryStepsStreamHeader(t *testing.T) {
+	var gotBody []byte
+	fakeHub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != agyStepsMethod {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		gotBody, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/proto")
+		_, _ = w.Write(stepsReply(""))
+	}))
+	defer fakeHub.Close()
+	_, port, _ := net.SplitHostPort(fakeHub.Listener.Addr().String())
+	h := &Handler{HubManager: &hub.HubManager{HubPort: port}}
+
+	rec := httptest.NewRecorder()
+	h.AgyStepHandler(rec, httptest.NewRequest(http.MethodGet, "/api/agy/memory-steps?cascade=abc&index=0&stream=1&tail=1", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/x-intelli-steps" {
+		t.Fatalf("status=%d content-type=%q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	wantBody := append(agyStepsRequest("abc", 0), 4<<3, 2)
+	if !bytes.Equal(gotBody, wantBody) {
+		t.Fatalf("hub request % x want % x", gotBody, wantBody)
+	}
+	b := rec.Body.Bytes()
+	if len(b) < 4 || int32(binary.BigEndian.Uint32(b[len(b)-4:])) != -1 {
+		t.Fatalf("missing commit marker: % x", b)
+	}
+}

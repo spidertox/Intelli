@@ -32,6 +32,8 @@ import ai.intelli.ui.components.bouncyVerticalScroll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ai.intelli.i18n.L
+import ai.intelli.ui.settings.SettingsSection
+import ai.intelli.ui.settings.search.searchableSetting
 import ai.intelli.ui.components.mergedIntoRow
 import ai.intelli.ui.components.toggleRowSemantics
 
@@ -85,8 +87,8 @@ private fun SwitchConfirm(target: PairedPc?, onDismiss: () -> Unit) {
         title = { Text(if (target != null) "Use ${target.name}?" else "$back?", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
         text = {
             Text(
-                if (target != null) L.pc.connectPc.antigemReopensAndConnectsToName(target.name)
-                else L.pc.connectPc.antigemReopensWithYourOwnSettings,
+                if (target != null) L.pc.connectPc.intelliReopensAndConnectsToName(target.name)
+                else L.pc.connectPc.intelliReopensWithYourOwnSettings,
                 fontSize = 13.5.sp, lineHeight = 19.sp
             )
         },
@@ -128,7 +130,13 @@ fun ConnectPcScreen(cardBg: Color, cardBorder: BorderStroke) {
             val onToggleEnabled: (Boolean) -> Unit = { on ->
                 if (!on && active != null) confirmOff = true else PcConnect.setEnabled(on)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.toggleRowSemantics(enabled, onToggleEnabled)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.searchableSetting(
+                    SettingsSection.CONNECT_PC, L.pc.connectPc.connectToPc, hint = L.pc.connectPc.useTheAgentsRunningOnYour,
+                    keywords = "vscode computer desktop remote ssh"
+                ).toggleRowSemantics(enabled, onToggleEnabled)
+            ) {
                 Box(Modifier.size(38.dp).background(PcAccent.copy(alpha = 0.14f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.Computer, null, tint = PcAccent, modifier = Modifier.size(22.dp))
                 }
@@ -177,7 +185,10 @@ fun ConnectPcScreen(cardBg: Color, cardBorder: BorderStroke) {
                         onRemove = { removing = pc }
                     )
                 }
-                Button(onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { showAdd = true },
+                    modifier = Modifier.searchableSetting(SettingsSection.CONNECT_PC, L.pc.connectPc.addAPc, keywords = "pair new computer code").fillMaxWidth()
+                ) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(L.pc.connectPc.addAPc)
                 }
             }
@@ -186,9 +197,9 @@ fun ConnectPcScreen(cardBg: Color, cardBorder: BorderStroke) {
             Card(cardBg, cardBorder) {
                 Text("ON THE PC (ONCE)", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                Step(1, L.pc.connectPc.installAntigemInVsCodeAnd)
+                Step(1, L.pc.connectPc.installIntelliInVsCodeAnd)
                 Step(2, L.pc.connectPc.turnOnThePcsSshServer)
-                Step(3, L.pc.connectPc.inAntigemOnThePcOpen)
+                Step(3, L.pc.connectPc.inIntelliOnThePcOpen)
                 Step(4, L.pc.connectPc.hereAddAPcPickIt)
                 Hint(L.pc.connectPc.thePhoneGetsItsOwnKey)
             }
@@ -203,7 +214,7 @@ fun ConnectPcScreen(cardBg: Color, cardBorder: BorderStroke) {
         AlertDialog(
             onDismissRequest = { confirmOff = false },
             title = { Text(L.pc.connectPc.turnOffConnectToPc, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
-            text = { Text(L.pc.connectPc.youAreUsingNameAntigemReopens(active?.name), fontSize = 13.5.sp) },
+            text = { Text(L.pc.connectPc.youAreUsingNameIntelliReopens(active?.name), fontSize = 13.5.sp) },
             confirmButton = {
                 Button(onClick = {
                     PcConnect.setEnabled(false)
@@ -379,7 +390,7 @@ private fun PickPc(onPick: (name: String, host: String, port: Int) -> Unit) {
         }
     }
 
-    Text(L.pc.connectPc.onThePcOpenAntigemIn, fontSize = 13.sp, lineHeight = 18.sp)
+    Text(L.pc.connectPc.onThePcOpenIntelliIn, fontSize = 13.sp, lineHeight = 18.sp)
     if (nearby.isEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -530,7 +541,7 @@ fun PcUnreachablePrompt() {
         title = { Text(L.pc.connectPc.nameIsNotReachable(pc.name), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
         text = {
             Text(
-                L.pc.connectPc.antigemUsesTheAgentsOnName(pc.name, pc.orderedAddresses().joinToString(", "), pc.sshPort, (ssh.message.takeIf { it.isNotBlank() && !ssh.connected }?.let { L.pc.connectPc.lastTryValue(it) } ?: "")),
+                L.pc.connectPc.intelliUsesTheAgentsOnName(pc.name, pc.orderedAddresses().joinToString(", "), pc.sshPort, (ssh.message.takeIf { it.isNotBlank() && !ssh.connected }?.let { L.pc.connectPc.lastTryValue(it) } ?: "")),
                 fontSize = 13.5.sp, lineHeight = 19.sp
             )
         },

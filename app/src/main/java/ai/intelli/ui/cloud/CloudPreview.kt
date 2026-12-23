@@ -58,6 +58,7 @@ import ai.intelli.domain.model.ChatMessage
 import ai.intelli.theme.GeminiBlue
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import ai.intelli.data.http.HttpReason
 import ai.intelli.i18n.L
 
 /** The address the preview page is served from; nothing goes to the internet for it (every request is intercepted). */
@@ -327,10 +328,9 @@ private class SandboxClient(private val conversationId: String, private val onLo
     private fun html(code: Int, body: String) =
         WebResourceResponse("text/html", "utf-8", code, reason(code), emptyMap(), body.byteInputStream())
 
-    private fun reason(code: Int) = when (code) {
-        200 -> "OK"; 201 -> L.cloud.preview.created; 204 -> L.cloud.preview.noContent; 304 -> L.cloud.preview.notModified; 400 -> L.cloud.preview.badRequest; 401 -> L.cloud.preview.unauthorized
-        403 -> L.cloud.preview.forbidden; 404 -> L.cloud.preview.notFound; 500 -> L.cloud.preview.internalServerError; 502 -> L.cloud.preview.badGateway; 504 -> L.cloud.preview.gatewayTimeout; else -> L.cloud.preview.status
-    }
+    // HTTP reason phrase, never a translated string: WebResourceResponse throws on non-ASCII, and a user whose
+    // language is not written in ASCII crashed here on the first answer that was not 200 (issue #309).
+    private fun reason(code: Int) = HttpReason.of(code)
 
     // all of the app's WebViews share one renderer: a death left unhandled makes Chromium kill the whole app. The view
     // is dropped (opening the preview again builds a new one)

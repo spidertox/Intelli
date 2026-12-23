@@ -2,6 +2,7 @@ package ai.intelli.data.agent.local
 
 import android.app.Application
 import android.util.Log
+import ai.intelli.data.agent.queue.QueueDelivery
 import ai.intelli.data.agent.AgentChatBackend
 import ai.intelli.data.agent.ChatSessionStore
 import ai.intelli.data.localllm.LocalLlmBridgeClient
@@ -106,7 +107,9 @@ class LocalChatBackend(
     @Volatile private var streamingId: String? = null
 
     /** "Working" (Stop button, spinner) only for the chat on screen, like the other agents. */
+    internal val engineBusy = MutableStateFlow(false)
     private fun syncStreaming() {
+        engineBusy.value = streamingId != null
         _isStreaming.value = streamingId != null && streamingId == openId
     }
 
@@ -221,7 +224,9 @@ class LocalChatBackend(
         }
         syncStreaming()
         backendScope.launch(Dispatchers.IO) {
+            ai.intelli.ui.chat.ChatPerf.mark("request", "read file", id)
             val c = chats.load(id)
+            ai.intelli.ui.chat.ChatPerf.mark("history applied", "read + decoded, messages=${c?.messages?.size}", id)
             if (openId != id) return@launch
             if (c == null) {
                 startNewChat()
@@ -315,15 +320,19 @@ class LocalChatBackend(
 
     // ------------------------------------------------------------------ sending
 
-    override fun sendMessage(content: String) {
-        trySendMessage(content)
+    override fun sendMessage(content: String, delivery: QueueDelivery?) {
+        trySendMessage(content, delivery)
     }
 
-    override fun trySendMessage(content: String): Boolean {
+    override fun trySendMessage(content: String, delivery: QueueDelivery?): Boolean {
         val text = content.trim()
-        val attachments = store.attachments.value
-        if (text.isEmpty() && attachments.isEmpty()) return false
+        val attachments = delivery?.message?.attachments ?: store.attachments.value
+        if (text.isEmpty() && attachments.isEmpty()) {
+            delivery?.rejected()
+            return false
+        }
         if (streamingId != null) {
+            delivery?.rejected()
             val err = if (streamingId == openId) L.agent.localChatBackend.waitForTheAnswerToFinish
                 else L.agent.localChatBackend.anotherOnDeviceChatIsStill
             _conversationError.value = err
@@ -341,12 +350,16 @@ class LocalChatBackend(
             else -> null
         }
         if (problem != null) {
+            delivery?.rejected()
             _conversationError.value = problem
             ai.intelli.ui.components.AppToastHelper.showToast(problem, ai.intelli.ui.components.ChatToastType.ERROR)
             return false
         }
-        val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.LOCAL } ?: return false
-        store.attachments.value = emptyList()
+        val conv = store.currentConversation.value?.takeIf { it.agent == AgentKind.LOCAL } ?: run {
+            delivery?.rejected()
+            return false
+        }
+        if (delivery == null) store.attachments.value = emptyList()
         val cleanTitleLine = ai.intelli.data.remote.PromptExpansion.collapse(text)
             .lineSequence().firstOrNull { it.isNotBlank() }?.take(48)
         val base = chat ?: LocalChat(
@@ -359,7 +372,7 @@ class LocalChatBackend(
             messages = base.messages + LocalMessage(id = UUID.randomUUID().toString(), role = "user", content = text),
             updatedAt = now(), modelId = _selectedModelId.value
         )
-        runTurn(withUser, images)
+        runTurn(withUser, images, delivery)
         return true
     }
 
@@ -421,7 +434,7 @@ class LocalChatBackend(
         }
     }
 
-    private fun runTurn(start0: LocalChat, images: List<ai.intelli.domain.model.ChatAttachment> = emptyList()) {
+    private fun runTurn(start0: LocalChat, images: List<ai.intelli.domain.model.ChatAttachment> = emptyList(), delivery: QueueDelivery? = null) {
         var start = start0
         chat = start
         openId = start.id
@@ -434,18 +447,23 @@ class LocalChatBackend(
         emit()
         turnJob = backendScope.launch(Dispatchers.IO) {
             turnLock.withLock {
-                if (images.isNotEmpty()) {
-                    // the images go with the user message: copies the chat keeps (shown again, sent again after a rebuild)
-                    val paths = images.mapNotNull { a -> imageBytes(a)?.let { chats.saveImage(it) } }
-                    val last = start.messages.last()
-                    start = start.copy(messages = start.messages.dropLast(1) + last.copy(images = paths))
-                    chat = start
-                    emit()
-                }
-                chats.save(start)
-                reloadList()
                 try {
+                    if (images.isNotEmpty()) {
+                        // the images go with the user message: copies the chat keeps (shown again, sent again after a rebuild)
+                        val paths = images.mapNotNull { a -> imageBytes(a)?.let { chats.saveImage(it) } }
+                        val last = start.messages.last()
+                        start = start.copy(messages = start.messages.dropLast(1) + last.copy(images = paths))
+                        chat = start
+                        emit()
+                    }
+                    chats.save(start)
+                    delivery?.accepted()
+                    reloadList()
                     answer(start)
+                } catch (e: java.io.IOException) {
+                    delivery?.rejected()
+                    if (openId == start.id) _conversationError.value = e.message ?: L.agent.localChatBackend.theModelFailed
+                    store.onTurnEnded(kind, start.id, true, false)
                 } finally {
                     live = null
                     streamingId = null
@@ -552,12 +570,14 @@ class LocalChatBackend(
             val done = withAnswer.copy(lastTokens = total)
             live = null
             save(done)
+            store.onTurnEnded(kind, c.id, false, false)
             _contextUsed.value = total
             return Outcome.Done
         } catch (e: java.util.concurrent.CancellationException) {
             // Stop (while loading or answering): nothing is saved, the message can be sent again
             live = null
             if (text.isNotEmpty()) save(c.copy(messages = c.messages + LocalMessage(id = UUID.randomUUID().toString(), role = "assistant", content = text.toString().trim(), modelId = model.id), updatedAt = now()))
+            store.onTurnEnded(kind, c.id, false, true)
             return Outcome.Done
         } catch (e: LocalLlmEngine.ContextOverflowException) {
             return Outcome.Overflow(e.message ?: L.agent.localChatBackend.theChatNoLongerFitsIn)
@@ -667,6 +687,7 @@ class LocalChatBackend(
         val msg = LocalMessage(id = live?.id ?: UUID.randomUUID().toString(), role = "assistant", content = partial.trim(), error = true, modelId = _selectedModelId.value)
         live = null
         save(c.copy(messages = c.messages + msg, updatedAt = now()))
+        store.onTurnEnded(kind, c.id, true, false)
         if (openId == c.id) _conversationError.value = message
     }
 
@@ -680,9 +701,21 @@ class LocalChatBackend(
     /** The open chat's messages on screen (with the answer being written). */
     private fun emit() {
         val c = chat
-        val list = c?.messages?.map { it.toChatMessage(c.id) }.orEmpty()
-        _messages.value = live?.takeIf { c != null && it.conversationId == c.id }?.let { list + it } ?: list
+        _messages.value = ai.intelli.ui.chat.ChatPerf.emit {
+            // a saved message that did not change is the same object as last time (this runs every 80 ms while an answer
+            // streams: new copies made the chat compare every message's text again)
+            val last = madeMessages
+            val next = java.util.IdentityHashMap<LocalMessage, ChatMessage>(c?.messages?.size ?: 0)
+            val list = c?.messages?.map { m ->
+                (last[m]?.takeIf { it.conversationId == c.id } ?: m.toChatMessage(c.id)).also { next[m] = it }
+            }.orEmpty()
+            madeMessages = next
+            live?.takeIf { c != null && it.conversationId == c.id }?.let { list + it } ?: list
+        }
     }
+
+    /** The message made for each saved message by [emit], by object (a changed message is a new object). */
+    @Volatile private var madeMessages = java.util.IdentityHashMap<LocalMessage, ChatMessage>()
 
     private fun LocalMessage.toChatMessage(chatId: String) = ChatMessage(
         id = id,

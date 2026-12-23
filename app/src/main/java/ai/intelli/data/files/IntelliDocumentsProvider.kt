@@ -197,7 +197,7 @@ class IntelliDocumentsProvider : DocumentsProvider() {
         /** A file or folder name the picker asked for, made safe; files get the extension of their type when missing. */
         private fun cleanName(displayName: String?, mime: String): String {
             var name = (displayName ?: "").replace('/', '_').replace('\u0000', '_').trim()
-            if (name.isEmpty() || name == "." || name == "..") name = if (mime == Document.MIME_TYPE_DIR) L.files.antiGemDocumentsProvider.newFolder else L.files.antiGemDocumentsProvider.untitled
+            if (name.isEmpty() || name == "." || name == "..") name = if (mime == Document.MIME_TYPE_DIR) L.files.intelliDocumentsProvider.newFolder else L.files.intelliDocumentsProvider.untitled
             if (mime != Document.MIME_TYPE_DIR && mime != "application/octet-stream") {
                 val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
                 if (!ext.isNullOrEmpty() && !name.endsWith(".$ext", ignoreCase = true) && mimeOf(name) != mime) name += ".$ext"
@@ -292,7 +292,7 @@ class IntelliDocumentsProvider : DocumentsProvider() {
                     .add(Root.COLUMN_ROOT_ID, ROOT_HOME)
                     .add(Root.COLUMN_DOCUMENT_ID, "$ROOT_HOME:")
                     .add(Root.COLUMN_TITLE, "Intelli AI")
-                    .add(Root.COLUMN_SUMMARY, L.files.antiGemDocumentsProvider.homeFolder)
+                    .add(Root.COLUMN_SUMMARY, L.files.intelliDocumentsProvider.homeFolder)
                     .add(Root.COLUMN_FLAGS, flags)
                     .add(Root.COLUMN_ICON, icon)
                     .add(Root.COLUMN_AVAILABLE_BYTES, free)
@@ -329,7 +329,7 @@ class IntelliDocumentsProvider : DocumentsProvider() {
             else -> {
                 val ch = chroot()
                 val path = chrootPath(id, ch)
-                if (path == ch.home) addRemoteRow(c, RemoteEntry(L.files.antiGemDocumentsProvider.ubuntuHome, path, true, 0, 0), ch)
+                if (path == ch.home) addRemoteRow(c, RemoteEntry(L.files.intelliDocumentsProvider.ubuntuHome, path, true, 0, 0), ch)
                 else {
                     val parent = parentOf(path)
                     val name = path.substringAfterLast('/')
@@ -725,7 +725,7 @@ class IntelliDocumentsProvider : DocumentsProvider() {
         }
         c.newRow()
             .add(Document.COLUMN_DOCUMENT_ID, "$ROOT_HOME:$rel")
-            .add(Document.COLUMN_DISPLAY_NAME, if (isRoot) L.files.antiGemDocumentsProvider.antigemHome else file.name)
+            .add(Document.COLUMN_DISPLAY_NAME, if (isRoot) L.files.intelliDocumentsProvider.intelliHome else file.name)
             .add(Document.COLUMN_MIME_TYPE, mime)
             .add(Document.COLUMN_SIZE, if (isDir) null else file.length())
             .add(Document.COLUMN_LAST_MODIFIED, file.lastModified())
@@ -869,7 +869,7 @@ class IntelliDocumentsProvider : DocumentsProvider() {
     private fun bridgePost(ch: Chroot, path: String, body: JSONObject): JSONObject {
         val o = execute(ch, request(ch, path).post(body.toString().toRequestBody(JSON)).build())
         if (o.has("success") && !o.optBoolean("success") && !o.has("results")) {
-            throw IllegalStateException(o.optString("error").ifBlank { L.files.antiGemDocumentsProvider.ubuntusIdeBridgeCouldNotDo })
+            throw IllegalStateException(o.optString("error").ifBlank { L.files.intelliDocumentsProvider.ubuntusIdeBridgeCouldNotDo })
         }
         return o
     }
@@ -1001,7 +1001,7 @@ class IntelliDocumentsProvider : DocumentsProvider() {
             runCatching { context.contentResolver.notifyChange(DocumentsContract.buildDocumentUri(authority(context), documentId), null) }
         } catch (e: Throwable) {
             Log.w(TAG, "Saving $path into Ubuntu failed", e)
-            toast(context, L.files.antiGemDocumentsProvider.couldNotSaveNameIntoUbuntu(path.substringAfterLast('/'), e.message ?: L.files.antiGemDocumentsProvider.unknownError))
+            toast(context, L.files.intelliDocumentsProvider.couldNotSaveNameIntoUbuntu(path.substringAfterLast('/'), e.message ?: L.files.intelliDocumentsProvider.unknownError))
         } finally {
             tmp.delete()
         }

@@ -320,7 +320,7 @@ func (m *Manager) buildCommand(ctx context.Context, prof AgentProfile) (*exec.Cm
 		loader := filepath.Join(lib, "ld-linux-aarch64.so.1")
 		if runtime.GOARCH == "amd64" {
 			loader = filepath.Join(lib, "ld-linux-x86-64.so.2")
-			shim := filepath.Join(lib, "libantigem_sigsys.so")
+			shim := filepath.Join(lib, "libintelli_sigsys.so")
 			if _, err := os.Stat(shim); err != nil {
 				return nil, bin, fmt.Errorf("%s needs the bundled x86_64 glibc shim (%s): reopen Intelli to restore it", prof.Name, shim)
 			}

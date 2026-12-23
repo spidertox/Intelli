@@ -21,7 +21,7 @@ import ai.intelli.ui.components.toggleRowSemantics
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
+import ai.intelli.ui.components.rememberFilePickerLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -164,7 +164,7 @@ fun ChrootSetupScreen(
     var adoptBusy by remember { mutableStateOf(false) }
     var adoptError by remember { mutableStateOf<String?>(null) }
 
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val filePicker = rememberFilePickerLauncher(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             fileUri = uri
             fileName = runCatching {
@@ -289,7 +289,7 @@ fun ChrootSetupScreen(
                                     Text(f.os.ifBlank { L.settings.chrootSetup.linux }, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = AppColors.onBackground, modifier = Modifier.weight(1f))
                                     if (f.running) ChrootTag("running", AppColors.success)
                                     else if (f.mounted) ChrootTag(L.settings.chrootSetup.mountedNothingRunning, AppColors.warning)
-                                    if (!f.hasManifest) { Spacer(Modifier.width(4.dp)); ChrootTag(L.settings.chrootSetup.notAntigemsYet, AppColors.warning) }
+                                    if (!f.hasManifest) { Spacer(Modifier.width(4.dp)); ChrootTag(L.settings.chrootSetup.notIntellisYet, AppColors.warning) }
                                 }
                                 Text("${f.path} · ${f.arch}", fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, color = AppColors.textSecondary)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
@@ -336,7 +336,7 @@ fun ChrootSetupScreen(
                 // ---------------- source
                 ChrootSection(L.settings.chrootSetup.source, L.settings.chrootSetup.whereTheUbuntuRootfsComesFrom, Icons.Outlined.Cloud) {
                     ChrootRadioRow(
-                        L.settings.chrootSetup.antigemUbuntuPrebuilt,
+                        L.settings.chrootSetup.intelliUbuntuPrebuilt,
                         L.settings.chrootSetup.ubuntu2404WithSudoGit,
                         selected = source == SourceChoice.PREBUILT,
                         enabled = prebuiltAvailable == true,
@@ -355,7 +355,7 @@ fun ChrootSetupScreen(
                         OutlinedTextField(sha, { sha = it }, label = { Text(L.settings.chrootSetup.sha256Optional) }, singleLine = true,
                             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp))
                     }
-                    ChrootRadioRow(L.settings.chrootSetup.aFileOnThisPhone, L.settings.chrootSetup.anAntigemBackupKeepsItsUser, source == SourceChoice.FILE) {
+                    ChrootRadioRow(L.settings.chrootSetup.aFileOnThisPhone, L.settings.chrootSetup.anIntelliBackupKeepsItsUser, source == SourceChoice.FILE) {
                         if (fileUri == null) filePicker.launch(arrayOf("*/*")) else source = SourceChoice.FILE
                     }
                     if (source == SourceChoice.FILE) {
@@ -369,9 +369,9 @@ fun ChrootSetupScreen(
 
                 // ---------------- location
                 ChrootSection(L.common.location, L.settings.chrootSetup.theRootfsNeedsLinuxPermissionsSo, Icons.Outlined.Storage) {
-                    ChrootRadioRow("${ChrootManager.BASE_DIR}/<name>", L.settings.chrootSetup.staysWhenAntigemIsUninstalledOr,
+                    ChrootRadioRow("${ChrootManager.BASE_DIR}/<name>", L.settings.chrootSetup.staysWhenIntelliIsUninstalledOr,
                         location == LocationChoice.DEFAULT, tag = "recommended") { location = LocationChoice.DEFAULT }
-                    ChrootRadioRow(L.settings.chrootSetup.antigemsAppStorage, L.settings.chrootSetup.removedTogetherWithTheAppUninstall,
+                    ChrootRadioRow(L.settings.chrootSetup.intellisAppStorage, L.settings.chrootSetup.removedTogetherWithTheAppUninstall,
                         location == LocationChoice.APP) { location = LocationChoice.APP; nsMode = ChrootNsMode.PRIVATE }
                     ChrootRadioRow(L.settings.chrootSetup.anotherFolderOnData, null, location == LocationChoice.CUSTOM) { location = LocationChoice.CUSTOM }
                     if (location == LocationChoice.CUSTOM) {
@@ -385,12 +385,12 @@ fun ChrootSetupScreen(
                     val pathError = ChrootManager.validateRootPath(path)
                         ?: if (location != LocationChoice.CUSTOM && !ChrootManager.isInstallName(name)) L.settings.chrootSetup.theNameMayUseLettersDigits else null
                     if (pathError != null) ChrootNote(pathError, AppColors.danger)
-                    if (installs.any { it.path == path }) ChrootNote(L.settings.chrootSetup.antigemAlreadyHasAnInstallThere, AppColors.danger)
+                    if (installs.any { it.path == path }) ChrootNote(L.settings.chrootSetup.intelliAlreadyHasAnInstallThere, AppColors.danger)
                 }
 
                 // ---------------- user
                 ChrootSection(L.common.user, L.settings.chrootSetup.theNormalUserTheBridgeThe, Icons.Outlined.Person) {
-                    if (source == SourceChoice.FILE) ChrootNote(L.settings.chrootSetup.restoringAnAntigemBackupKeepsThe, AppColors.info)
+                    if (source == SourceChoice.FILE) ChrootNote(L.settings.chrootSetup.restoringAnIntelliBackupKeepsThe, AppColors.info)
                     OutlinedTextField(user, { user = it.trim().lowercase() }, label = { Text(L.settings.chrootSetup.userName) }, singleLine = true,
                         isError = !ChrootManager.isUserName(user), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp))
                     Spacer(Modifier.height(6.dp))
@@ -556,7 +556,7 @@ private fun AdoptPanel(found: ChrootFound, busy: Boolean, error: String?, onAdop
     Surface(shape = RoundedCornerShape(12.dp), color = AppColors.surface, border = BorderStroke(1.dp, AppColors.border.copy(alpha = 0.5f)),
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(Modifier.padding(12.dp)) {
-            Text(L.settings.chrootSetup.antigemWritesItsManifestAndSettings,
+            Text(L.settings.chrootSetup.intelliWritesItsManifestAndSettings,
                 fontSize = 11.5.sp, lineHeight = 15.sp, color = AppColors.textSecondary)
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(user, { user = it.trim().lowercase() }, label = { Text(L.common.user) }, singleLine = true,

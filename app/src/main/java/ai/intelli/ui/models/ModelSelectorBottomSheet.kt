@@ -81,6 +81,7 @@ fun ModelSelectorBottomSheet(
     @Suppress("UNUSED_PARAMETER") quotas: List<ModelQuota>,
     quotaSummary: QuotaSummaryResponse? = null,
     isRefreshing: Boolean = false,
+    isRunning: Boolean = false,
     onRefresh: () -> Unit = {},
     onSelectModel: (String) -> Unit,
     onDismiss: () -> Unit
@@ -191,8 +192,16 @@ fun ModelSelectorBottomSheet(
                                     }
                                 } else null,
                                 onSelect = { id ->
-                                    onSelectModel(id)
-                                    onDismiss()
+                                    if (isRunning) {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "Wait for the reply to finish or stop it to switch models",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        onSelectModel(id)
+                                        onDismiss()
+                                    }
                                 },
                                 modifier = Modifier.padding(vertical = 3.dp).animateItem()
                             )

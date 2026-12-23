@@ -68,6 +68,8 @@ import ai.intelli.ui.claude.ControlChip
 import ai.intelli.ui.claude.PickerOption
 import ai.intelli.ui.components.LocalAccent
 import ai.intelli.i18n.L
+import ai.intelli.ui.settings.SettingsSection
+import ai.intelli.ui.settings.search.searchableSetting
 
 /** 8192 → "8K", 32000 → "32K", 2140 → "2.1K", 512 → "512". */
 private fun short(tokens: Int): String = when {
@@ -394,6 +396,8 @@ fun localModelInputs(m: LocalLlmModel): String =
 fun LocalModelSheet(backend: LocalChatBackend, onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
     val models by backend.availableModels.collectAsState()
     val selected by backend.selectedModelId.collectAsState()
+    val isRunning by backend.isStreaming.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val status by backend.status.collectAsState()
     val engine by LocalLlmEngine.state.collectAsState()
     LaunchedEffect(Unit) { backend.refreshModels() }
@@ -417,7 +421,18 @@ fun LocalModelSheet(backend: LocalChatBackend, onOpenSettings: () -> Unit, onDis
                 color = LocalAccent,
                 selected = m.id == selected,
                 icon = Icons.Outlined.Memory,
-                onClick = { backend.selectModel(m.id); onDismiss() }
+                onClick = {
+                    if (isRunning) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Wait for the reply to finish or stop it to switch models",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        backend.selectModel(m.id)
+                        onDismiss()
+                    }
+                }
             )
         }
         // the model in memory takes a lot of RAM: it can be freed here (it loads again with the next message)
@@ -450,7 +465,9 @@ fun LocalAgentSettingsScreen() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        ClaudeCard {
+        ClaudeCard(Modifier.searchableSetting(
+            SettingsSection.LOCAL, L.local.chatUi.chatSettings, keywords = "system prompt reply length temperature compact"
+        )) {
             Text(L.local.chatUi.chatSettings, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
             LocalChatSettingsPanel(prefs, model = null)

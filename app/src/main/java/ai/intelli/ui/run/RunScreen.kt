@@ -718,7 +718,7 @@ private fun CommandEditorDialog(
                 }
                 Text(
                     if (global) "Kept in the app's home (~/.intelli/global-run.json); runs in the folder picked in the panel."
-                    else L.run.screen.savedInTheProjectsAntigemRun,
+                    else L.run.screen.savedInTheProjectsIntelliRun,
                     fontSize = 11.5.sp, color = AppColors.editorMuted
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

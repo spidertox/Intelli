@@ -354,8 +354,10 @@ object PcConnect {
         }
 
         progress.step("Exchanging keys… (on a Windows PC: approve the admin prompt there)")
+        // "app": which Intelli paired (release ai.intelli, debug ai.intldev can both be on one phone): the PC lists them apart
         val box = PcPairingCrypto.seal(keys.phoneToPc, JSONObject()
             .put("phoneId", phoneId).put("phoneName", phoneName).put("publicKey", publicKey)
+            .put("app", appContext?.packageName.orEmpty())
             .toString().toByteArray(Charsets.UTF_8))
         // the PC may wait for its user here (Windows asks an admin to allow the key)
         val done = postJson("$base/intelli/pair/finish", JSONObject()
@@ -553,7 +555,7 @@ object PcConnect {
     fun ownModeLabel(): String = when {
         AuthPreferences.storedRemoteMode -> L.pc.connect.useMyServer
         ai.intelli.data.local.chroot.ChrootManager.isActiveNow() -> L.pc.connect.useThisPhoneUbuntuChroot
-        appContext?.let { ai.intelli.data.local.LocalEnvironmentManager.isTermuxInstalled(it) } == true -> L.pc.connect.useThisPhoneAntigem
+        appContext?.let { ai.intelli.data.local.LocalEnvironmentManager.isTermuxInstalled(it) } == true -> L.pc.connect.useThisPhoneIntelli
         else -> L.pc.connect.useThisPhone
     }
 

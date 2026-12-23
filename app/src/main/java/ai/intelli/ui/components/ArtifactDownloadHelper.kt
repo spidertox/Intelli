@@ -47,7 +47,7 @@ object ArtifactDownloadHelper {
             if (savedUri != null) {
                 if (snackbarHostState != null) {
                     val result = snackbarHostState.showSnackbar(
-                        message = L.components.artifactDownloadHelper.filenameSavedToDownloadsAntigem(fileName),
+                        message = L.components.artifactDownloadHelper.filenameSavedToDownloadsIntelli(fileName),
                         actionLabel = L.common.open,
                         duration = SnackbarDuration.Short
                     )
@@ -55,7 +55,7 @@ object ArtifactDownloadHelper {
                         openFile(context, savedUri, mimeType)
                     }
                 } else {
-                    Toast.makeText(context, L.components.artifactDownloadHelper.filenameSavedToDownloadsAntigem(fileName), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, L.components.artifactDownloadHelper.filenameSavedToDownloadsIntelli(fileName), Toast.LENGTH_SHORT).show()
                 }
             } else {
                 Toast.makeText(context, L.components.artifactDownloadHelper.failedToDownloadFilename(fileName), Toast.LENGTH_SHORT).show()

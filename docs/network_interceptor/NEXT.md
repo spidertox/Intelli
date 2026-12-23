@@ -54,7 +54,7 @@ committed (the user commits; never commit, push or stash).
   New Go modules: pick versions that need Go ≤ 1.26.5 (go.mod says 1.26.5; local Go is 1.27; CI uses the bridge's
   go.mod). `GOTOOLCHAIN=local go get <mod>@<version>`.
 - App (debug only, never release): `./gradlew :app:assembleDebug` → `adb -s 192.168.1.64:6666 install -r -d
-  app/build/outputs/apk/debug/intelli-debug.apk` → `adb shell am start -n ai.antidev/ai.intelli.MainActivity`.
+  app/build/outputs/apk/debug/intelli-debug.apk` → `adb shell am start -n ai.intldev/ai.intelli.MainActivity`.
   Reinstalling stops the capture; start it again through MCP.
 - MCP from the PC: `adb forward tcp:18768 tcp:8768`, header `X-Device-Id` = the app's SSAID (memory
   phone-adb-testing says how to read it), POST `http://127.0.0.1:18768/network`. A helper was `/tmp/mcp.py` (gone
@@ -72,7 +72,7 @@ committed (the user commits; never commit, push or stash).
 
 ## Phone state the user allowed ("dev mode")
 
-"Agents may start a capture" is on, dev server `192.168.1.71` is set, `appops set ai.antidev ACTIVATE_VPN allow`
+"Agents may start a capture" is on, dev server `192.168.1.71` is set, `appops set ai.intldev ACTIVATE_VPN allow`
 was granted, the Intelli CA is a system certificate until reboot (reinstall: MCP `net_cert {"action":"install"}`).
 Rules r1–r8 exist, all off. Don't turn on safety settings' opposites without the user saying so.
 

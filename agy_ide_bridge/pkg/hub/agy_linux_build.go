@@ -10,7 +10,7 @@ import (
 
 // Android x86_64 (emulators, Intel/AMD Chromebooks): Google publishes agy for Android on arm64 only (its installer asks
 // for android_amd64, which does not exist), so the bridge installs agy's Linux x64 build and runs it the way the app
-// runs Claude Code: through the app's glibc loader, with the app's libantigem_sigsys.so for the syscalls Android's
+// runs Claude Code: through the app's glibc loader, with the app's libintelli_sigsys.so for the syscalls Android's
 // x86_64 seccomp filter blocks. The agy path the app uses (~/.local/bin/agy) is a small launcher; agy itself is
 // agy.va39 next to it, the file ResolvePatchTarget patches.
 
@@ -25,7 +25,7 @@ func AgyLinuxBinary(path string) string { return filepath.Join(filepath.Dir(path
 const agyLauncherScript = `#!{{PREFIX}}/bin/sh
 # agy launcher written by the Intelli bridge (it rewrites this file: edits are lost).
 # Google publishes no Android x86_64 build of agy, so this runs its Linux x64 build, agy.va39 next to this file,
-# through the app's glibc loader with libantigem_sigsys.so, which rewrites the syscalls Android blocks on x86_64.
+# through the app's glibc loader with libintelli_sigsys.so, which rewrites the syscalls Android blocks on x86_64.
 # agy's own updater stays off (run under the loader it would replace the loader): ` + "`agy update`" + ` installs the
 # newest Linux x64 build here instead.
 BIN="{{DIR}}/agy.va39"
@@ -52,7 +52,7 @@ if [ ! -f "$BIN" ]; then
     exit 127
 fi
 unset LD_PRELOAD
-export LD_AUDIT="$GLIBC_LIB/libantigem_sigsys.so" AGY_CLI_DISABLE_AUTO_UPDATE=1
+export LD_AUDIT="$GLIBC_LIB/libintelli_sigsys.so" AGY_CLI_DISABLE_AUTO_UPDATE=1
 exec "$GLIBC_LIB/ld-linux-x86-64.so.2" --library-path "$GLIBC_LIB" "$BIN" "$@"
 `
 

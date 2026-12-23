@@ -8,6 +8,8 @@ import android.content.Context
  * looks like a token or key. The stack trace (classes, methods, lines) stays as it is.
  */
 object CrashReportScrubber {
-    fun scrub(context: Context, report: String): String =
-        TextScrubber.scrub(report, context.packageName)
+    fun scrub(context: Context, report: String): String = scrub(context.packageName, report)
+
+    internal fun scrub(packageName: String, report: String): String =
+        TextScrubber.scrub(report, packageName)
 }

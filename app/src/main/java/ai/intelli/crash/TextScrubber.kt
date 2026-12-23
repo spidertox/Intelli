@@ -66,7 +66,9 @@ object TextScrubber {
         s = s.replace(quotedHost) { "${it.groupValues[1]}<host>${it.groupValues[3]}" }
         s = s.replace(ipv4, "<ip>")
         s = s.replace(ipv6, "<ip>")
-        s = s.replace(longSecret, "<hidden>")
+        s = s.replace(longSecret) { match ->
+            if (match.value == ForegroundServiceCrash.EXCEPTION) match.value else "<hidden>"
+        }
         return s
     }
 }

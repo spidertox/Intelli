@@ -404,6 +404,7 @@ description: Use when a message comes from the Intelli Jarvis voice mode (hands-
         AgentKind.AGY -> "~/.gemini/antigravity/skills/$SKILL_NAME"
         AgentKind.OPENCODE -> "~/.config/opencode/skills/$SKILL_NAME"
         AgentKind.CODEX -> "~/.codex/skills/$SKILL_NAME"
+        AgentKind.DSH -> "~/.dsh/skills/$SKILL_NAME"
         // (the on-device/ACP chats don't use Jarvis' auto-installed skill folder)
         AgentKind.LOCAL, AgentKind.ACP -> ""
     }

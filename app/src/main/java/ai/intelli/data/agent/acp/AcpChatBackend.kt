@@ -3,6 +3,7 @@ package ai.intelli.data.agent.acp
 import android.app.Application
 import ai.intelli.data.agent.AgentChatBackend
 import ai.intelli.data.agent.ChatSessionStore
+import ai.intelli.data.agent.queue.QueueDelivery
 import ai.intelli.data.agent.claude.isBridgeUnreachable
 import ai.intelli.data.agent.opencode.bool
 import ai.intelli.data.agent.opencode.long
@@ -361,6 +362,10 @@ class AcpChatBackend(
                                 errorMessage = L.agent.acpChatBackend.agentExitedUnexpectedly
                             )
                             persistTranscript(attachedId, profileId)
+                            attachedId?.let { id ->
+                                runningSessions.remove(id)
+                                store.onTurnEnded(kind, id, true, false)
+                            }
                         }
                     }
                     emitNow()
@@ -526,16 +531,26 @@ class AcpChatBackend(
         }
     }
 
-    override fun sendMessage(content: String) {
-        trySendMessage(content)
+    override fun sendMessage(content: String, delivery: QueueDelivery?) {
+        trySendMessage(content, delivery)
     }
 
-    override fun trySendMessage(content: String): Boolean {
-        val atts = store.attachments.value
-        if (content.isBlank() && atts.isEmpty()) return false
-        val conv = store.currentConversation.value ?: return false
-        if (conv.agent != AgentKind.ACP) return false
+    override fun trySendMessage(content: String, delivery: QueueDelivery?): Boolean {
+        val atts = delivery?.message?.attachments ?: store.attachments.value
+        if (content.isBlank() && atts.isEmpty()) {
+            delivery?.rejected()
+            return false
+        }
+        val conv = store.currentConversation.value ?: run {
+            delivery?.rejected()
+            return false
+        }
+        if (conv.agent != AgentKind.ACP) {
+            delivery?.rejected()
+            return false
+        }
         if (_isStreaming.value) {
+            delivery?.rejected()
             _toasts.tryEmit(L.components.chatInputBar.finishOrStopTheCurrentReply)
             return false
         }
@@ -553,11 +568,12 @@ class AcpChatBackend(
                 _profileErrors.value = _profileErrors.value + (profileId to hint)
             }
             if (!conv.id.startsWith(NEW_PREFIX)) _conversationError.value = hint
+            delivery?.rejected()
             _toasts.tryEmit(hint)
             return false
         }
         _profileErrors.value = _profileErrors.value - profileId
-        store.attachments.value = emptyList()
+        if (delivery == null) store.attachments.value = emptyList()
         val text = content.trim()
         val cleanTitle = if (conv.title == "New Chat" || conv.title.isBlank()) {
             val first = PromptExpansion.collapse(text.ifBlank { L.agent.acpChatBackend.attachment })
@@ -592,6 +608,8 @@ class AcpChatBackend(
                     _isStreaming.value = false
                     val err = initRes.exceptionOrNull()?.message ?: L.agent.acpChatBackend.failedToStartSession
                     _profileErrors.value = _profileErrors.value + (profileId to err)
+                    delivery?.rejected()
+                    store.onTurnEnded(kind, conv.id, true, false)
                     _toasts.tryEmit(err)
                     return@launch
                 }
@@ -610,6 +628,7 @@ class AcpChatBackend(
                 if (store.currentConversation.value?.id == conv.id) {
                     store.currentConversation.value = workingConv
                 }
+                store.onThreadMoved(kind, conv.id, realId)
             } else if (workingConv.id !in loadedInRuntime) {
                 if (attachedId != workingConv.id) {
                     attachedId = workingConv.id
@@ -648,6 +667,8 @@ class AcpChatBackend(
                             _isStreaming.value = false
                             val err = fallbackRes.exceptionOrNull()?.message ?: L.agent.acpChatBackend.failedToStartSession
                             _profileErrors.value = _profileErrors.value + (profileId to err)
+                            delivery?.rejected()
+                            store.onTurnEnded(kind, workingConv.id, true, false)
                             _toasts.tryEmit(err)
                             return@launch
                         }
@@ -663,6 +684,8 @@ class AcpChatBackend(
                         _isStreaming.value = false
                         val err = loadErr?.message ?: L.agent.acpChatBackend.failedToStartSession
                         _profileErrors.value = _profileErrors.value + (profileId to err)
+                        delivery?.rejected()
+                        store.onTurnEnded(kind, workingConv.id, true, false)
                         _toasts.tryEmit(err)
                         return@launch
                     }
@@ -695,6 +718,7 @@ class AcpChatBackend(
                 }
             }
 
+            delivery?.accepted()
             val promptRes = client.rpc(
                 profileId = profileId,
                 method = "session/prompt",
@@ -706,8 +730,12 @@ class AcpChatBackend(
             )
 
             runningSessions.remove(workingConv.id)
+            val failed: Boolean
+            val stopped: Boolean
             if (promptRes.isSuccess) {
                 val resObj = promptRes.getOrNull()?.obj()
+                stopped = resObj?.str("stopReason") == "cancelled"
+                failed = false
                 val usageObj = resObj?.o("usage")
                 val usage = usageObj?.let { u ->
                     TokenUsage(
@@ -720,6 +748,8 @@ class AcpChatBackend(
                 }
                 transcript.finishActiveTurn(usageOverride = usage)
             } else {
+                failed = true
+                stopped = false
                 val errMsg = promptRes.exceptionOrNull()?.message ?: "ACP prompt failed"
                 transcript.finishActiveTurn(errorTitle = profile.name, errorMessage = errMsg)
             }
@@ -730,6 +760,7 @@ class AcpChatBackend(
                 emitNow()
             }
             publishConversations()
+            store.onTurnEnded(kind, workingConv.id, failed, stopped)
             onTurnFinished()
         }
         return true

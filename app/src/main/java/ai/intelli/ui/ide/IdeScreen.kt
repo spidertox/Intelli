@@ -487,7 +487,7 @@ fun IdeScreen(
                     },
                     title = {
                         Text(
-                            text = activeProject?.name ?: L.ide.screen.antigemIde,
+                            text = activeProject?.name ?: L.ide.screen.intelliIde,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -2027,7 +2027,7 @@ fun IdeScreen(
                         LocalTerminalContent(
                             customSession = session,
                             showFloatingPill = false,
-                            backgroundColor = ai.intelli.theme.AppColors.terminalBg,
+                            backgroundColor = ai.intelli.theme.ThemeTerminal.bg,
                             isMaximized = isRunnerMaximized,
                             // TalkBack: out of reach while the sidebar is drawn over it
                             coveredForA11y = sidebarOpen,
@@ -2112,7 +2112,7 @@ private fun AddRunProfileDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = L.ide.screen.savedIntoAntigemRunJsonIn,
+                    text = L.ide.screen.savedIntoIntelliRunJsonIn,
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

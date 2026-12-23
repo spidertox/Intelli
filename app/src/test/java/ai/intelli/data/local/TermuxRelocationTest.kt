@@ -188,11 +188,13 @@ class TermuxRelocationTest {
     }
 
     @Test
-    fun releasePathsRewritesUpstreamAndReleasePathsOnlyAfterSlash() {
-        val sample = "/data/data/ai.antigem/files/usr /data/data/ai.intelli/files/usr bare ai.antigem ai.intelli.app".toByteArray()
+    fun releasePathsRewritesReleasePathsOnlyAfterSlash() {
+        val sample = "/data/data/com.termux/files/usr /data/data/ai.intelli/files/usr bare com.termux ai.intelli.app".toByteArray()
         val forRelease = String(TermuxRelocation.rewrite(sample, "ai.intelli", pathsOnly = false, releasePaths = true))
-        assertEquals("/data/data/ai.intelli/files/usr /data/data/ai.intelli/files/usr bare ai.antigem ai.intelli.app", forRelease)
+        assertEquals("/data/data/ai.intelli/files/usr /data/data/ai.intelli/files/usr bare ai.intelli ai.intelli.app", forRelease)
         val forDebug = String(TermuxRelocation.rewrite(sample, "ai.intldev", pathsOnly = false, releasePaths = true))
-        assertEquals("/data/data/ai.intldev/files/usr /data/data/ai.intldev/files/usr bare ai.antigem ai.intelli.app", forDebug)
+        assertEquals("/data/data/ai.intldev/files/usr /data/data/ai.intldev/files/usr bare ai.intldev ai.intelli.app", forDebug)
+        val pathsOnlyDebug = String(TermuxRelocation.rewrite(sample, "ai.intldev", pathsOnly = true, releasePaths = true))
+        assertEquals("/data/data/ai.intldev/files/usr /data/data/ai.intldev/files/usr bare com.termux ai.intelli.app", pathsOnlyDebug)
     }
 }

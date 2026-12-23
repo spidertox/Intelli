@@ -55,7 +55,7 @@ class ToolCardTextTest {
         val home = "/data/user/0/ai.intelli/files/home"
         assertEquals("src/main.kt", shortPath("$home/projects/app/src/main.kt", "$home/projects/app"))
         assertEquals("~/notes/a.md", shortPath("$home/notes/a.md", "$home/projects/app"))
-        assertEquals("~/x.png", shortPath("file:///data/user/0/ai.antidev/files/home/x.png", null))
+        assertEquals("~/x.png", shortPath("file:///data/user/0/ai.intldev/files/home/x.png", null))
         assertEquals("/sdcard/DCIM/Screenshots/s.jpg", shortPath("/sdcard/DCIM/Screenshots/s.jpg", "$home/projects/app"))
         assertEquals("./", shortPath("$home/projects/app/", "$home/projects/app"))
         assertEquals("~/projects/app/" to "main.kt", splitPath("~/projects/app/main.kt"))

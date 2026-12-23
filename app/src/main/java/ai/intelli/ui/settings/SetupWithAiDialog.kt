@@ -53,6 +53,8 @@ import ai.intelli.ui.components.ClaudeAccent
 import ai.intelli.ui.components.CodexAccent
 import ai.intelli.ui.components.OpenCodeAccent
 import ai.intelli.i18n.L
+import ai.intelli.ui.components.LocalTalkBackOn
+import ai.intelli.ui.components.a11yMinTouchTarget
 
 /** What the user wants out of a repository Intelli could not install by itself. */
 enum class RepoSetupKind(private val labelText: () -> String) { ALL({ L.settings.setupWithAi.all }), SKILLS({ L.common.skills }), PLUGINS({ L.settings.setupWithAi.pluginMarketplace }) ;
@@ -65,6 +67,7 @@ private fun agentName(agent: AgentKind) = when (agent) {
     AgentKind.AGY -> L.settings.setupWithAi.antigravityAgy
     AgentKind.OPENCODE -> "OpenCode"
     AgentKind.LOCAL -> L.common.onDevice
+    AgentKind.DSH -> L.common.deepseekHarness
     AgentKind.ACP -> L.common.acpAgents
 }
 
@@ -74,6 +77,7 @@ private fun agentAccent(agent: AgentKind) = when (agent) {
     AgentKind.AGY -> AgyAccent
     AgentKind.OPENCODE -> OpenCodeAccent
     AgentKind.LOCAL -> ai.intelli.ui.components.LocalAccent
+    AgentKind.DSH -> ai.intelli.ui.components.DshAccent
     AgentKind.ACP -> ai.intelli.ui.components.AcpAccent
 }
 
@@ -108,6 +112,7 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
         AgentKind.OPENCODE -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.config/opencode/skills/<skill-name>/"
         AgentKind.ACP -> "follow the CLI agent's own skills directory if supported, or ~/.agents/skills/<skill-name>/"
         AgentKind.LOCAL -> "skip skills: the on-device chat has none"
+        AgentKind.DSH -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.dsh/skills/<skill-name>/"
     }
     val plugins = when (agent) {
         AgentKind.CLAUDE -> listOf(
@@ -130,6 +135,9 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
         )
         AgentKind.ACP -> listOf("Check the ACP agent's documentation for plugin or extension support.")
         AgentKind.LOCAL -> listOf("Skip plugins: the on-device chat has none.")
+        AgentKind.DSH -> listOf(
+            "DeepSeek Harness plugins are npm packages installed in Intelli (Settings → DeepSeek Harness → Plugins); it can't load Claude Code, Codex or Antigravity plugin bundles: install their skills and MCP servers separately instead."
+        )
     }
     val mcp = when (agent) {
         AgentKind.CLAUDE -> "`claude mcp add --scope user <name> -- <command> [args]`, or `claude mcp add --scope user --transport http <name> <url>`; check with `claude mcp list`"
@@ -138,6 +146,7 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
         AgentKind.OPENCODE -> "`opencode mcp add --global <name> -- <command> [args]`, or `opencode mcp add --global <name> --url <url>`; check with `opencode mcp list`"
         AgentKind.ACP -> "configure MCP servers according to the ACP CLI profile's settings"
         AgentKind.LOCAL -> "skip MCP servers: the on-device chat has no tools"
+        AgentKind.DSH -> "don't add MCP servers yourself: tell the user to add them in Intelli (Settings → DeepSeek Harness → MCP servers), with the command or URL to use"
     }
     return buildString {
         appendLine("Set up this GitHub repository for ${name}: ${url}")
@@ -190,7 +199,7 @@ fun SetupWithAiDialog(source: String, agent: AgentKind, reason: String?, onDismi
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    L.settings.setupWithAi.antigemCouldntAddSourceByItself(source.trim(), (reason?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ".")),
+                    L.settings.setupWithAi.intelliCouldntAddSourceByItself(source.trim(), (reason?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ".")),
                     fontSize = 12.5.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                 )
 
@@ -238,7 +247,7 @@ fun SetupWithAiDialog(source: String, agent: AgentKind, reason: String?, onDismi
                         ) {
                             androidx.compose.material3.IconButton(onClick = {
                                 if (copyText(context, prompt)) copied = true
-                            }, modifier = Modifier.size(36.dp)) {
+                            }, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)) {
                                 Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, L.common.copy, tint = accent, modifier = Modifier.size(18.dp))
                             }
                         }

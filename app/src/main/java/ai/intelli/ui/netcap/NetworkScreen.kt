@@ -1,5 +1,6 @@
 package ai.intelli.ui.netcap
 
+import ai.intelli.theme.pageWallpaper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
@@ -201,7 +202,8 @@ fun NetworkScreen(
     }
 
     CompositionLocalProvider(LocalNetHost provides host) {
-        Box(Modifier.fillMaxSize().background(AppColors.background).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        // the chat's wallpaper, faded more for the dense traffic text (Settings → Chat wallpaper; none: the background)
+        Box(Modifier.fillMaxSize().background(AppColors.background).pageWallpaper(dense = true).statusBarsPadding().navigationBarsPadding().imePadding()) {
             val dest = stack.lastOrNull() ?: NetDest.Home
             val covered = stack.isNotEmpty()
             // the list stays built underneath (going back is instant, its scroll and filters stay); hidden from
@@ -229,7 +231,8 @@ fun NetworkScreen(
                 val settled = transition.currentState == EnterExitState.Visible
                 CompositionLocalProvider(LocalNetSettled provides settled) {
                     Box(
-                        Modifier.fillMaxSize().background(AppColors.background)
+                        // opaque: the same wallpaper again, so the list underneath never shows through
+                        Modifier.fillMaxSize().background(AppColors.background).pageWallpaper(dense = true)
                             // touches stay on this screen (the list is underneath)
                             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                     ) {
@@ -376,7 +379,7 @@ private fun CaptureFab(modifier: Modifier = Modifier) {
         onClick = {
             if (busy) return@FloatingActionButton
             if (on) {
-                NetcapVpnService.stop(context)
+                NetcapVpnService.stop()
             } else {
                 val apps = NetcapManager.Prefs.lastApps(context)
                 when {

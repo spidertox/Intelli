@@ -6,8 +6,10 @@ enum class AgentKind {
     CLAUDE,
     OPENCODE,
     CODEX,
-    /** On-device models run by the app itself (LiteRT-LM): plain chat, no tools (data/agent/local). */
-    LOCAL,
+    /** DeepSeek Harness (npm @deepseek-ai/dsh), run by the bridge: any provider, custom ones included (data/agent/dsh). */
+    DSH,
     /** Universal Agent Client Protocol adapter (Gemini CLI, Qwen, Kimi, Goose, Copilot, custom CLIs). */
-    ACP
+    ACP,
+    /** On-device models run by the app itself (LiteRT-LM): plain chat, no tools (data/agent/local). Last in every list. */
+    LOCAL
 }

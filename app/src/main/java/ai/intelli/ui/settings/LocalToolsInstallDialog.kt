@@ -1,7 +1,7 @@
 package ai.intelli.ui.settings
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
+import ai.intelli.ui.components.rememberFilePickerLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -97,7 +97,7 @@ fun LocalToolsInstallDialog(
     var directUrlText by remember { mutableStateOf("") }
     var selectedFileUri by remember { mutableStateOf<Uri?>(null) }
 
-    val zipPickerLauncher = rememberLauncherForActivityResult(
+    val zipPickerLauncher = rememberFilePickerLauncher(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
@@ -898,7 +898,7 @@ fun LocalToolsInstallDialog(
                                         fontSize = 11.5.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color.White
+                                        color = ai.intelli.theme.AppColors.onTerminal(Color.White)
                                     )
                                 }
                                 Icon(
@@ -940,7 +940,7 @@ fun LocalToolsInstallDialog(
                                                 } else if (logLine.contains("✓") || logLine.contains("Success") || logLine.contains("ready") || logLine.contains("Extracted")) {
                                                     QuotaGreen
                                                 } else {
-                                                    ai.intelli.theme.AppColors.editorText
+                                                    ai.intelli.theme.AppColors.onTerminal(ai.intelli.theme.AppColors.editorText)
                                                 }
                                             )
                                         }
@@ -991,7 +991,7 @@ fun LocalToolsInstallDialog(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = when (selectedSourceType) {
-                                        0 -> L.settings.localToolsInstall.downloadInstallAntigem350mb
+                                        0 -> L.settings.localToolsInstall.downloadInstallIntelli350mb
                                         1 -> L.settings.localToolsInstall.downloadBaseTermux33mb
                                         else -> if (selectedFileUri != null) L.settings.localToolsInstall.installLocalZip else L.settings.localToolsInstall.chooseZip
                                     },
