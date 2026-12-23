@@ -1,12 +1,14 @@
 {
-  "version_code": 157,
-  "version_name": "2.0.12",
+  "version_code": 158,
+  "version_name": "2.0.13",
   "min_supported_version_code": 2,
   "changelog": [
-    "Brand & Visual Refresh: applied the new 3D Glass Intelli AI brand kit (#0A0C1E Deep Navy) across adaptive launcher icons, Android 13+ themed monochrome icons, legacy squircle/round icons, and homescreen widget",
-    "Dark Navy Splash & In-App Branding: updated the launch splash screen to #0A0C1E Deep Navy with the white Intelli AI wordmark and added the 3D brand badge to the sidebar drawer, Settings → About, and onboarding previews",
-    "Clean Status-Bar Notifications: added crisp white silhouette notification icons (ic_stat_intelli) across all background services, updater workers, ADB Connect, Netcap, and mini-apps",
-    "Website & Open Graph Assets: refreshed website favicons, apple-touch-icon, webmanifest icons, SVG vector mark, README emblem, and social preview banner (og-image)"
+    "DeepSeek Harness (DSH) & Custom Providers: added DeepSeek Harness as a built-in agent, custom OpenAI/Anthropic endpoints for Codex and OpenCode with replay-masked API keys, and CLI uninstall that keeps chats, settings, and logins",
+    "AI Teams, Virtual Screen & Pets: added Teams (members, templates, 1:1 DMs, group chats, tasks, and routines), Android Virtual Screen via ADB/Shizuku/root, and Picture Pets with floating badge and Pet Store support",
+    "Universal Message Queue & Chat UX: added persistent pause/edit/reorder message queue across all 7 agents (including Local and ACP), Chat Read Aloud with sentence/word highlight, expandable composer, step grouping, agent logos, actionable notifications, and unified onboarding wizard",
+    "Long-Chat Memory & Performance: added windowed pagination (FeedWindow, ChatTails, PagedTurns), shortened tool output previews expanded on tap, background image thumbnail loading, and incremental memory sync",
+    "Browser Automation & Deep Settings Search: added file/camera uploads, Playwright/Puppeteer DevTools endpoint (CDP), resource blocking, terminal custom fonts, Developer Options, and compile-time settings search with scroll-and-highlight",
+    "Security, Stability & 16 KB Support: upgraded Go bridge to 1.26.12 with git/archive hardening and procgroup cleanup, added 16 KB-aligned Termux terminal JNI (NDK 27.1.12297006), netcap 1.1.1, ASCII HTTP reason and foreground-service crash guards, and automatic chroot DNS refresh"
   ],
   "is_critical": false
 }
