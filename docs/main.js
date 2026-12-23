@@ -602,7 +602,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /* ==================== 11. Release Variant Picker, Magnetic Slide-to-Download & Live version.json ==================== */
-  let currentReleaseVersion = '2.0.12';
+  let currentReleaseVersion = '2.0.15';
   let currentVariant = 'standard';
 
   const VARIANT_META = {
