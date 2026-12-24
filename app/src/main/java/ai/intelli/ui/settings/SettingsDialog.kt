@@ -215,7 +215,8 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     DEV_RUNTIME({ L.settings.developer.runtimeTitle }, { L.settings.developer.runtimeSubtitle }),
     TROUBLESHOOT({ L.settings.dialog.troubleshoot }, { L.settings.dialog.troubleshootSubtitle }),
     CHANGELOG({ L.settings.dialog.whatsNew }, { L.settings.dialog.everyIntelliVersionAndWhatChanged }),
-    ABOUT({ L.settings.dialog.aboutInfo }, { L.settings.dialog.appVersionPackageDetailsAndBridge });
+    ABOUT({ L.settings.dialog.aboutInfo }, { L.settings.dialog.appVersionPackageDetailsAndBridge }),
+    SUPPORT({ L.support.title }, { L.support.subtitle });
     val title: String get() = titleText()
     val subtitle: String get() = subtitleText()
 
@@ -1241,6 +1242,10 @@ fun SettingsDialog(
                         cardBorder = cardBorder,
                         onOpenChangelog = { currentSection = SettingsSection.CHANGELOG }
                     )
+                    SettingsSection.SUPPORT -> ai.intelli.ui.support.SupportCoffeePage(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder
+                    )
                     SettingsSection.CHANGELOG -> ChangelogScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -1507,6 +1512,7 @@ private fun MainSettingsMenu(
             row(SettingsSection.UPDATES, Icons.Outlined.SystemUpdateAlt, c.info),
             row(SettingsSection.TROUBLESHOOT, Icons.Outlined.HealthAndSafety, c.warning),
             row(SettingsSection.ABOUT, Icons.Outlined.Info, c.accentAlt, "v${BuildConfig.VERSION_NAME}"),
+            row(SettingsSection.SUPPORT, Icons.Outlined.LocalCafe, c.warning),
             // unlocked in About (the version, 7 taps); Diagnostics & Performance is in it
             if (ai.intelli.data.debug.DeveloperOptions.enabled) row(SettingsSection.DEVELOPER, Icons.Outlined.DeveloperMode, c.accentIndigo,
                 if (isFloatingDiagnosticsEnabled) L.settings.dialog.hudOn else null, if (isFloatingDiagnosticsEnabled) QuotaGreen else null) else null

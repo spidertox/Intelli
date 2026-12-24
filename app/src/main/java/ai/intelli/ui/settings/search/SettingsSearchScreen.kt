@@ -186,6 +186,7 @@ private fun topIcon(section: SettingsSection): Pair<ImageVector, Color> {
         SettingsSection.UPDATES -> Icons.Outlined.SystemUpdateAlt to c.info
         SettingsSection.TROUBLESHOOT -> Icons.Outlined.HealthAndSafety to c.warning
         SettingsSection.ABOUT -> Icons.Outlined.Info to c.accentAlt
+        SettingsSection.SUPPORT -> Icons.Outlined.LocalCafe to c.warning
         SettingsSection.ACP -> Icons.Outlined.Hub to ai.intelli.ui.components.AcpAccent
         SettingsSection.DEVELOPER -> Icons.Outlined.DeveloperMode to c.accentIndigo
         else -> Icons.Outlined.Settings to MaterialTheme.colorScheme.primary

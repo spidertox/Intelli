@@ -1270,6 +1270,19 @@ class MainActivity : ComponentActivity() {
                                 // another chat needs you or has finished: a small banner at the top
                                 ai.intelli.ui.attention.AttentionBanner()
 
+                                // Rare, idle-only, zero-pressure "Buy me a coffee" prompt (max 1x / 30 days, after 7 days)
+                                val supportActiveTask by chatViewModel.isAnyGenerationOrTaskActive.collectAsState()
+                                val supportImeOpen = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+                                ai.intelli.ui.support.SupportCoffeeAskHost(
+                                    isIdle = currentViewMode == AppViewMode.CHAT && !supportActiveTask && !supportImeOpen &&
+                                        !showNetworkInspectorDialog && !showSwitcherToolsInstall && incomingFiles == null,
+                                    isSetupDone = setupDone,
+                                    onOpenSupport = {
+                                        chatViewModel.requestViewMode("CHAT")
+                                        chatViewModel.requestSettingsSection("SUPPORT")
+                                    }
+                                )
+
                                 // Global Network Inspector Dialog
                                 if (showNetworkInspectorDialog) {
                                     ai.intelli.ui.components.NetworkInspectorDialog(

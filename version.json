@@ -14,9 +14,11 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 164,
-    "version_name": "2.0.18-beta.2",
+    "version_code": 165,
+    "version_name": "2.0.18-beta.3",
     "changelog": [
+      "Added an optional Buy me a coffee section right below About in Settings (DEVELOPED BY KRISHNA) with a custom UPI QR code, one-tap UPI ID copy, and open-amount UPI app launcher — completely voluntary with no ads or locked features",
+      "Added a rare, idle-only coffee note (at most once every 30 days, never during the first 7 days, never while an agent task is running) with Maybe later and Don't show again controls",
       "ACP Fix (beta): adding an agent from Browse ACP Registry now shows it immediately in Configured agents. Previously Add relied on a follow-up status check; if that failed or raced server startup, the list stayed empty and the server looked offline even though the agent was saved. Also re-checks bridge status every few seconds until ready. Please test adding Amp/Auggie and starting an ACP agent."
     ]
   }
