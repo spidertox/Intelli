@@ -12,5 +12,12 @@
     "Browser Automation & Deep Settings Search: added file/camera uploads, Playwright/Puppeteer DevTools endpoint (CDP), resource blocking, terminal custom fonts, Developer Options, and compile-time settings search with scroll-and-highlight",
     "Security, Stability & 16 KB Support: upgraded Go bridge to 1.26.12 with git/archive hardening and procgroup cleanup, added 16 KB-aligned Termux terminal JNI (NDK 27.1.12297006), netcap 1.1.1, ASCII HTTP reason and foreground-service crash guards, and automatic chroot DNS refresh"
   ],
-  "is_critical": true
+  "is_critical": false,
+  "beta": {
+    "version_code": 163,
+    "version_name": "2.0.18-beta.1",
+    "changelog": [
+      "ACP Fix (beta): ACP server no longer stays stuck on offline. The app checked the bridge only once at start, so if the server was still starting it showed offline forever even after coming online. It now re-checks every few seconds until ready. Please test ACP agents on this beta."
+    ]
+  }
 }

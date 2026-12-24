@@ -162,6 +162,10 @@ class AcpChatBackend(
                     refreshSessions()
                 }
                 delay(if (_state.value == AcpState.READY) 20_000L else 5_000L)
+                // The bridge takes a few seconds to come up after app start / restart; without
+                // re-checking, a first OFFLINE (or DISABLED/ERROR) result stuck forever even
+                // after the server was online. Same pattern as Codex/DSH backends.
+                if (_state.value != AcpState.READY) refreshStatus()
             }
         }
         startEvents()
@@ -1108,3 +1112,4 @@ class AcpChatBackend(
         const val NEW_PREFIX = "acp-new-"
     }
 }
+
