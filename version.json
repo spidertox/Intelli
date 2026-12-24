@@ -14,10 +14,10 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 163,
-    "version_name": "2.0.18-beta.1",
+    "version_code": 164,
+    "version_name": "2.0.18-beta.2",
     "changelog": [
-      "ACP Fix (beta): ACP server no longer stays stuck on offline. The app checked the bridge only once at start, so if the server was still starting it showed offline forever even after coming online. It now re-checks every few seconds until ready. Please test ACP agents on this beta."
+      "ACP Fix (beta): adding an agent from Browse ACP Registry now shows it immediately in Configured agents. Previously Add relied on a follow-up status check; if that failed or raced server startup, the list stayed empty and the server looked offline even though the agent was saved. Also re-checks bridge status every few seconds until ready. Please test adding Amp/Auggie and starting an ACP agent."
     ]
   }
 }

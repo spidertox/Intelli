@@ -1033,7 +1033,14 @@ class AcpChatBackend(
 
     suspend fun saveProfile(profile: AcpProfile): Result<List<AcpProfile>> {
         val res = client.saveProfile(profile)
-        if (res.isSuccess) {
+        // Apply the profiles the bridge returned right away: relying only on a follow-up
+        // refreshStatus() made Add look like it did nothing (configured list stayed empty,
+        // state stuck offline) whenever that status call failed or raced bridge startup.
+        res.onSuccess { list ->
+            if (list.isNotEmpty()) {
+                _profiles.value = list
+                _state.value = if (list.any { it.installed && it.enabled }) AcpState.READY else AcpState.NOT_INSTALLED
+            }
             refreshStatus()
         }
         return res
@@ -1041,7 +1048,8 @@ class AcpChatBackend(
 
     suspend fun deleteProfile(profileId: String): Result<List<AcpProfile>> {
         val res = client.deleteProfile(profileId)
-        if (res.isSuccess) {
+        res.onSuccess { list ->
+            if (list.isNotEmpty()) _profiles.value = list
             refreshStatus()
         }
         return res
@@ -1112,4 +1120,5 @@ class AcpChatBackend(
         const val NEW_PREFIX = "acp-new-"
     }
 }
+
 
