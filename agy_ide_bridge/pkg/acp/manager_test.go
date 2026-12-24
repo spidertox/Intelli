@@ -28,7 +28,8 @@ func TestMockACPProcessLifecycleAndHandlers(t *testing.T) {
 	}
 
 	// Cross-platform Python mock ACP agent speaking JSON-RPC 2.0 over stdio:
-	// - rejects initialize v2, succeeds on v1 (tests v2->v1 fallback)
+	// - realistic v1-only agent: exits on any non-v1 initialize, rejects a
+	//   second initialize, and rejects draft v2 session capabilities
 	// - handles session/new
 	// - on session/prompt reads a file via fs/read_text_file, asks permission, streams session/update, returns stopReason
 	mockScript := filepath.Join(home, "mock_acp.py")
@@ -43,9 +44,13 @@ for line in sys.stdin:
     params = msg.get("params") or {}
     if method == "initialize":
         ver = params.get("protocolVersion")
-        if ver == 2:
-            sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "v1 only"}}) + "\n")
+        caps = params.get("clientCapabilities") or {}
+        if ver != 1 or "session" in caps:
+            sys.exit(1)
+        if globals().get("initialized"):
+            sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": mid, "error": {"code": -32600, "message": "already initialized"}}) + "\n")
         else:
+            globals()["initialized"] = True
             sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": mid, "result": {"protocolVersion": 1, "agentInfo": {"name": "mock-acp", "version": "0.1"}}}) + "\n")
         sys.stdout.flush()
     elif method == "session/new":
@@ -104,7 +109,7 @@ for line in sys.stdin:
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	// Test Probe handshake with v2->v1 fallback
+	// Test Probe handshake: single v1 initialize against a v1-only agent
 	probe := mgr.Probe(ctx, prof)
 	if !probe.Success || probe.ProtocolVersion != 1 {
 		t.Fatalf("Probe unexpected: %+v", probe)
