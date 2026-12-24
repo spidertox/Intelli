@@ -487,44 +487,27 @@ func (m *Manager) startProfile(prof AgentProfile) (*profileProc, error) {
 	return p, nil
 }
 
-// handshake negotiates ACP v2 and cleanly falls back to ACP v1 for v1-only agents.
+// handshake sends a single ACP v1 initialize. ACP v2 is still a draft and
+// most agents (Gemini CLI, OpenCode, Qwen, Claude ACP adapters) only speak
+// v1: a v2 attempt first makes some exit or hang, and many reject a second
+// initialize on the same connection, so there is no safe v2->v1 fallback.
+// Draft v2 capabilities (session.notices / session.compaction) are omitted.
 func (m *Manager) handshake(ctx context.Context, p *profileProc) (json.RawMessage, error) {
-	makePayload := func(ver int) map[string]interface{} {
-		return map[string]interface{}{
-			"protocolVersion": ver,
-			"clientInfo": map[string]interface{}{
-				"name":    clientName,
-				"title":   clientTitle,
-				"version": clientVersion,
+	return m.call(ctx, p, "initialize", map[string]interface{}{
+		"protocolVersion": 1,
+		"clientInfo": map[string]interface{}{
+			"name":    clientName,
+			"title":   clientTitle,
+			"version": clientVersion,
+		},
+		"clientCapabilities": map[string]interface{}{
+			"fs": map[string]interface{}{
+				"readTextFile":  true,
+				"writeTextFile": true,
 			},
-			"clientCapabilities": map[string]interface{}{
-				"fs": map[string]interface{}{
-					"readTextFile":  true,
-					"writeTextFile": true,
-				},
-				"terminal": true,
-				"session": map[string]interface{}{
-					"notices":    map[string]interface{}{},
-					"compaction": map[string]interface{}{},
-				},
-			},
-		}
-	}
-	res, err := m.call(ctx, p, "initialize", makePayload(2))
-	if err == nil {
-		return res, nil
-	}
-	// If v2 handshake was refused cleanly (not timed out / exited), fall back to v1 cleanly.
-	if ctx.Err() == nil && p.alive() {
-		res1, err1 := m.call(ctx, p, "initialize", makePayload(1))
-		if err1 == nil {
-			return res1, nil
-		}
-		if ctx.Err() == nil {
-			err = err1
-		}
-	}
-	return nil, err
+			"terminal": true,
+		},
+	})
 }
 
 // Probe spawns [prof] temporarily, runs ACP initialize, captures capabilities/authMethods, and terminates it.
