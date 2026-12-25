@@ -824,11 +824,12 @@ internal fun SessionMarker(
     if (details.icons) {
         Spacer(Modifier.width(6.dp))
         val size = 16.dp
+        val mono = !details.colorIcons
         when {
-            team != null -> TeamsEmblemIcon(size, ink)
-            jarvis -> ai.intelli.ui.jarvis.JarvisBotIcon(size, ink, jarvisTint(true))
-            cloud -> Icon(Icons.Outlined.Cloud, null, Modifier.size(size), tint = ink)
-            agent != null -> AgentLogo(agent, Modifier.size(size), monochrome = true)
+            team != null -> TeamsEmblemIcon(size, if (mono) ink else ai.intelli.ui.teams.TeamsAccent)
+            jarvis -> ai.intelli.ui.jarvis.JarvisBotIcon(size, if (mono) ink else ai.intelli.ui.jarvis.Cyan, jarvisTint(mono))
+            cloud -> Icon(Icons.Outlined.Cloud, null, Modifier.size(size), tint = if (mono) ink else MaterialTheme.colorScheme.primary)
+            agent != null -> AgentLogo(agent, Modifier.size(size), monochrome = mono)
         }
     }
 }

@@ -14,14 +14,14 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 166,
-    "version_name": "2.0.18-beta.4",
+    "version_code": 167,
+    "version_name": "2.0.18-beta.5",
     "changelog": [
-      "Major v3 Engine & UI Refresh: synced redesigned Settings and Chat UI, opt-in Liquid Glass (blur/saturation/refraction), Custom fonts (app/chat/editor/terminal), customizable bottom navigation bar, enhanced edge navigation pills, and modular Gradle architecture (:wire-proto, :i18n-core, :chat-models, :chat-engine, :pet-engine)",
-      "Quick Controls, Sidebar & Agent Picker: added optional quick agent control chips above the composer, customizable sidebar details and agent filter row, fixed New Chat agent picker flicker, and added monochrome/full-color agent icon modes",
-      "Environment Variables & Terminal Startup Commands: added global and per-agent encrypted Environment variables (with non-private copy support in MCP editors), automatic Terminal startup commands with per-command delays, and non-interactive Termux dpkg conffile handling",
-      "Storage, Battery & Integrations: added Storage Analyzer (Files → Places), Battery & background reliability settings, GitLab integration, Codex realtime voice calls & turn steering, Antigravity custom Gemini provider, OpenCode web mode, official Termux bootstrap, Find in Files, Context variables, and background YouTube/media playback",
-      "Intelli Features Preserved: kept Buy me a coffee (DEVELOPED BY KRISHNA, Gen-Z UPI QR, idle-only monthly note), ACP agent fixes (single v1 handshake, immediate registry add), R8 startup VerifyError protection, PostHog opt-out telemetry, and Intelli Pets repository"
+      "Agent Auto-Updates: added Settings → Agents → Agent updates to check enabled agents every 30 days by default (you pick which agents to check, how often, and which updates to install)",
+      "Terminal Default Shells & Quick Local Tab: choose separate default shells for local and remote terminals in Settings → Terminal → Default shell (with automatic fallback), and long-press the new tab button to open a local Termux session alongside remote terminals",
+      "Codex OpenSSL Refresh & Large Plugin Catalog Fix: added Refresh and update Codex and OpenSSL in Codex → Account & CLI, and switched Codex plugin catalogs to streaming pagination to prevent out-of-memory crashes",
+      "UI Polish & Mini Apps: choose full-color or monochrome agent icons independently for the sidebar and New Chat row, redesigned floating Mini Apps developer button (hidden by default), aligned button heights, refresh feedback, and smoother dropdown animations",
+      "Beta Updater & Intelli Features Preserved: added permanent beta opt-in toggle in Settings → Updates and kept Buy me a coffee (DEVELOPED BY KRISHNA, Gen-Z UPI QR, idle-only monthly note), ACP fixes, R8 protections, PostHog opt-out, and Intelli Pets"
     ]
   }
 }

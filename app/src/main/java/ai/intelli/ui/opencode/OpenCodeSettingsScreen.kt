@@ -1,6 +1,7 @@
 package ai.intelli.ui.opencode
 
 import ai.intelli.telemetry.maskSensitiveTelemetry
+import ai.intelli.ui.components.RefreshIconButton
 import ai.intelli.ui.settings.components.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -195,8 +196,7 @@ fun OpenCodeSettingsScreen(
                         color = if (state == OpenCodeState.READY) OpenCodeAccent else MaterialTheme.colorScheme.error
                     )
                 }
-                if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else IconButton(onClick = { scope.launch { reload() } }) { Icon(Icons.Outlined.Refresh, L.common.refresh) }
+                RefreshIconButton(loading) { scope.launch { reload() } }
             }
             status?.binary?.let {
                 Spacer(Modifier.height(6.dp))
@@ -220,14 +220,11 @@ fun OpenCodeSettingsScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
                         ) { Text(if (jobRunning) L.common.installing else L.opencode.settings.installOpencode) }
                     } else {
-                        OutlinedButton(
-                            onClick = { backend.startCliJob("update") }, enabled = !jobRunning, shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.searchableSetting(
-                                SettingsSection.OPENCODE_PAGE, L.common.checkForUpdates, keywords = "upgrade version cli", page = "SERVER"
-                            )
-                        ) {
-                            Text(if (jobRunning) L.common.checking else L.common.checkForUpdates)
-                        }
+                        ai.intelli.ui.settings.CliUpdateCheck(
+                            ai.intelli.domain.model.AgentKind.OPENCODE, jobRunning,
+                            Modifier.searchableSetting(SettingsSection.OPENCODE_PAGE, L.common.checkForUpdates, page = "SERVER"),
+                            Modifier.searchableSetting(SettingsSection.OPENCODE_PAGE, L.common.update, page = "SERVER")
+                        )
                     }
                     if (jobRunning) {
                         Spacer(Modifier.width(10.dp))
