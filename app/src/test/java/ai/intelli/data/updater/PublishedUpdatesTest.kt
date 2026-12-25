@@ -57,9 +57,9 @@ class PublishedUpdatesTest {
             assertEquals(10, result.versionCode)
             assertFalse(result.isCritical)
             assertEquals(listOf("Notes for 1.0.0"), result.changelog)
-            assertEquals("https://github.com/spidertox/Intelli/releases/download/v1.0.0/Intelli-v1.0.0$suffix.apk", result.apk.url)
-            assertEquals(3L, result.apk.size)
-            assertEquals(digest, result.apk.sha256)
+            assertEquals("https://github.com/spidertox/Intelli/releases/download/v1.0.0/Intelli-v1.0.0$suffix.apk", result.apk!!.url)
+            assertEquals(3L, result.apk!!.size)
+            assertEquals(digest, result.apk!!.sha256)
         }
         assertEquals(List(3) { feedUrl }, requests)
     }
@@ -133,14 +133,14 @@ class PublishedUpdatesTest {
         val raw = listOf(File("../published.json"), File("published.json")).first { it.isFile }.readText()
         for (suffix in listOf("", "-chroot", "-x86_64")) {
             for (client in listOf(updater(raw, 1), updater(raw, 1, beta = true), updater(raw, 1, alpha = true))) {
-                assertTrue(client.checkForUpdates(suffix)!!.apk.url.endsWith("$suffix.apk"))
+                assertTrue(client.checkForUpdates(suffix)!!.apk!!.url.endsWith("$suffix.apk"))
             }
         }
         assertEquals(List(9) { feedUrl }, requests)
     }
 
     @Test fun checksumAndSizeAreBothRequiredBeforeInstallation() {
-        val apk = updater().checkForUpdates("")!!.apk
+        val apk = updater().checkForUpdates("")!!.apk!!
         fun copy(text: String) = runBlocking {
             val output = ByteArrayOutputStream()
             apk.copyVerified(text.byteInputStream(), output) { }

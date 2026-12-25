@@ -105,7 +105,8 @@ data class AppUpdateInfo(
     val downloadUrl: String,
     val changelog: List<String>,
     val isCritical: Boolean = false,
-    val installedBeta: Boolean = BuildConfig.IS_BETA
+    val installedBeta: Boolean = BuildConfig.IS_BETA,
+    val apk: PublishedApk? = null
 ) {
     val isRequired: Boolean get() = isCritical || installedBeta
 }

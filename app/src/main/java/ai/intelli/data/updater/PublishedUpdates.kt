@@ -108,10 +108,11 @@ internal class PublishedUpdates(
 
     fun checkForUpdates(suffix: String): AppUpdateInfo? {
         val release = latest()?.takeIf { it.code > installedCode } ?: return null
+        val releaseApk = release.apk(suffix)
         return AppUpdateInfo(
             versionCode = release.code, versionName = release.name,
             currentVersionCode = installedCode, currentVersionName = installedName,
-            apk = release.apk(suffix), changelog = release.changelog,
+            downloadUrl = releaseApk.url, apk = releaseApk, changelog = release.changelog,
             isCritical = release.critical || installedCode < release.minimum,
             installedBeta = installedBeta
         )
