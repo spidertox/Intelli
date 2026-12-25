@@ -13,11 +13,15 @@
 [![License](https://img.shields.io/badge/License-GPLv3-blue?style=flat-square)](LICENSE)
 [![Releases](https://img.shields.io/github/v/release/spidertox/Intelli?style=flat-square&label=Download)](https://github.com/spidertox/Intelli/releases)
 
-[Download](https://github.com/spidertox/Intelli/releases) · [SpiderTox Labs](https://spidertox-labs.pages.dev/) · [Discord](https://discord.gg/TvtxRqtPv) · [Telegram](https://t.me/spidertoxlabs) · [Website](https://spidertox.github.io/Intelli/) · [Watch Promo](https://spidertox.github.io/Intelli/promo.html) · [Dev.to Story](https://dev.to/spidertox/how-i-built-a-mobile-workspace-to-run-claude-code-and-ai-agents-on-android-4p14) · [Docs & guides](https://spidertox.github.io/Intelli/) · [VS Code extension](https://github.com/spidertox/Intelli-vscode-extension) · [Plugin SDK](extension_docs/README.md) · [User Guide](user_docs/README.md)
+[![SpiderTox Labs](https://img.shields.io/badge/SpiderTox%20Labs-Website-7C3AED?style=for-the-badge&logo=googlechrome&logoColor=white)](https://spidertox-labs.pages.dev/)
+[![Discord](https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/TvtxRqtPv)
+[![Telegram](https://img.shields.io/badge/Telegram-Announcements-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/spidertoxlabs)
+
+[Download](https://github.com/spidertox/Intelli/releases) · [Website](https://spidertox.github.io/Intelli/) · [Watch Promo](https://spidertox.github.io/Intelli/promo.html) · [Dev.to Story](https://dev.to/spidertox/how-i-built-a-mobile-workspace-to-run-claude-code-and-ai-agents-on-android-4p14) · [Docs & guides](https://spidertox.github.io/Intelli/) · [VS Code extension](https://github.com/spidertox/Intelli-vscode-extension) · [Plugin SDK](extension_docs/README.md) · [User Guide](user_docs/README.md)
 
 <br>
 
-**Get help via GitHub Issues, share what you build, request features and hear about new releases first.**
+**Get help on [Discord](https://discord.gg/TvtxRqtPv), hear about new releases first on [Telegram](https://t.me/spidertoxlabs), or explore more tools from [SpiderTox Labs](https://spidertox-labs.pages.dev/).**
 
 <br>
 
