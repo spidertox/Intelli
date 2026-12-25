@@ -1,5 +1,7 @@
 package ai.intelli.ui.updater
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,18 +68,13 @@ fun AppUpdateDialog(
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
     val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
 
+    val canDismiss = !updateInfo.isRequired && downloadState !is DownloadState.Downloading
     Dialog(
-        onDismissRequest = {
-            if (!updateInfo.isCritical && downloadState !is DownloadState.Downloading) {
-                onDismiss()
-            }
-        },
-        properties = DialogProperties(
-            dismissOnBackPress = !updateInfo.isCritical && downloadState !is DownloadState.Downloading,
-            // only its buttons (or Back) close it: a stray tap outside must not hide an update
-            dismissOnClickOutside = false
-        )
+        // Handle Back explicitly so a generic window dismissal never closes the offer.
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
     ) {
+        BackHandler(enabled = canDismiss, onBack = onDismiss)
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = surfaceColor,
@@ -127,7 +124,11 @@ fun AppUpdateDialog(
                             modifier = Modifier.semantics { heading() }
                         )
                         Text(
-                            text = if (updateInfo.isCritical) L.updater.appUpdate.criticalRelease else L.updater.appUpdate.releaseUpdate,
+                            text = when {
+                                updateInfo.isCritical -> L.updater.appUpdate.criticalRelease
+                                updateInfo.installedBeta -> L.updater.appUpdate.requiredForBeta
+                                else -> L.updater.appUpdate.releaseUpdate
+                            },
                             color = if (updateInfo.isCritical) QuotaRed else primaryColor,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
@@ -397,7 +398,7 @@ fun AppUpdateDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (!updateInfo.isCritical && downloadState !is DownloadState.Downloading) {
+                        if (canDismiss) {
                             TextButton(
                                 onClick = onDismiss,
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),

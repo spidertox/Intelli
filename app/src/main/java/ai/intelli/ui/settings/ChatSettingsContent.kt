@@ -251,7 +251,7 @@ internal fun ChatSettingsContent(
                 ABOUT_HELP -> AboutHelp(access.allows(SUPPORT), nav::open)
                 ABOUT -> AppInformation()
                 CHANGELOG -> ChangelogScreen()
-                UPDATES -> UpdateSettingsScreen()
+                UPDATES -> UpdateSettingsScreen(agentsFirst = nav.caller(visit.id) == AGENTS)
                 DEVELOPER -> DeveloperOptionsScreen(
                     onNavigate = nav::open,
                     onTurnedOff = { nav.open(MAIN) },

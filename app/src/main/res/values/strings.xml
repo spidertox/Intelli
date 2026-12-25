@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Intelli AI</string>
-    <string name="discord_invite_url" translatable="false">https://discord.gg/pJvvTDTc6G</string>
+    <string name="discord_invite_url" translatable="false">https://discord.gg/TvtxRqtPv</string>
+    <string name="telegram_url" translatable="false">https://t.me/spidertoxlabs</string>
     <string name="anti_term_name">AntiTerm</string>
     <string name="interceptor_name">Interceptor</string>
     <string name="termux_name">Termux</string>

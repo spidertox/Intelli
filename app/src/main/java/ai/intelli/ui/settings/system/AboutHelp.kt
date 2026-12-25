@@ -8,6 +8,7 @@ import ai.intelli.ui.settings.search.SearchableSetting
 import ai.intelli.ui.settings.search.searchableSetting
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -223,11 +224,12 @@ internal fun AppInformation() {
                 }
             }
         }
-        SearchableSetting(SettingsSection.ABOUT, L.settings.dialog.resourcesRepository, keywords = "discord github community links help") {
+        SearchableSetting(SettingsSection.ABOUT, L.settings.dialog.resourcesRepository, keywords = "discord telegram github community links help") {
             Column {
                 SettingsGroupLabel(details.resourcesRepository)
                 SettingsRowGroup(listOf(
                     link(details.discordCommunity, stringResource(R.string.discord_invite_url), Icons.Outlined.Forum),
+                    link("Telegram", stringResource(R.string.telegram_url), Icons.AutoMirrored.Outlined.Send),
                     link(details.githubRepository, "https://github.com/spidertox/Intelli", Icons.Outlined.Code),
                     link(details.releaseChangelogs, "https://github.com/spidertox/Intelli/releases", Icons.Outlined.History)
                 ))
