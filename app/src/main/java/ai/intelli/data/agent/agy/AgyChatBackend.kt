@@ -2268,14 +2268,17 @@ class AgyChatBackend(
             return false
         }
 
-        if (delivery != null && (isReconnecting.value || readFailed.value)) return delivery.rejected()
+        if (delivery != null && (isReconnecting.value || readFailed.value)) {
+            delivery.rejected()
+            return false
+        }
         val state = systemConnectionState.value
         if (AgyProvider.blocked() || (AgyProvider.enabled() && (!state.isReady || !_agyAuthInfo.value.geminiKey ||
                 _availableModels.value.none { it.id == _selectedModelId.value } || _currentConversation.value?.cloudProjectId != null))) {
             val warning = if (_currentConversation.value?.cloudProjectId != null) L.agyProvider.cloud else L.agyProvider.failed
             android.widget.Toast.makeText(application, warning, android.widget.Toast.LENGTH_SHORT).show()
             delivery?.rejected()
-            return
+            return false
         }
         if (!state.canSend) {
             val reason = when (state.status) {

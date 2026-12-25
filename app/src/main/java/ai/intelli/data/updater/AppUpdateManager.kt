@@ -151,8 +151,8 @@ class AppUpdateManager(private val context: Context) {
                         "app_update_checked",
                         mapOf(
                             "update_available" to false,
-                            "remote_version_code" to remoteVersionCode,
-                            "is_critical" to isCritical
+                            "remote_version_code" to release.code,
+                            "is_critical" to release.isCritical
                         )
                     )
                     return@withContext Result.success(null)
@@ -162,8 +162,8 @@ class AppUpdateManager(private val context: Context) {
                     "app_update_checked",
                     mapOf(
                         "update_available" to true,
-                        "remote_version_code" to remoteVersionCode,
-                        "is_critical" to isCritical
+                        "remote_version_code" to release.code,
+                        "is_critical" to release.isCritical
                     )
                 )
                 Result.success(
@@ -182,7 +182,7 @@ class AppUpdateManager(private val context: Context) {
                     "app_update_checked",
                     mapOf(
                         "update_available" to false,
-                        "remote_version_code" to remoteVersionCode,
+                        "remote_version_code" to release.code,
                         "is_critical" to false
                     )
                 )

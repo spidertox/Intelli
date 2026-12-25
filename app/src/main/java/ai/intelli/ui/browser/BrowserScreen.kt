@@ -773,7 +773,7 @@ fun BrowserScreen(
                         )
                     }
 
-                    HorizontalDivider(thickness = 0.5.dp, color = subtleDivider)
+                    HorizontalDivider(thickness = 0.5.dp, color = ai.intelli.theme.AppColors.border)
                 }
             }
         },
@@ -1842,6 +1842,7 @@ private fun RowScope.BrowserQuickAction(
     }
 }
 
+@Composable
 private fun browserMenuFill(): Color {
     val opacity = if (ai.intelli.theme.isAppInDarkTheme()) 0.10f else 0.05f
     return MaterialTheme.colorScheme.onSurface.copy(alpha = opacity)
