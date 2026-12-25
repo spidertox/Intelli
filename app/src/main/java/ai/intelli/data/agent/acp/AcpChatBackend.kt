@@ -3,7 +3,9 @@ package ai.intelli.data.agent.acp
 import android.app.Application
 import ai.intelli.data.agent.AgentChatBackend
 import ai.intelli.data.agent.ChatSessionStore
+import ai.intelli.data.agent.queue.PendingMessage
 import ai.intelli.data.agent.queue.QueueDelivery
+import ai.intelli.data.agent.queue.QueueTurn
 import ai.intelli.data.agent.claude.isBridgeUnreachable
 import ai.intelli.data.agent.opencode.bool
 import ai.intelli.data.agent.opencode.long
@@ -450,7 +452,32 @@ class AcpChatBackend(
 
     // ------------------------------------------------------------------ AgentChatBackend
 
-    override fun startNewChat() {
+    override val queueTurn: StateFlow<QueueTurn?> = MutableStateFlow(null)
+
+    override suspend fun interruptForQueue(turn: QueueTurn, message: PendingMessage): Boolean = false
+
+    override fun startNewChat(draft: Conversation?) {
+        if (draft != null && draft.agent == AgentKind.ACP) {
+            val profId = draft.acpProfileId ?: _selectedProfileId.value
+            if (profId.isNotBlank() && _selectedProfileId.value != profId) {
+                _selectedProfileId.value = profId
+            }
+            if (draft.modelId.isNotBlank()) _selectedModelId.value = draft.modelId
+            _selectedModeId.value = prefs.modeFor(profId)
+            store.currentConversation.value = draft
+            wantedId = draft.id
+            _conversationError.value = null
+            _isLoadingConversation.value = false
+            _isStreaming.value = false
+            _pendingApprovals.value = emptyList()
+            _messages.value = emptyList()
+            backendScope.launch(worker) {
+                attachedId = draft.id
+                transcript.reset(draft.id)
+                emitNow()
+            }
+            return
+        }
         val id = NEW_PREFIX + UUID.randomUUID()
         val profId = _selectedProfileId.value.ifBlank {
             _profiles.value.firstOrNull { it.installed && it.enabled }?.id

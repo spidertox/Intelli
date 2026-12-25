@@ -90,6 +90,8 @@ object JarvisController {
         private set
     private var attached = false
     val isAttached get() = attached
+    private val _attachment = MutableStateFlow(false)
+    val attachment = _attachment.asStateFlow()
 
     // ---- observable state
     private val _phase = MutableStateFlow(Phase.OFF)
@@ -171,8 +173,8 @@ object JarvisController {
 
     /** Backend of the Jarvis chat (Codex). It never changes the user's Codex defaults; Codex's questions are answered empty. */
     val jarvisCodex: ai.intelli.data.agent.codex.CodexChatBackend by lazy {
-        ai.intelli.data.agent.codex.CodexChatBackend(
-            app, scope, ChatSessionStore(), vm.codexPrefs, ai.intelli.data.agent.codex.CodexBridgeClient(),
+        ai.intelli.data.agent.codex.androidCodexBackend(
+            app, scope, ChatSessionStore(), vm.codexPrefs, ai.intelli.data.agent.codex.androidCodexBridgeClient(),
             rememberChoices = false,
             // Jarvis asks through jarvis_ask: Codex's own question would wait in a chat nobody looks at
             skipQuestions = true
@@ -268,6 +270,7 @@ object JarvisController {
         scope.launch { questionLoop() }
         scope.launch { ChatCompletionMonitor.events.collect { c -> runCatching { onChatDone(c) } } }
         JarvisEvents.start(scope)
+        _attachment.value = true
     }
 
     /** Turns Jarvis on or off (Settings). */
@@ -342,11 +345,10 @@ object JarvisController {
     /** Shows a settings page (a SettingsSection name, e.g. "JARVIS"). */
     fun requestSettings(section: String) {
         panelOpen.value = false
-        if (attached) vm.requestViewMode("CHAT")
         _settingsRequest.value = section
     }
 
-    fun consumeSettingsRequest() { _settingsRequest.value = null }
+    fun consumeSettingsRequest(section: String): Boolean = _settingsRequest.compareAndSet(section, null)
 
     /** 0..1 live level of whatever is making sound right now (microphone while listening, voice while speaking). */
     fun level(): Float = when {
@@ -2576,7 +2578,7 @@ object JarvisController {
                 android.content.Intent(app, ai.intelli.MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
             val n = androidx.core.app.NotificationCompat.Builder(app, APPROVALS_CHANNEL)
-                .setSmallIcon(ai.intelli.R.drawable.ic_jarvis_mic)
+                .setSmallIcon(ai.intelli.R.drawable.ic_notif_jarvis)
                 .setContentTitle(L.jarvis.controller.jarvisApprovals)
                 .setContentText(text)
                 .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(lines))

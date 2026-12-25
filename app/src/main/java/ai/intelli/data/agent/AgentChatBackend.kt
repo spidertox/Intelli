@@ -1,6 +1,8 @@
 package ai.intelli.data.agent
 
 import ai.intelli.domain.model.AgentKind
+import ai.intelli.data.agent.queue.PendingMessage
+import ai.intelli.data.agent.queue.QueueTurn
 import ai.intelli.domain.model.ChatMessage
 import ai.intelli.domain.model.Conversation
 import kotlinx.coroutines.flow.StateFlow
@@ -11,11 +13,19 @@ interface AgentChatBackend {
     val conversations: StateFlow<List<Conversation>>
     val currentConversation: StateFlow<Conversation?>
     val messages: StateFlow<List<ChatMessage>>
+    /** Live commands for the selected chat, independent of history and the feed window. */
+    val runningCommands: StateFlow<List<RunningCommand>> get() = noCommands
+    /** True means the request was accepted. Only an agent event or snapshot confirms exit. */
+    suspend fun killRunningCommand(command: RunningCommand): Boolean = false
     val isStreaming: StateFlow<Boolean>
+    /** Only a live, interruptible reply has a token. The queue waits for idle before sending again. */
+    val queueTurn: StateFlow<QueueTurn?>
+    suspend fun interruptForQueue(turn: QueueTurn, message: PendingMessage): Boolean
     val isLoadingConversation: StateFlow<Boolean>
     val conversationError: StateFlow<String?>
 
-    fun startNewChat()
+    /** A suspended, unsent chat must attach its original local id without fetching a transcript. */
+    fun startNewChat(draft: Conversation? = null)
     fun selectConversation(id: String)
     fun sendMessage(content: String, delivery: ai.intelli.data.agent.queue.QueueDelivery? = null)
     fun trySendMessage(content: String, delivery: ai.intelli.data.agent.queue.QueueDelivery? = null): Boolean {

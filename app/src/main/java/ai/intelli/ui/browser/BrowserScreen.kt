@@ -1,5 +1,15 @@
 package ai.intelli.ui.browser
 
+import ai.intelli.AppViewMode
+import ai.intelli.ui.components.BottomBarSidePadding
+import ai.intelli.ui.components.BottomBarVerticalPadding
+import ai.intelli.ui.components.EmbeddedTabs
+import ai.intelli.ui.components.LocalEmbeddedNavigation
+import ai.intelli.ui.components.pageDrawingInsets
+import ai.intelli.ui.components.pageImePadding
+import ai.intelli.ui.components.ChatPickerSheet
+import ai.intelli.ui.components.ChatHeaderButton
+import ai.intelli.ui.components.bouncyVerticalScroll
 import ai.intelli.ui.components.showFilePickerUnavailable
 import ai.intelli.ui.components.tryLaunchFilePicker
 import android.Manifest
@@ -51,7 +61,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import ai.intelli.theme.ChatType
+import ai.intelli.ui.components.ToolHeader
+import ai.intelli.ui.components.navigationPillGlass
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
@@ -71,6 +83,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -80,7 +93,6 @@ import androidx.compose.ui.graphics.toArgb
 
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -173,11 +185,6 @@ fun BrowserScreen(
     var findTotalMatches by remember { mutableIntStateOf(0) }
     var showCdpEndpoint by remember { mutableStateOf(false) }
     var isControlsVisible by remember { mutableStateOf(true) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    var footerHeightPx by remember { mutableFloatStateOf(0f) }
-    // The bottom bar is fixed like the top bar: the page area always ends right above it, so it never covers the page
-    val navBarBottomPx = WindowInsets.navigationBars.getBottom(density)
-    val footerOverlapDp = with(density) { (footerHeightPx - navBarBottomPx).coerceAtLeast(0f).toDp() }
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -366,7 +373,7 @@ fun BrowserScreen(
 
     // Sync status bar color with header
     val view = LocalView.current
-    val barBackgroundColor = MaterialTheme.colorScheme.background
+    val barBackgroundColor = MaterialTheme.colorScheme.surface
     if (!view.isInEditMode) {
         val activity = view.context as? Activity
         if (activity != null && activity !is ai.intelli.ui.bubble.FloatingChatActivity && isVisible) {
@@ -489,7 +496,9 @@ fun BrowserScreen(
     // If tab overview is shown -> dismiss overview.
     // If find-in-page bar is open -> close find bar.
     // If active tab WebView has history -> navigate back in history.
-    BackHandler(enabled = isVisible) {
+    // The window handles a root Back, including a predictive return to the caller.
+    val hasHistory = activeTab?.canGoBack == true || activeTab?.webView?.canGoBack() == true
+    BackHandler(enabled = isVisible && (isAddressFocused || showTabOverview || hasHistory)) {
         if (isAddressFocused) {
             isAddressFocused = false
             focusManager.clearFocus(force = true)
@@ -538,40 +547,15 @@ fun BrowserScreen(
 
 
 
-    if (showTabOverview) {
-        // Tab Overview Grid Screen (Screenshot 2)
-        TabOverviewScreen(
-            tabs = tabs,
-            activeTabId = activeTabId,
-            isDarkTheme = isDarkTheme,
-            onSelectTab = { tabId ->
-                activeTabId = tabId
-                sessionManager.activeTabId = tabId
-                showTabOverview = false
-            },
-            onCloseTab = { tabId ->
-                closeTab(tabId)
-            },
-            onNewTab = {
-                addNewTab()
-            },
-            onDeleteAllTabs = {
-                sessionManager.closeAllTabs()
-                showTabOverview = false
-                onClose()
-            },
-            onCloseOverview = {
-                showTabOverview = false
-            }
-        )
-        return
-    }
-
     val hasActivePage = activeTab != null && activeTab.url.isNotBlank() && activeTab.url != "about:blank"
-    val subtleDivider = ai.intelli.theme.AppColors.border.copy(alpha = if (isDarkTheme) 0.35f else 0.7f)
 
+    // Keep the Scaffold (and its live WebViews) composed behind TabOverviewScreen so opening
+    // the tab switcher never detaches a WebView or interrupts background media playback.
+    Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .hiddenWhileOffscreen(!showTabOverview),
         containerColor = barBackgroundColor,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
@@ -587,7 +571,7 @@ fun BrowserScreen(
                     val isHttps = activeTab?.url?.startsWith("https://", ignoreCase = true) == true
                     val isLocal = activeTab?.url?.contains("localhost") == true || activeTab?.url?.contains("127.0.0.1") == true
                     val pillBorderColor by animateColorAsState(
-                        targetValue = if (isAddressFocused) ClaudeTerracotta.copy(alpha = 0.85f) else Color.Transparent,
+                        targetValue = if (isAddressFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                         label = "pillBorder"
                     )
                     val showHostOnly = !isAddressFocused && hasActivePage
@@ -596,8 +580,9 @@ fun BrowserScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .height(44.dp)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .height(48.dp)
+                            .clip(CircleShape)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -608,9 +593,9 @@ fun BrowserScreen(
                                     focusRequester.requestFocus()
                                 }
                             },
-                        shape = RoundedCornerShape(22.dp),
-                        color = ai.intelli.theme.AppColors.fill,
-                        border = BorderStroke(1.5.dp, pillBorderColor)
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(if (isAddressFocused) 1.5.dp else 0.5.dp, pillBorderColor)
                     ) {
                         Row(
                             modifier = Modifier
@@ -793,124 +778,104 @@ fun BrowserScreen(
             }
         },
         bottomBar = {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onGloballyPositioned { coords ->
-                        if (coords.size.height > 0) {
-                            footerHeightPx = coords.size.height.toFloat()
+            BrowserFooter(overview = false) {
+                val canGoBack = activeTab?.canGoBack == true || activeTab?.webView?.canGoBack() == true
+                val canGoForward = activeTab?.canGoForward == true || activeTab?.webView?.canGoForward() == true
+
+                BrowserBarIconButton(
+                    icon = Icons.Rounded.ChevronLeft,
+                    contentDescription = L.common.back,
+                    enabled = canGoBack,
+                    iconSize = 30.dp,
+                    onClick = {
+                        if (activeTab?.webView?.canGoBack() == true) {
+                            activeTab.webView?.goBack()
                         }
-                    },
-                color = barBackgroundColor
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(thickness = 0.5.dp, color = subtleDivider)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .height(56.dp)
-                            .padding(horizontal = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val canGoBack = activeTab?.canGoBack == true || activeTab?.webView?.canGoBack() == true
-                        val canGoForward = activeTab?.canGoForward == true || activeTab?.webView?.canGoForward() == true
+                    }
+                )
 
-                        BrowserBarIconButton(
-                            icon = Icons.Rounded.ChevronLeft,
-                            contentDescription = L.common.back,
-                            enabled = canGoBack,
-                            iconSize = 30.dp,
-                            onClick = {
-                                if (activeTab?.webView?.canGoBack() == true) {
-                                    activeTab.webView?.goBack()
-                                }
-                            }
-                        )
+                BrowserBarIconButton(
+                    icon = Icons.Rounded.ChevronRight,
+                    contentDescription = L.browser.screen.forward,
+                    enabled = canGoForward,
+                    iconSize = 30.dp,
+                    onClick = {
+                        if (activeTab?.webView?.canGoForward() == true) {
+                            activeTab.webView?.goForward()
+                        }
+                    }
+                )
 
-                        BrowserBarIconButton(
-                            icon = Icons.Rounded.ChevronRight,
-                            contentDescription = L.browser.screen.forward,
-                            enabled = canGoForward,
-                            iconSize = 30.dp,
-                            onClick = {
-                                if (activeTab?.webView?.canGoForward() == true) {
-                                    activeTab.webView?.goForward()
-                                }
-                            }
-                        )
+                BrowserBarIconButton(
+                    icon = if (isHomePage) Icons.Rounded.Home else Icons.Outlined.Home,
+                    contentDescription = L.common.home,
+                    tint = if (isHomePage) ClaudeTerracotta else null,
+                    onClick = {
+                        sessionManager.openUrl("about:blank", tabId = activeTabId, newTab = false)
+                        textFieldValue = TextFieldValue("")
+                    }
+                )
 
-                        BrowserBarIconButton(
-                            icon = if (isHomePage) Icons.Rounded.Home else Icons.Outlined.Home,
-                            contentDescription = L.common.home,
-                            tint = if (isHomePage) ClaudeTerracotta else null,
-                            onClick = {
-                                sessionManager.openUrl("about:blank", tabId = activeTabId, newTab = false)
-                                textFieldValue = TextFieldValue("")
-                            }
-                        )
-
-                        // Tab switcher: rounded counter square
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .clickable(
-                                    role = Role.Button,
-                                    onClickLabel = L.browser.screen.openTabSwitcher
-                                ) {
-                                    activeTab?.capturePreview()
-                                    showTabOverview = true
-                                },
-                            contentAlignment = Alignment.Center
+                // Tab switcher: rounded counter square
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = L.browser.screen.openTabSwitcher
                         ) {
-                            val tabCount = tabs.size.coerceAtLeast(1)
-                            Box(
-                                modifier = Modifier
-                                    .size(23.dp)
-                                    .border(
-                                        BorderStroke(1.8.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)),
-                                        RoundedCornerShape(7.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (tabCount > 99) ":)" else "$tabCount",
-                                    fontSize = if (tabCount > 9) 10.sp else 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-                                    modifier = Modifier.clearAndSetSemantics {
-                                        contentDescription = L.browser.screen.tabsCount(tabCount)
-                                    }
-                                )
+                            activeTab?.capturePreview()
+                            showTabOverview = true
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val tabCount = tabs.size.coerceAtLeast(1)
+                    Box(
+                        modifier = Modifier
+                            .size(23.dp)
+                            .border(
+                                BorderStroke(1.8.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)),
+                                RoundedCornerShape(7.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (tabCount > 99) ":)" else "$tabCount",
+                            fontSize = if (tabCount > 9) 10.sp else 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                            modifier = Modifier.clearAndSetSemantics {
+                                contentDescription = L.browser.screen.tabsCount(tabCount)
                             }
-                        }
-
-                        BrowserBarIconButton(
-                            icon = Icons.Rounded.Menu,
-                            contentDescription = L.browser.screen.moreOptions,
-                            tint = if (showMoreMenu) ClaudeTerracotta else null,
-                            onClick = { showMoreMenu = true }
                         )
                     }
                 }
+
+                BrowserBarIconButton(
+                    icon = Icons.Outlined.Menu,
+                    contentDescription = L.browser.screen.moreOptions,
+                    tint = if (showMoreMenu) MaterialTheme.colorScheme.primary else null,
+                    onClick = { showMoreMenu = true }
+                )
             }
         }
     ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = paddingValues.calculateTopPadding())
+                // The measured footer includes both rows and any bottom insets it used.
+                .padding(paddingValues)
+                .consumeWindowInsets(paddingValues)
                 .navigationBarsPadding()
-                .imePadding()
+                .pageImePadding()
         ) {
             // Persistent WebViews in fixed full-screen overlay architecture
             val coveredForTalkBack = ai.intelli.ui.components.LocalCoveredForTalkBack.current
             tabs.forEach { tab ->
                 key(tab.id) {
                     val isActive = tab.id == activeTabId
-                    val tabOnScreen = isActive && isVisible && !isHomePage
+                    val tabOnScreen = isActive && isVisible && !isHomePage && !showTabOverview
                     SideEffect {
                         tab.isOnScreen = tabOnScreen
                     }
@@ -922,13 +887,12 @@ fun BrowserScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = footerOverlapDp)
                             .graphicsLayer {
                                 alpha = if (isActive && !isHomePage) 1f else 0f
                                 translationX = if (isActive && !isHomePage) 0f else -20000f
                             }
                             // a background tab: out of TalkBack's and the keyboard's reach (draws the same)
-                            .hiddenWhileOffscreen(isActive && !isHomePage && !isAddressFocused)
+                            .hiddenWhileOffscreen(isActive && !isHomePage && !isAddressFocused && !showTabOverview)
                     ) {
                         if (tabHasContent) {
                             AndroidView(
@@ -1024,12 +988,10 @@ fun BrowserScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = paddingValues.calculateBottomPadding())
                         .hiddenWhileOffscreen(!isAddressFocused)
                 ) {
                     SpeedDialHomeView(
                         shortcuts = sessionManager.shortcuts,
-                        isDark = isDarkTheme,
                         onOpenShortcut = { shortcut ->
                             navigateToUrl(shortcut.url)
                         },
@@ -1048,7 +1010,6 @@ fun BrowserScreen(
                 SearchHistoryOverlay(
                     currentInput = textFieldValue.text,
                     historyItems = sessionManager.typedHistory,
-                    isDark = isDarkTheme,
                     onSelectHistory = { targetUrl ->
                         navigateToUrl(targetUrl)
                     },
@@ -1072,6 +1033,33 @@ fun BrowserScreen(
                 )
             }
         }
+    }
+
+    if (showTabOverview) {
+        TabOverviewScreen(
+            tabs = tabs,
+            activeTabId = activeTabId,
+            onSelectTab = { tabId ->
+                activeTabId = tabId
+                sessionManager.activeTabId = tabId
+                showTabOverview = false
+            },
+            onCloseTab = { tabId ->
+                closeTab(tabId)
+            },
+            onNewTab = {
+                addNewTab()
+            },
+            onDeleteAllTabs = {
+                sessionManager.closeAllTabs()
+                showTabOverview = false
+                onClose()
+            },
+            onCloseOverview = {
+                showTabOverview = false
+            }
+        )
+    }
     }
 
     if (showMoreMenu) {
@@ -1246,6 +1234,42 @@ private fun browserDisplayHost(url: String): String {
     if (host.isNullOrBlank()) return url
     val port = uri.port
     return host.removePrefix("www.") + if (port > 0) ":$port" else ""
+}
+
+/** Keep a solid surface over the native WebView, including in the tab switcher. */
+@Composable
+private fun BrowserFooter(overview: Boolean, controls: @Composable RowScope.() -> Unit) {
+    val nav = LocalEmbeddedNavigation.current
+    val insets = if (nav != null) {
+        pageDrawingInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    } else WindowInsets.navigationBars
+    val edges = when {
+        nav != null -> Modifier.padding(start = BottomBarSidePadding, end = BottomBarSidePadding,
+            top = 6.dp, bottom = BottomBarVerticalPadding)
+        overview -> Modifier
+        else -> Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+    }
+    val panel = when {
+        nav != null -> Modifier.widthIn(max = maxOf(480.dp, nav.panelWidth))
+            .navigationPillGlass(RoundedCornerShape(24.dp), null)
+        overview -> Modifier
+        else -> Modifier.widthIn(max = 480.dp).navigationPillGlass(CircleShape, null)
+    }
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+        Box(Modifier.fillMaxWidth().windowInsetsPadding(insets).then(edges), contentAlignment = Alignment.Center) {
+            Column(panel.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    modifier = Modifier.then(if (nav != null) Modifier.widthIn(max = 480.dp) else Modifier)
+                        .fillMaxWidth().height(if (overview) 54.dp else 52.dp)
+                        .padding(horizontal = if (overview) 16.dp else 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = controls
+                )
+                EmbeddedTabs(AppViewMode.BROWSER)
+            }
+        }
+    }
 }
 
 @Composable
@@ -1444,89 +1468,57 @@ private fun BrowserMenuSheet(
 ) {
     val sheetState = rememberExpandedSheetState()
     val scope = rememberCoroutineScope()
-    val menuContext = LocalContext.current
-    // Slide the sheet away first, then run the action
+    var closing by remember { mutableStateOf(false) }
     fun closeThen(action: () -> Unit) {
-        scope.launch { sheetState.hide() }.invokeOnCompletion {
-            onDismiss()
-            action()
+        if (closing) return
+        closing = true
+        scope.launch {
+            try {
+                sheetState.hide()
+                if (!sheetState.isVisible) {
+                    onDismiss()
+                    action()
+                }
+            } finally {
+                closing = false
+            }
         }
     }
 
-    val groupColor = ai.intelli.theme.AppColors.fill
-    val dividerColor = ai.intelli.theme.AppColors.border.copy(alpha = 0.5f)
+    val url = activeTab?.url.orEmpty()
+    val host = if (hasActivePage) browserDisplayHost(url) else L.browser.screen.startPage
+    val title = if (hasActivePage) activeTab?.title?.takeIf { it.isNotBlank() } ?: host else L.browser.screen.newTab
+    val endpoint by ai.intelli.ui.browser.mcp.CdpEndpoint.state.collectAsState()
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
     val adBlockEnabled = BrowserPrivacy.isAdBlockEnabled
     val httpsFirstEnabled = BrowserPrivacy.isHttpsFirstEnabled
     val doNotTrackEnabled = BrowserPrivacy.isDoNotTrackEnabled
     val blockedCount = activeTab?.blockedTrackersCount ?: 0
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        tonalElevation = 0.dp,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-            )
-        }
-    ) {
+    ChatPickerSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
+            Modifier.fillMaxWidth().bouncyVerticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Current page header
-            val url = activeTab?.url.orEmpty()
-            val isHttps = url.startsWith("https://", ignoreCase = true)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(ClaudeTerracotta.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = when {
-                            !hasActivePage -> Icons.Rounded.Home
-                            isHttps -> Icons.Rounded.Lock
-                            else -> Icons.Rounded.Language
-                        },
-                        contentDescription = null,
-                        tint = ClaudeTerracotta,
-                        modifier = Modifier.size(20.dp)
-                    )
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(
+                    when {
+                        !hasActivePage -> Icons.Outlined.Home
+                        url.startsWith("https://", ignoreCase = true) -> Icons.Outlined.Lock
+                        else -> Icons.Outlined.Language
+                    },
+                    null, Modifier.size(24.dp), tint = colors.onSurfaceVariant
+                )
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() },
+                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = ChatType.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (host != title) Text(host, style = ChatType.section, color = colors.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (hasActivePage) activeTab?.title?.takeIf { it.isNotBlank() } ?: browserDisplayHost(url) else L.browser.screen.newTab,
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (hasActivePage) browserDisplayHost(url) else L.browser.screen.startPage,
-                        fontSize = 12.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                ChatHeaderButton({ closeThen {} }, backdrop = null) {
+                    Icon(Icons.Outlined.Close, L.common.close, Modifier.size(20.dp))
                 }
                 if (hasActivePage && blockedCount > 0) {
                     Surface(
@@ -1555,212 +1547,79 @@ private fun BrowserMenuSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Quick action tiles
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                BrowserMenuTile(
-                    icon = Icons.Rounded.Add,
-                    label = L.common.newTab,
-                    modifier = Modifier.weight(1f),
-                    onClick = { closeThen(onNewTab) }
-                )
-                BrowserMenuTile(
-                    icon = Icons.Rounded.Refresh,
-                    label = L.common.reload,
-                    enabled = hasActivePage,
-                    modifier = Modifier.weight(1f),
-                    onClick = { closeThen(onReload) }
-                )
-                BrowserMenuTile(
-                    icon = Icons.Rounded.DesktopWindows,
-                    label = L.browser.screen.desktop,
-                    active = activeTab?.isDesktopMode == true,
-                    isSwitch = true,
-                    modifier = Modifier.weight(1f),
-                    onClick = { closeThen(onToggleDesktop) }
-                )
-                BrowserMenuTile(
-                    icon = Icons.Rounded.Code,
-                    label = "DevTools",
-                    active = activeTab?.isDevToolsEnabled == true,
-                    isSwitch = true,
-                    modifier = Modifier.weight(1f),
-                    onClick = { closeThen(onToggleDevTools) }
-                )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BrowserQuickAction(L.common.newTab, Icons.Outlined.Add, emphasized = true) { closeThen(onNewTab) }
+                BrowserQuickAction(L.common.reload, Icons.Outlined.Refresh, enabled = hasActivePage) { closeThen(onReload) }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Page & browsing tools
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = groupColor,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    if (hasActivePage) {
-                        BrowserMenuRow(
-                            icon = Icons.Rounded.Search,
-                            title = L.browser.screen.findInPage,
-                            onClick = { closeThen(onFindInPage) }
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(start = 60.dp), thickness = 0.5.dp, color = dividerColor)
-                        BrowserMenuRow(
-                            icon = Icons.Rounded.ContentCopy,
-                            title = L.browser.screen.copyLink,
-                            onClick = { closeThen(onCopyLink) }
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(start = 60.dp), thickness = 0.5.dp, color = dividerColor)
-                        BrowserMenuRow(
-                            icon = Icons.Rounded.Share,
-                            title = L.common.share,
-                            onClick = { closeThen(onShareLink) }
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(start = 60.dp), thickness = 0.5.dp, color = dividerColor)
-                        BrowserMenuRow(
-                            icon = Icons.Rounded.OpenInBrowser,
-                            title = L.browser.screen.openInBrowser,
-                            subtitle = L.browser.screen.openThisPageInAnExternal,
-                            onClick = { closeThen(onOpenExternal) }
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(start = 60.dp), thickness = 0.5.dp, color = dividerColor)
-                        // an icon on the home screen that opens this page in Intelli's browser
-                        BrowserMenuRow(
-                            icon = Icons.AutoMirrored.Rounded.AddToHomeScreen,
-                            title = L.common.addToHomeScreen,
-                            subtitle = L.browser.screen.anIconThatOpensThisPage,
-                            onClick = {
-                                val pageTitle = activeTab?.title?.takeIf { it.isNotBlank() } ?: browserDisplayHost(url)
-                                closeThen { ai.intelli.data.homescreen.HomeShortcuts.pinWeb(menuContext, pageTitle, url) }
-                            }
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(start = 60.dp), thickness = 0.5.dp, color = dividerColor)
+            BrowserMenuGroup {
+                if (hasActivePage) {
+                    BrowserMenuRow(Icons.Rounded.Search, L.browser.screen.findInPage) { closeThen(onFindInPage) }
+                    BrowserMenuRow(Icons.Rounded.ContentCopy, L.browser.screen.copyLink) { closeThen(onCopyLink) }
+                    BrowserMenuRow(Icons.Rounded.Share, L.common.share) { closeThen(onShareLink) }
+                    BrowserMenuRow(Icons.Rounded.OpenInBrowser, L.browser.screen.openInBrowser,
+                        subtitle = L.browser.screen.openThisPageInAnExternal) { closeThen(onOpenExternal) }
+                    BrowserMenuRow(Icons.AutoMirrored.Rounded.AddToHomeScreen, L.common.addToHomeScreen) {
+                        closeThen { ai.intelli.data.homescreen.HomeShortcuts.pinWeb(context, title, url) }
                     }
-                    val endpoint by ai.intelli.ui.browser.mcp.CdpEndpoint.state.collectAsState()
-                    BrowserMenuRow(
-                        icon = Icons.Rounded.Hub,
-                        title = L.browser.cdp.menuTitle,
-                        subtitle = if (endpoint.enabled) L.browser.cdp.menuOn else L.browser.cdp.menuOff,
-                        onClick = { closeThen(onAutomationEndpoint) }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 60.dp),
-                        thickness = 0.5.dp,
-                        color = dividerColor
-                    )
-                    BrowserMenuToggleRow(
-                        icon = Icons.Rounded.UploadFile,
-                        title = L.browser.screen.fileUploads,
-                        subtitle = if (fileUploadEnabled) L.browser.screen.allowSitesToOpenTheFilePicker else L.browser.screen.fileUploadsDisabled,
-                        checked = fileUploadEnabled,
-                        onCheckedChange = onToggleFileUpload
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 60.dp),
-                        thickness = 0.5.dp,
-                        color = dividerColor
-                    )
-                    BrowserMenuRow(
-                        icon = Icons.Rounded.Download,
-                        title = L.browser.screen.downloads,
-                        subtitle = L.browser.screen.openYourDownloadedFiles,
-                        onClick = { closeThen(onOpenDownloads) }
-                    )
                 }
+                BrowserMenuRow(Icons.Outlined.DesktopWindows, L.browser.screen.desktop,
+                    checked = activeTab?.isDesktopMode == true) { closeThen(onToggleDesktop) }
+                BrowserMenuRow(Icons.Outlined.UploadFile, L.browser.screen.fileUploads,
+                    subtitle = if (fileUploadEnabled) L.browser.screen.allowSitesToOpenTheFilePicker else L.browser.screen.fileUploadsDisabled,
+                    checked = fileUploadEnabled) { onToggleFileUpload(!fileUploadEnabled) }
+                BrowserMenuRow(Icons.Rounded.Download, L.browser.screen.downloads,
+                    subtitle = L.browser.screen.openYourDownloadedFiles) { closeThen(onOpenDownloads) }
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
                 text = L.browser.screen.privacyShields,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                style = ChatType.section,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp)
             )
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = groupColor,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    val adBlockSubtitle = if (hasActivePage && blockedCount > 0) {
-                        L.browser.screen.countTrackersBlockedOnThisTab(blockedCount)
-                    } else {
-                        L.browser.screen.blockThirdPartyAdNetworksAnd
-                    }
-                    BrowserMenuRow(
-                        icon = Icons.Rounded.Shield,
-                        title = L.browser.screen.blockAdsTrackers,
-                        subtitle = adBlockSubtitle,
-                        checked = adBlockEnabled,
-                        onClick = { BrowserPrivacy.setAdBlockEnabled(menuContext, !adBlockEnabled) }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(start = 60.dp), thickness = 0.5.dp, color = dividerColor)
-                    BrowserMenuRow(
-                        icon = Icons.Rounded.Lock,
-                        title = L.browser.screen.httpsFirst,
-                        subtitle = L.browser.screen.upgradeHttpSitesToEncryptedHttps,
-                        checked = httpsFirstEnabled,
-                        onClick = { BrowserPrivacy.setHttpsFirstEnabled(menuContext, !httpsFirstEnabled) }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(start = 60.dp), thickness = 0.5.dp, color = dividerColor)
-                    BrowserMenuRow(
-                        icon = Icons.Rounded.VisibilityOff,
-                        title = L.browser.screen.sendDoNotTrack,
-                        subtitle = L.browser.screen.askWebsitesNotToTrackYour,
-                        checked = doNotTrackEnabled,
-                        onClick = { BrowserPrivacy.setDoNotTrackEnabled(menuContext, !doNotTrackEnabled) }
-                    )
+            BrowserMenuGroup {
+                val adBlockSubtitle = if (hasActivePage && blockedCount > 0) {
+                    L.browser.screen.countTrackersBlockedOnThisTab(blockedCount)
+                } else {
+                    L.browser.screen.blockThirdPartyAdNetworksAnd
+                }
+                BrowserMenuRow(Icons.Rounded.Shield, L.browser.screen.blockAdsTrackers,
+                    subtitle = adBlockSubtitle, checked = adBlockEnabled) {
+                    BrowserPrivacy.setAdBlockEnabled(context, !adBlockEnabled)
+                }
+                BrowserMenuRow(Icons.Rounded.Lock, L.browser.screen.httpsFirst,
+                    subtitle = L.browser.screen.upgradeHttpSitesToEncryptedHttps, checked = httpsFirstEnabled) {
+                    BrowserPrivacy.setHttpsFirstEnabled(context, !httpsFirstEnabled)
+                }
+                BrowserMenuRow(Icons.Rounded.VisibilityOff, L.browser.screen.sendDoNotTrack,
+                    subtitle = L.browser.screen.askWebsitesNotToTrackYour, checked = doNotTrackEnabled) {
+                    BrowserPrivacy.setDoNotTrackEnabled(context, !doNotTrackEnabled)
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = groupColor,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    BrowserMenuRow(
-                        icon = Icons.Rounded.CleaningServices,
-                        title = L.browser.screen.clearTabCache,
-                        subtitle = L.browser.screen.reloadThisSitesFilesFresh,
-                        onClick = { closeThen(onClearTabCache) }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 60.dp),
-                        thickness = 0.5.dp,
-                        color = dividerColor
-                    )
-                    BrowserMenuRow(
-                        icon = Icons.Rounded.DeleteForever,
-                        title = L.browser.screen.clearBrowsingData2,
-                        subtitle = L.browser.screen.cookiesLoginsHistoryAndAllTabs,
-                        tint = MaterialTheme.colorScheme.error,
-                        onClick = { closeThen(onClearBrowsingData) }
-                    )
+            BrowserMenuGroup {
+                BrowserMenuRow(Icons.Outlined.Code, "DevTools", checked = activeTab?.isDevToolsEnabled == true) {
+                    closeThen(onToggleDevTools)
+                }
+                BrowserMenuRow(Icons.Outlined.Hub, L.browser.cdp.menuTitle,
+                    subtitle = if (endpoint.enabled) L.browser.cdp.menuOn else L.browser.cdp.menuOff) {
+                    closeThen(onAutomationEndpoint)
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = groupColor,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                BrowserMenuRow(
-                    icon = Icons.Rounded.PowerSettingsNew,
-                    title = L.browser.screen.closeBrowser,
-                    tint = MaterialTheme.colorScheme.error,
-                    onClick = { closeThen(onCloseBrowser) }
-                )
+            BrowserMenuGroup {
+                BrowserMenuRow(Icons.Outlined.CleaningServices, L.browser.screen.clearTabCache,
+                    subtitle = L.browser.screen.reloadThisSitesFilesFresh) { closeThen(onClearTabCache) }
+                BrowserMenuRow(Icons.Outlined.DeleteForever, L.browser.screen.clearBrowsingData2,
+                    subtitle = L.browser.screen.cookiesLoginsHistoryAndAllTabs, danger = true) {
+                    closeThen(onClearBrowsingData)
+                }
+            }
+            TextButton(onClick = { closeThen(onCloseBrowser) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Icon(Icons.Outlined.PowerSettingsNew, null, Modifier.size(20.dp), tint = colors.onSurface)
+                Spacer(Modifier.width(10.dp))
+                Text(L.browser.screen.closeBrowser, style = ChatType.title, color = colors.onSurface)
             }
         }
     }
@@ -1956,161 +1815,70 @@ private fun BrowserDownloadDialog(
 }
 
 @Composable
-private fun BrowserMenuTile(
-    icon: ImageVector,
+private fun RowScope.BrowserQuickAction(
     label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    icon: ImageVector,
     enabled: Boolean = true,
-    active: Boolean = false,
-    // an on/off tile (Desktop, DevTools): TalkBack says "Switch, On / Off" instead of "Button"
-    isSwitch: Boolean = false
+    emphasized: Boolean = false,
+    onClick: () -> Unit
 ) {
-    val container by animateColorAsState(
-        targetValue = if (active) ClaudeTerracotta.copy(alpha = 0.14f) else ai.intelli.theme.AppColors.fill,
-        label = "tileBg"
-    )
-    val contentColor = when {
-        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-        active -> ClaudeTerracotta
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+    val colors = MaterialTheme.colorScheme
+    val foreground = when {
+        !enabled -> colors.onSurface.copy(alpha = 0.38f)
+        emphasized -> colors.onPrimaryContainer
+        else -> colors.onSurface
     }
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(container)
-            .border(
-                BorderStroke(1.dp, if (active) ClaudeTerracotta.copy(alpha = 0.35f) else Color.Transparent),
-                RoundedCornerShape(18.dp)
-            )
-            .then(
-                if (isSwitch) Modifier.toggleable(value = active, enabled = enabled, role = Role.Switch, onValueChange = { onClick() })
-                else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            )
-            .padding(vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        onClick = onClick, enabled = enabled, modifier = Modifier.weight(1f),
+        color = if (emphasized) colors.primaryContainer else browserMenuFill(),
+        contentColor = foreground, shape = CircleShape
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = label,
-            fontSize = 11.5.sp,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-            color = contentColor,
-            maxLines = 1
-        )
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            Icon(icon, null, Modifier.size(21.dp))
+            Text(label, style = ChatType.title, textAlign = TextAlign.Center)
+        }
     }
+}
+
+private fun browserMenuFill(): Color {
+    val opacity = if (ai.intelli.theme.isAppInDarkTheme()) 0.10f else 0.05f
+    return MaterialTheme.colorScheme.onSurface.copy(alpha = opacity)
+        .compositeOver(ai.intelli.theme.AppColors.card.copy(alpha = 1f))
+}
+
+@Composable
+private fun BrowserMenuGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(browserMenuFill())
+        .padding(vertical = 4.dp), content = content)
 }
 
 @Composable
 private fun BrowserMenuRow(
     icon: ImageVector,
     title: String,
-    onClick: () -> Unit,
     subtitle: String? = null,
-    tint: Color? = null,
-    checked: Boolean? = null
+    checked: Boolean? = null,
+    danger: Boolean = false,
+    onClick: () -> Unit
 ) {
-    val color = tint ?: MaterialTheme.colorScheme.onSurface
-    val rowModifier = Modifier
-        .fillMaxWidth()
-        .then(
-            if (checked != null) {
-                Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = { onClick() })
-            } else {
-                Modifier.clickable(role = Role.Button, onClick = onClick)
-            }
-        )
-        .padding(horizontal = 16.dp, vertical = 13.dp)
+    val colors = MaterialTheme.colorScheme
+    val foreground = if (danger) colors.error else colors.onSurface
+    val interaction = if (checked == null) Modifier.clickable(role = Role.Button, onClick = onClick)
+        else Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = { onClick() })
     Row(
-        modifier = rowModifier,
-        verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth().then(interaction).heightIn(min = 52.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (tint != null) color else color.copy(alpha = 0.8f),
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.width(22.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = color
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        Icon(icon, null, Modifier.size(22.dp), tint = foreground)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = ChatType.history, color = foreground)
+            if (subtitle != null) Text(subtitle, style = ChatType.subtitle, color = colors.onSurfaceVariant)
         }
-        if (checked != null) {
-            Spacer(modifier = Modifier.width(12.dp))
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = ClaudeTerracotta
-                )
-            )
-        }
-    }
-}
-
-@Composable
-private fun BrowserMenuToggleRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    val color = MaterialTheme.colorScheme.onSurface
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                role = Role.Switch,
-                onValueChange = onCheckedChange
-            )
-            .padding(horizontal = 16.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = color.copy(alpha = 0.8f),
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(modifier = Modifier.width(22.dp))
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(
-                text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = color
-            )
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = null
-        )
+        if (checked != null) Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -2259,7 +2027,6 @@ private fun extractPickedUris(
 private fun SearchHistoryOverlay(
     currentInput: String,
     historyItems: List<BrowserSessionManager.TypedHistoryItem>,
-    isDark: Boolean,
     onSelectHistory: (String) -> Unit,
     onInsertHistory: (String) -> Unit,
     onRemoveHistory: (String) -> Unit,
@@ -2296,10 +2063,9 @@ private fun SearchHistoryOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 6.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = ai.intelli.theme.AppColors.card,
-            shadowElevation = 8.dp,
-            border = BorderStroke(1.dp, ai.intelli.theme.AppColors.border)
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shadowElevation = 2.dp
         ) {
             Column(
                 modifier = Modifier
@@ -2468,14 +2234,10 @@ private fun SearchHistoryOverlay(
     }
 }
 
-/**
- * Speed Dial Home View (Clean circular layout matching home page design)
- * 5-column circular shortcut items with padding, clean iconography, and add shortcut button.
- */
+/** Keep the shortcut targets at a readable width, including in split screen. */
 @Composable
 private fun SpeedDialHomeView(
     shortcuts: List<BrowserSessionManager.SpeedDialShortcut>,
-    isDark: Boolean,
     onOpenShortcut: (BrowserSessionManager.SpeedDialShortcut) -> Unit,
     onAddShortcut: (String, String) -> Unit,
     onRemoveShortcut: (String) -> Unit
@@ -2483,45 +2245,21 @@ private fun SpeedDialHomeView(
     var showAddDialog by remember { mutableStateOf(false) }
     var shortcutToDelete by remember { mutableStateOf<BrowserSessionManager.SpeedDialShortcut?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        val itemsList = shortcuts
-        val totalCount = itemsList.size + 1 // shortcuts + 1 add button
-        val columns = 5
-        val rows = (totalCount + columns - 1) / columns
-
-        for (rowIndex in 0 until rows) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                for (colIndex in 0 until columns) {
-                    val itemIndex = rowIndex * columns + colIndex
-                    if (itemIndex < itemsList.size) {
-                        val shortcut = itemsList[itemIndex]
-                        ShortcutItemView(
-                            shortcut = shortcut,
-                            isDark = isDark,
-                            onClick = { onOpenShortcut(shortcut) },
-                            onLongClick = { shortcutToDelete = shortcut }
-                        )
-                    } else if (itemIndex == itemsList.size) {
-                        AddShortcutItemView(
-                            isDark = isDark,
-                            onClick = { showAddDialog = true }
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.width(62.dp))
-                    }
-                }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(76.dp),
+            modifier = Modifier.widthIn(max = 620.dp).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            items(shortcuts, key = { it.id }) { shortcut ->
+                ShortcutItemView(
+                    shortcut = shortcut,
+                    onClick = { onOpenShortcut(shortcut) },
+                    onLongClick = { shortcutToDelete = shortcut }
+                )
             }
+            item { AddShortcutItemView(onClick = { showAddDialog = true }) }
         }
     }
 
@@ -2607,19 +2345,15 @@ private fun SpeedDialHomeView(
 @Composable
 private fun ShortcutItemView(
     shortcut: BrowserSessionManager.SpeedDialShortcut,
-    isDark: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val circleBg = ai.intelli.theme.AppColors.fill
-    val circleBorder = ai.intelli.theme.AppColors.border
-
     val isGoogle = shortcut.title.equals("google", ignoreCase = true)
     val isYouTube = shortcut.title.equals("youtube", ignoreCase = true)
 
     Column(
         modifier = Modifier
-            .width(62.dp)
+            .fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 onClick(label = L.common.open) { onClick(); true }
@@ -2637,8 +2371,7 @@ private fun ShortcutItemView(
             modifier = Modifier
                 .size(52.dp)
                 .clip(CircleShape)
-                .background(circleBg)
-                .border(BorderStroke(1.dp, circleBorder), CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .clearAndSetSemantics { },
             contentAlignment = Alignment.Center
         ) {
@@ -2675,9 +2408,7 @@ private fun ShortcutItemView(
 
         Text(
             text = shortcut.title,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Normal,
-            fontSize = 11.5.sp,
+            style = ChatType.subtitle,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -2690,16 +2421,10 @@ private fun ShortcutItemView(
  * "+" Button for Adding Speed Dial Shortcut
  */
 @Composable
-private fun AddShortcutItemView(
-    isDark: Boolean,
-    onClick: () -> Unit
-) {
-    val circleBg = ai.intelli.theme.AppColors.fill
-    val circleBorder = ai.intelli.theme.AppColors.border
-
+private fun AddShortcutItemView(onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .width(62.dp)
+            .fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .clickable(role = Role.Button) { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -2707,14 +2432,13 @@ private fun AddShortcutItemView(
             modifier = Modifier
                 .size(52.dp)
                 .clip(CircleShape)
-                .background(circleBg)
-                .border(BorderStroke(1.dp, circleBorder), CircleShape),
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = L.browser.screen.addShortcut2,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -2723,9 +2447,7 @@ private fun AddShortcutItemView(
 
         Text(
             text = L.common.add,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Normal,
-            fontSize = 11.5.sp,
+            style = ChatType.subtitle,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
             maxLines = 1,
             textAlign = TextAlign.Center,
@@ -2734,15 +2456,11 @@ private fun AddShortcutItemView(
     }
 }
 
-/**
- * Tab Overview Screen (Matches Screenshot 2)
- * Features a 2-column card grid with preview thumbnails, active outline, and bottom "Delete all" / "New tab".
- */
+/** Preview grid with per-tab swipe dismissal and undo. */
 @Composable
 private fun TabOverviewScreen(
     tabs: List<BrowserTabSession>,
     activeTabId: String?,
-    isDarkTheme: Boolean,
     onSelectTab: (String) -> Unit,
     onCloseTab: (String) -> Unit,
     onNewTab: () -> Unit,
@@ -2772,107 +2490,41 @@ private fun TabOverviewScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = ai.intelli.theme.AppColors.background,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = ai.intelli.theme.AppColors.card,
-                shadowElevation = 2.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .height(56.dp)
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    IconButton(onClick = onCloseOverview) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = L.common.back,
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Surface(
-                            modifier = Modifier.size(26.dp).clearAndSetSemantics { },
-                            shape = RoundedCornerShape(6.dp),
-                            color = Color.Transparent,
-                            border = BorderStroke(1.8.dp, MaterialTheme.colorScheme.onSurface)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "${tabs.size}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = L.browser.screen.tabsTitle(tabs.size),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                    }
-
-                    TextButton(onClick = onCloseOverview) {
-                        Text(L.common.done, fontWeight = FontWeight.Bold, color = ClaudeTerracotta)
-                    }
+            ToolHeader(L.browser.screen.tabsTitle(tabs.size), onBack = onCloseOverview) {
+                TextButton(onClick = onCloseOverview) {
+                    Text(L.common.done, style = ChatType.title)
                 }
             }
         },
         bottomBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = ai.intelli.theme.AppColors.card,
-                shadowElevation = 8.dp,
-                border = if (!isDarkTheme) BorderStroke(0.5.dp, ai.intelli.theme.AppColors.border) else null
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .height(54.dp)
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            BrowserFooter(overview = true) {
+                // "Delete all" on bottom left
+                TextButton(
+                    onClick = { showDeleteAllConfirm = true },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 ) {
-                    // "Delete all" on bottom left
-                    TextButton(
-                        onClick = { showDeleteAllConfirm = true },
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(L.browser.screen.deleteAll, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(L.browser.screen.deleteAll, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
 
-                    // "+" New Tab on bottom right
-                    Button(
-                        onClick = onNewTab,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ClaudeTerracotta,
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(20.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(L.common.newTab, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                    }
+                // "+" New Tab on bottom right
+                Button(
+                    onClick = onNewTab,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(L.common.newTab, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -2895,7 +2547,6 @@ private fun TabOverviewScreen(
                     TabCardView(
                         tab = tab,
                         isSelected = isSelected,
-                        isDark = isDarkTheme,
                         onClick = { onSelectTab(tab.id) },
                         onClose = { handleCloseTab(tab.id) }
                     )
@@ -2989,7 +2640,6 @@ private fun TabOverviewScreen(
 private fun TabCardView(
     tab: BrowserTabSession,
     isSelected: Boolean,
-    isDark: Boolean,
     onClick: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -3027,22 +2677,18 @@ private fun TabCardView(
                 )
             }
             .clickable(role = Role.Button) { onClick() },
-        shape = RoundedCornerShape(14.dp),
-        color = ai.intelli.theme.AppColors.card,
-        border = BorderStroke(
-            if (isSelected) 2.dp else 1.dp,
-            if (isSelected) ClaudeTerracotta else ai.intelli.theme.AppColors.border
-        ),
-        shadowElevation = if (isSelected) 4.dp else 1.dp
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Card Header: Favicon/Icon + Title + Close Button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp)
-                    .background(ai.intelli.theme.AppColors.fill)
-                    .padding(horizontal = 8.dp),
+                    .heightIn(min = 48.dp)
+                    .padding(start = 12.dp, end = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -3096,13 +2742,13 @@ private fun TabCardView(
 
                 IconButton(
                     onClick = onClose,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = L.browser.screen.closeTab,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -3111,7 +2757,7 @@ private fun TabCardView(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(ai.intelli.theme.AppColors.background),
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
                 contentAlignment = Alignment.TopCenter
             ) {
                 val preview = tab.previewBitmap
@@ -3127,7 +2773,7 @@ private fun TabCardView(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(8.dp)
+                        modifier = Modifier.fillMaxSize().padding(8.dp)
                     ) {
                         Icon(
                             imageVector = if (tab.url.isBlank() || tab.url == "about:blank") Icons.Outlined.Home else Icons.Outlined.Language,

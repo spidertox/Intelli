@@ -1,10 +1,12 @@
 package ai.intelli.data.remote
 
+import android.content.Context
 import ai.intelli.data.preferences.AuthPreferences
 import ai.intelli.data.remote.core.AgyCsrfManager
 import ai.intelli.data.remote.dto.AgyStreamFrameDto
 import ai.intelli.data.remote.services.*
 import ai.intelli.domain.chat.TrajectoryParser
+import ai.intelli.domain.chat.extractAttachedFiles
 import ai.intelli.domain.model.AiModel
 import ai.intelli.domain.model.ChatMessage
 import ai.intelli.domain.model.Conversation
@@ -101,7 +103,8 @@ class AgyHubClient {
         val upgradeSubscriptionText: String = "",
         val profilePictureUrl: String? = null,
         val grantedScopes: List<String> = emptyList(),
-        val isOffline: Boolean = false
+        val isOffline: Boolean = false,
+        val geminiKey: Boolean = false
     )
 
     suspend fun login(hubUrl: String = AuthPreferences.currentHubUrl): Result<exa.language_server_pb.AuthResult?> =
@@ -225,16 +228,22 @@ class AgyHubClient {
         chatService.deleteAgentMessage(cascadeId, messageId)
 
 
-    /** [stepsPage] / [disableRehydration]: only the debug probes of docs/chat_fixes (P1, P2) set them for now. */
+    /** The same subscriber id addresses the read and its subsequent page update. */
     fun streamAgentStateUpdates(
         cascadeId: String,
         hubUrl: String = AuthPreferences.currentHubUrl,
         stepsPage: exa.language_server_pb.Slice? = null,
         disableRehydration: Boolean = false,
-        executorPage: exa.language_server_pb.Slice? = null
+        executorPage: exa.language_server_pb.Slice? = null,
+        subscriberId: String = UUID.randomUUID().toString()
     ): Flow<exa.language_server_pb.StreamAgentStateUpdatesResponse> =
-        chatService.streamAgentStateUpdates(cascadeId, hubUrl, stepsPage, disableRehydration, executorPage)
+        chatService.streamAgentStateUpdates(cascadeId, hubUrl, stepsPage, disableRehydration, executorPage, subscriberId)
 
+    suspend fun updateAgentStatePage(request: exa.language_server_pb.AgentStatePageUpdateRequest) =
+        chatService.updateAgentStatePage(request)
+
+
+    suspend fun listBackgroundTasks(id: String) = chatService.listBackgroundTasks(id)
 
     suspend fun cancelCascadeInvocation(
         cascadeId: String,
@@ -385,14 +394,14 @@ class AgyHubClient {
         TrajectoryParser.findLastUserStepIndex(steps)
 
     fun parseStepsToChatMessages(stepsJson: String, conversationId: String): List<ChatMessage> =
-        TrajectoryParser.parseStepsToChatMessages(stepsJson, conversationId)
+        TrajectoryParser.parseStepsToChatMessages(stepsJson, conversationId, ::extractAttachedFiles)
 
     fun parseStepsArrayToChatMessages(
         steps: JSONArray,
         conversationId: String,
         cascadeStatus: String = ""
     ): List<ChatMessage> =
-        TrajectoryParser.parseStepsArrayToChatMessages(steps, conversationId, cascadeStatus)
+        TrajectoryParser.parseStepsArrayToChatMessages(steps, conversationId, cascadeStatus, ::extractAttachedFiles)
 
     fun extractToolCallFromStep(
         step: JSONObject,
@@ -481,9 +490,10 @@ class AgyHubClient {
 
     suspend fun installCascadePlugin(
         plugin: ai.intelli.data.remote.dto.AvailableCascadePluginDto,
+        context: Context,
         hubUrl: String = AuthPreferences.currentHubUrl
     ): Result<Unit> =
-        pluginService.installCascadePlugin(plugin, hubUrl)
+        pluginService.installCascadePlugin(plugin, context, hubUrl)
 
     suspend fun getBuildWithGooglePlugins(
         hubUrl: String = AuthPreferences.currentHubUrl

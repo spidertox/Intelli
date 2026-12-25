@@ -3,6 +3,8 @@ package ai.intelli.data.agent.local
 import android.app.Application
 import android.util.Log
 import ai.intelli.data.agent.queue.QueueDelivery
+import ai.intelli.data.agent.queue.PendingMessage
+import ai.intelli.data.agent.queue.QueueTurn
 import ai.intelli.data.agent.AgentChatBackend
 import ai.intelli.data.agent.ChatSessionStore
 import ai.intelli.data.localllm.LocalLlmBridgeClient
@@ -10,6 +12,7 @@ import ai.intelli.data.localllm.LocalLlmEngine
 import ai.intelli.data.localllm.LocalLlmModel
 import ai.intelli.data.localllm.LocalLlm
 import ai.intelli.data.localllm.LocalLlmStatus
+import ai.intelli.data.remote.IntelliGuide
 import ai.intelli.domain.model.AgentKind
 import ai.intelli.domain.model.AiModel
 import ai.intelli.domain.model.ChatMessage
@@ -45,7 +48,7 @@ enum class LocalState(private val labelText: () -> String) {
 
 /**
  * The Local agent: plain chat with an on-device model (LiteRT-LM on the phone's GPU, see LocalLlmEngine). No tools,
- * no app context, no memory: the model reads only the user's system prompt and the chat. Chats are kept on the phone
+ * no automatic app context or memory. Explicit /intelli requests include offline guide excerpts. Chats are kept on the phone
  * (LocalChatStore). When a chat fills the model's context, older messages are summarized ("compacted") by the model
  * itself, by hand or automatically.
  *
@@ -70,6 +73,8 @@ class LocalChatBackend(
     override val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
     private val _isStreaming = MutableStateFlow(false)
     override val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
+    private val _queueTurn = MutableStateFlow<QueueTurn?>(null)
+    override val queueTurn: StateFlow<QueueTurn?> = _queueTurn.asStateFlow()
     private val _isLoadingConversation = MutableStateFlow(false)
     override val isLoadingConversation: StateFlow<Boolean> = _isLoadingConversation.asStateFlow()
     private val _conversationError = MutableStateFlow<String?>(null)
@@ -185,13 +190,13 @@ class LocalChatBackend(
 
     // ------------------------------------------------------------------ chats
 
-    override fun startNewChat() {
-        val id = NEW_PREFIX + UUID.randomUUID()
+    override fun startNewChat(draft: Conversation?) {
+        val id = draft?.id ?: NEW_PREFIX + UUID.randomUUID()
         chat = null
         openId = id
-        _selectedModelId.value = prefs.model.value.takeIf { p -> _availableModels.value.any { it.id == p } }
+        _selectedModelId.value = draft?.modelId?.takeIf { it.isNotBlank() } ?: prefs.model.value.takeIf { p -> _availableModels.value.any { it.id == p } }
             ?: _availableModels.value.firstOrNull()?.id ?: _selectedModelId.value
-        store.currentConversation.value = Conversation(id = id, title = "New Chat", modelId = _selectedModelId.value, sessionId = id, agent = AgentKind.LOCAL)
+        store.currentConversation.value = draft ?: Conversation(id = id, title = "New Chat", modelId = _selectedModelId.value, sessionId = id, agent = AgentKind.LOCAL)
         syncStreaming()
         _isLoadingConversation.value = false
         _messages.value = emptyList()
@@ -410,6 +415,22 @@ class LocalChatBackend(
         onRestored(text)
     }
 
+    override suspend fun interruptForQueue(turn: QueueTurn, message: PendingMessage): Boolean {
+        if (openId != turn.chat || store.currentConversation.value?.id != turn.chat ||
+            _queueTurn.value != turn || streamingId != turn.chat) return false
+        if (message.attachments.any { !it.isImage } ||
+            (message.attachments.isNotEmpty() && selectedModel()?.images != true)) return false
+        val job = turnJob ?: return false
+        // Cancellation during image preparation or model loading can precede the native call.
+        // Keep this tied to the same job so a later generation can never be cancelled here.
+        while (job.isActive && _queueTurn.value == turn && openId == turn.chat) {
+            LocalLlmEngine.cancel()
+            kotlinx.coroutines.withTimeoutOrNull(250) { job.join() }
+        }
+        job.join()
+        return openId == turn.chat && streamingId == null
+    }
+
     override fun stopStreaming() {
         LocalLlmEngine.cancel()
     }
@@ -435,6 +456,7 @@ class LocalChatBackend(
     }
 
     private fun runTurn(start0: LocalChat, images: List<ai.intelli.domain.model.ChatAttachment> = emptyList(), delivery: QueueDelivery? = null) {
+        val previousChat = chat
         var start = start0
         chat = start
         openId = start.id
@@ -444,6 +466,7 @@ class LocalChatBackend(
         streamingId = start.id
         syncStreaming()
         live = ChatMessage(id = UUID.randomUUID().toString(), conversationId = start.id, role = MessageRole.ASSISTANT, content = "", isStreaming = true)
+        _queueTurn.value = QueueTurn(start.id, requireNotNull(live).id)
         emit()
         turnJob = backendScope.launch(Dispatchers.IO) {
             turnLock.withLock {
@@ -451,6 +474,10 @@ class LocalChatBackend(
                     if (images.isNotEmpty()) {
                         // the images go with the user message: copies the chat keeps (shown again, sent again after a rebuild)
                         val paths = images.mapNotNull { a -> imageBytes(a)?.let { chats.saveImage(it) } }
+                        if (delivery != null && paths.size != images.size) {
+                            if (openId == start.id) chat = previousChat
+                            throw java.io.IOException(L.queue.storageError)
+                        }
                         val last = start.messages.last()
                         start = start.copy(messages = start.messages.dropLast(1) + last.copy(images = paths))
                         chat = start
@@ -466,6 +493,7 @@ class LocalChatBackend(
                     store.onTurnEnded(kind, start.id, true, false)
                 } finally {
                     live = null
+                    _queueTurn.value = null
                     streamingId = null
                     syncStreaming()
                     _notice.value = null
@@ -526,12 +554,18 @@ class LocalChatBackend(
 
     private suspend fun generate(c: LocalChat, model: LocalLlmModel, s: LocalLlmStatus, settings: LocalChatSettings): Outcome {
         val (summary, visible) = c.visible()
+        val last = visible.lastOrNull()?.takeIf { it.role == "user" }
+        val input = if (last == null) visible else IntelliGuide.question(last.content)?.let { question ->
+            // Only enrich this inference. The user's original text stays editable and compactable.
+            val guide = IntelliGuide.local(application, question, model.context.coerceIn(600, 2600))
+            visible.dropLast(1) + last.copy(content = "Active Intelli agent: On-device.\n$guide\n\n$question")
+        } ?: visible
         val req = LocalLlmEngine.Request(
             model = model,
             runtimePath = s.runtime.path!!,
             backend = s.backend,
             system = systemPrompt(settings, summary),
-            messages = engineMessages(visible, model),
+            messages = engineMessages(input, model),
             temperature = settings.temperature,
             topP = settings.topP,
             maxTokens = settings.maxOutput.takeIf { it > 0 },

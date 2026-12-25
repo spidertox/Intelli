@@ -1,5 +1,10 @@
 # ProGuard & R8 optimization rules for Intelli
 
+# Match the focus workaround in IntelliApplication in optimized release builds (b/469958424).
+-assumevalues class androidx.compose.ui.ComposeUiFlags {
+    public static boolean isBypassUnfocusableComposeViewEnabled return false;
+}
+
 # Kotlin Coroutines
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
@@ -167,3 +172,9 @@
 # Remove -dontoptimize once a release build is verified on device and the
 # bundled R8 fix is confirmed; keep the @Composable rules above either way.
 -dontoptimize
+
+# WebView @JavascriptInterface bridges (browser & YouTube background media tracking)
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+

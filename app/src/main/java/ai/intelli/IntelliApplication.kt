@@ -10,6 +10,8 @@ import ai.intelli.data.updater.PluginUpdateCheckWorker
 import ai.intelli.data.updater.UpdateCheckWorker
 import ai.intelli.telemetry.IntelliTelemetry
 import java.security.MessageDigest
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 // Intelli AI (ai.intelli) — Origin & maintainer provenance: KRISHNA
@@ -56,6 +58,7 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        if (waitingForAlpha) return
         @Suppress("DEPRECATION")
         val keep = when {
             // in the background and Android wants memory back
@@ -71,14 +74,11 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work
         @Suppress("DEPRECATION")
         if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) ai.intelli.ui.chat.ChatTails.onAppHidden()
         if (keep < 1f) {
+            ai.intelli.theme.trimThemeCardWallpapers()
             // other chats' newest parts kept in memory (their copies on disk stay)
             ai.intelli.ui.chat.ChatTails.trimMemory()
             ai.intelli.ui.components.CodeBlockCache.trim(keep)
             ai.intelli.ui.components.MarkdownTextCache.trim(keep)
-            // the theme cards' pictures: drawn again (off the main thread) when a theme picker is opened
-            ai.intelli.theme.trimThemeCardWallpapers()
-            // the pages' shared wallpaper (Notes, Files…): drawn again (off the main thread) when one shows
-            ai.intelli.theme.trimPageWallpaper()
         }
     }
 
@@ -89,8 +89,11 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work
         ai.intelli.ui.browser.WebViewDataDir.choose(this)
     }
 
-    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
     override fun onCreate() {
+        // Removing a focused AndroidView can trigger a focus search that recomposes a lazy list
+        // while Compose is still applying changes. https://issuetracker.google.com/issues/469958424
+        ComposeUiFlags.isBypassUnfocusableComposeViewEnabled = false
         // Compose 1.13 smart selection (long-press grows to the whole phone number / address / link) writes the
         // phone's suggested range into the selection unchecked: a reversed range crashed drawing the highlight
         // ("Start(69) or End(34) is out of range"). Off before any Compose code loads; plain select / copy stay.
@@ -101,29 +104,50 @@ class IntelliApplication : Application(), coil.ImageLoaderFactory, androidx.work
         // the crash screen's own process needs none of the startup below
         if (ai.intelli.crash.CrashHandler.isCrashProcess(this)) return
         // loads the saved server addresses, Remote mode and the SSH key into memory before anything connects
-        ai.intelli.data.preferences.AuthPreferences(this)
+        ai.intelli.data.agent.agy.AgyProvider.init(this, ai.intelli.data.preferences.AuthPreferences(this))
         // Load the shared Compose state for Developer options before any screen takes a snapshot.
         ai.intelli.data.debug.DeveloperOptions.init(this)
+        ai.intelli.data.power.WorkPower.init(this)
         // whether replies show their cost (Settings → Appearance), from the prefs file just read
         ai.intelli.data.preferences.ReplyCostSetting.init(this)
         // jump-to-bottom button position, opacity, idle fade and gap above the input box
         ai.intelli.data.preferences.JumpButtonSetting.init(this)
+        // the saved appearance, before the first screen draws
+        ai.intelli.theme.ThemeManager.init(this)
+        ai.intelli.theme.ModernUi.init(this)
+        ai.intelli.theme.ChatWallpaper.init(this)
+        // the terminal: the app theme's colors or Termux's own black look (Settings → Terminal)
+        ai.intelli.theme.ThemeTerminal.init(this)
+        ai.intelli.theme.CustomFonts.init(this)
+        // The preview notice needs only local preferences, appearance and language.
+        ai.intelli.i18n.LanguageManager.init(this)
+        waitingForAlpha = BuildConfig.IS_ALPHA && !BuildConfig.DEBUG &&
+            !previewPrefs.getBoolean("accepted", false)
+        if (!waitingForAlpha) startBackgroundFeatures()
+    }
+
+    private val previewPrefs by lazy { getSharedPreferences("alpha_preview", Context.MODE_PRIVATE) }
+
+    internal var waitingForAlpha = false
+        private set
+
+    internal fun acceptAlpha() {
+        if (!waitingForAlpha) return
+        previewPrefs.edit().putBoolean("accepted", true).apply()
+        waitingForAlpha = false
+        startBackgroundFeatures()
+    }
+
+    private fun startBackgroundFeatures() {
+        ai.intelli.data.local.LaunchEnvironment.init(this)
         // how the app talks to the Antigravity hub: gRPC, or its WebSocket once gRPC is gone (saved mode, default AUTO)
         ai.intelli.data.remote.core.hubws.HubTransport.init(this)
         // where chat pictures that arrive as data are kept as files (its trim runs in the background)
         ai.intelli.data.media.InlineMediaStore.init(this)
-        // the chosen light / dark themes and the custom ones, before the first screen draws
-        ai.intelli.theme.ThemeManager.init(this)
-        // the chat wallpaper choice (the user's picture, if any, loads in the background)
-        ai.intelli.theme.ChatWallpaper.init(this)
-        // the terminal: the app theme's colors or Termux's own black look (Settings → Terminal)
-        ai.intelli.theme.ThemeTerminal.init(this)
         // picture pets (pet packs): the list loads in the background; power state for their still frames
         ai.intelli.ui.components.pet.pack.PetPacks.init(this)
         ai.intelli.ui.components.pet.pack.PetStore.init(this)
         ai.intelli.ui.components.pet.pack.PackPower.start(this)
-        // the app language (Settings → Language), from its cache, before the first screen draws
-        ai.intelli.i18n.LanguageManager.init(this)
         UpdateCheckWorker.schedule(this)
         PluginUpdateCheckWorker.schedule(this)
         // mini app reminders and exact-time tasks: alarms again (Android may have dropped them), off the main thread

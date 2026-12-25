@@ -1,5 +1,10 @@
 package ai.intelli.ui.settings
 
+import ai.intelli.ui.settings.components.SettingsActions
+import ai.intelli.ui.settings.components.SettingsCardRow
+import ai.intelli.ui.settings.search.LocalSettingsSearchNav
+import androidx.compose.runtime.saveable.rememberSaveable
+
 import ai.intelli.data.netcap.NetcapCert
 import ai.intelli.data.netcap.NetcapCertTask
 import ai.intelli.data.netcap.NetcapManager
@@ -68,7 +73,7 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
     val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
     val engine by NetcapManager.state.collectAsState()
     var trust by remember { mutableStateOf<NetcapCert.Trust?>(null) }
-    LaunchedEffect(refreshKey, task.running, engine.engine) {
+    if (setupForeground()) LaunchedEffect(refreshKey, task.running, engine.engine) {
         trust = withContext(Dispatchers.IO) { NetcapCert.trust(context) }
     }
     var showCommands by remember { mutableStateOf<String?>(null) }
@@ -78,7 +83,7 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // what it is + where the phone stands
-        Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
+        SettingsCardRow {
             Column(Modifier.searchableSetting(
                 SettingsSection.NETWORK_INTERCEPTOR, L.netcap.screen.certificate, hint = L.netcap.cert.what, keywords = "ca https ssl trust"
             ).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,6 +107,15 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
                 Text(L.netcap.screen.restartApps, fontSize = 12.sp, color = dim)
             }
         }
+
+        var methods by rememberSaveable { mutableStateOf(false) }
+        val searchRow = LocalSettingsSearchNav.current?.target?.row
+        LaunchedEffect(searchRow, task.running) {
+            if (searchRow?.startsWith("netcap.cert.") == true || task.running) methods = true
+        }
+        SetupDisclosure(L.settings.setup.trust, methods, { methods = it },
+            Modifier.searchableSetting(SettingsSection.NETWORK_INTERCEPTOR, L.settings.setup.trust))
+        if (!methods) return@Column
 
         // way 1: root
         SearchableSetting(SettingsSection.NETWORK_INTERCEPTOR, L.netcap.cert.rootTitle, hint = L.netcap.cert.rootWhat, keywords = "system store certificate install") {
@@ -137,9 +151,7 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
                                 )
                                 if (task.running) TextButton(onClick = { NetcapCertTask.cancel(C.cancelled) }) { Text(L.common.cancel) }
                             }
-                            task.lines.forEach { line ->
-                                Text("› $line", fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, lineHeight = 15.sp)
-                            }
+                            if (task.lines.isNotEmpty()) InstallationLog(task.lines, task.runId, task.running)
                             task.message?.let { msg ->
                                 Text(
                                     (if (task.ok == true) "✓ " else "✗ ") + msg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
@@ -150,9 +162,9 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
                     }
                 }
                 // browsers: Chromium ones trust Android's user certificates, not added system ones
-                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                HorizontalDivider(thickness = .5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .2f))
                 var forBrowsers by remember { mutableStateOf(false) }
-                LaunchedEffect(task.running, refreshKey) { forBrowsers = withContext(Dispatchers.IO) { NetcapCert.inUserStore(context) } }
+                if (LocalSettingsReady.current) LaunchedEffect(task.running, refreshKey) { forBrowsers = withContext(Dispatchers.IO) { NetcapCert.inUserStore(context) } }
                 Row(Modifier.searchableSetting(SettingsSection.NETWORK_INTERCEPTOR, L.netcap.cert.browsersTitle, hint = L.netcap.cert.browsersWhat, keywords = "chrome chromium certificate"),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(C.browsersTitle, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -172,7 +184,7 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
                 }
 
                 // the same at every boot: a small root module
-                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                HorizontalDivider(thickness = .5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .2f))
                 val moduleOn = remember(task.running, refreshKey) { NetcapCert.moduleInstalled(context) }
                 Row(Modifier.searchableSetting(SettingsSection.NETWORK_INTERCEPTOR, L.netcap.cert.moduleTitle, hint = L.netcap.cert.moduleWhat, keywords = "magisk boot certificate"),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -190,14 +202,12 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
                     }
                     if (moduleOn) OutlinedButton(enabled = !task.running, onClick = { NetcapCertTask.removeModule(context) }) { Text(C.moduleRemove) }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                Row(Modifier.searchableSetting(SettingsSection.NETWORK_INTERCEPTOR, L.netcap.cert.autoTitle, hint = L.netcap.cert.autoHint, keywords = "certificate automatic"),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(C.autoTitle, fontSize = 13.5.sp)
-                        Text(C.autoHint, fontSize = 12.sp, color = dim)
-                    }
-                    Switch(checked = certAuto, onCheckedChange = { certAuto = it; NetcapManager.Prefs.setCertAuto(context, it) }, modifier = Modifier.semantics { contentDescription = C.autoTitle })
+                HorizontalDivider(thickness = .5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .2f))
+                SearchableSetting(SettingsSection.NETWORK_INTERCEPTOR, L.netcap.cert.autoTitle, hint = L.netcap.cert.autoHint, keywords = "certificate automatic") {
+                    ai.intelli.ui.settings.components.SettingsSwitch(C.autoTitle, certAuto, {
+                        certAuto = it
+                        NetcapManager.Prefs.setCertAuto(context, it)
+                    }, hint = C.autoHint)
                 }
             }
         }
@@ -265,7 +275,7 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
         SearchableSetting(SettingsSection.NETWORK_INTERCEPTOR, L.netcap.cert.fileTitle, hint = L.netcap.cert.fileWhat, keywords = "share export pem certificate") {
             WayCard(cardBg, cardBorder, Icons.Outlined.Share, C.fileTitle, null) {
                 Text(C.fileWhat, fontSize = 12.5.sp, color = dim)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsActions {
                     OutlinedButton(enabled = hasCert, onClick = {
                         runCatching {
                             val f = NetcapCert.shareFile(context)
@@ -304,7 +314,7 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
             },
             confirmButton = { TextButton(onClick = { showCommands = null }) { Text(L.common.close) } },
             dismissButton = {
-                Row {
+                SettingsActions(horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { showCommands = NetcapCert.removeScriptPreview() }) { Text(C.removeCommands) }
                     TextButton(onClick = { clipboard.setText(AnnotatedString(script)) }) { Text(L.common.copy) }
                 }
@@ -315,10 +325,10 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
 
 @Composable
 private fun WayCard(cardBg: Color, cardBorder: BorderStroke, icon: ImageVector, title: String, badge: String?, content: @Composable ColumnScope.() -> Unit) {
-    Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
+    SettingsCardRow {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(title, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (badge != null) {

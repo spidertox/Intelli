@@ -1,5 +1,6 @@
 package ai.intelli.ui.browser.mcp
 
+import ai.intelli.ui.components.AppModalBottomSheet
 import ai.intelli.data.clipboard.SafeClipboard
 import ai.intelli.data.rea.ReaWebBridge
 import ai.intelli.i18n.L
@@ -25,7 +26,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -61,7 +61,7 @@ fun CdpEndpointSheet(onDismiss: () -> Unit) {
     val warning = ai.intelli.theme.AppColors.warning
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background,
