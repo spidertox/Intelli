@@ -237,6 +237,14 @@ Use the agents running on your PC from your phone. [Intelli for VS Code](https:/
 
 ## Download
 
+### Downloads
+
+**<!-- downloads-total -->690<!-- /downloads-total --> total downloads**
+
+![Intelli APK downloads by version](docs/readme/downloads.svg)
+
+The total includes all release files. The bars count APK downloads across all builds of each version, including updates and repeat downloads.
+
 Get the latest APK from [Releases](https://github.com/spidertox/Intelli/releases). There is one app, with the package name `ai.intelli`. It sets up its own Linux environment from the Termux packages, so it doesn't need the Termux app, and it can be installed next to it.
 
 **Server mode** (a mode, not another build): the bridge, the agents (`agy`, Claude Code, OpenCode, Codex), your projects and the terminal run on **your own server (a VPS)**, and the phone is only the screen. Switch it on in **Settings → Where agents run**. See [Server mode](#server-mode-run-it-on-a-vps) below.
