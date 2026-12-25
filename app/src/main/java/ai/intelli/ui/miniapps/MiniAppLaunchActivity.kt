@@ -1,5 +1,6 @@
 package ai.intelli.ui.miniapps
 
+import ai.intelli.redirectToAlphaPreview
 import ai.intelli.SafeActivity
 import android.content.Context
 import android.content.Intent
@@ -24,6 +25,7 @@ class MiniAppLaunchActivity : SafeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (redirectToAlphaPreview()) return
         // intelli-miniapp://app/<id>[/<path>][?query]: a deep link (also how shortcuts open apps)
         val link = intent.data?.takeIf { it.scheme == "intelli-miniapp" }
         val appId = intent.getStringExtra(MiniAppNotify.EXTRA_APP) ?: link?.pathSegments?.firstOrNull()

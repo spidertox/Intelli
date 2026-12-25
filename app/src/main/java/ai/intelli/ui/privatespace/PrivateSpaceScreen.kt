@@ -1,5 +1,6 @@
 package ai.intelli.ui.privatespace
 
+import ai.intelli.ui.components.pageImePadding
 import ai.intelli.theme.pageWallpaper
 import ai.intelli.theme.chatPartBackground
 import android.os.Build
@@ -161,6 +162,7 @@ private fun SetupFlow(onClose: () -> Unit, onStarted: () -> Unit, onFinished: ()
     val status by PrivateSpace.status.collectAsState()
 
     BackHandler(enabled = step == SetupStep.PASSWORD) { step = SetupStep.INTRO }
+    BackHandler(enabled = step == SetupStep.QUICK, onBack = onFinished)
     // locked meanwhile (auto-lock while away): the rest of setup needs it open
     LaunchedEffect(status, step) {
         if (status == SpaceStatus.LOCKED && step != SetupStep.INTRO && step != SetupStep.PASSWORD) onFinished()
@@ -179,7 +181,6 @@ private fun SetupFlow(onClose: () -> Unit, onStarted: () -> Unit, onFinished: ()
         SetupStep.RECOVERY -> RecoveryKeyScreen(
             recoveryKey = recoveryKey.orEmpty(),
             title = L.privateSpace.recovery.title,
-            onBack = null,
             onContinue = {
                 recoveryKey = null
                 step = SetupStep.QUICK
@@ -211,8 +212,8 @@ private fun SetupIntro(onClose: () -> Unit, onCreate: () -> Unit, onRestore: () 
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(12.dp))
-            Box(Modifier.size(88.dp).clip(CircleShape).background(ClaudeTerracotta.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Shield, null, tint = ClaudeTerracotta, modifier = Modifier.size(48.dp))
+            Box(Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Shield, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(36.dp))
             }
             Spacer(Modifier.height(18.dp))
             Text(L.privateSpace.setup.headline, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
@@ -320,7 +321,7 @@ private fun SetupPassword(onBack: () -> Unit, onStarted: () -> Unit, onCreated: 
     Column(Modifier.fillMaxSize()) {
         SpaceTopBar(L.privateSpace.setup.passwordTitle, onBack = onBack)
         Column(
-            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
+            Modifier.fillMaxSize().pageImePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(L.privateSpace.setup.passwordIntro, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
@@ -333,7 +334,7 @@ private fun SetupPassword(onBack: () -> Unit, onStarted: () -> Unit, onCreated: 
 
 /** Shows a recovery key once: copy, save as a file, and confirm it was kept. */
 @Composable
-internal fun RecoveryKeyScreen(recoveryKey: String, title: String, onBack: (() -> Unit)?, onContinue: () -> Unit) {
+internal fun RecoveryKeyScreen(recoveryKey: String, title: String, onContinue: () -> Unit) {
     val context = LocalContext.current
     var saved by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
@@ -362,18 +363,22 @@ internal fun RecoveryKeyScreen(recoveryKey: String, title: String, onBack: (() -
             }
         }
     }
-    if (onBack != null) BackHandler(onBack = onBack)
+    fun leaveRecovery() {
+        if (saved) onContinue()
+        else android.widget.Toast.makeText(context, L.privateSpace.recovery.confirmSaved, android.widget.Toast.LENGTH_SHORT).show()
+    }
+    BackHandler(onBack = ::leaveRecovery)
 
     Column(Modifier.fillMaxSize()) {
-        SpaceTopBar(title, onBack = onBack ?: onContinue)
+        SpaceTopBar(title, onBack = ::leaveRecovery)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(L.privateSpace.recovery.intro, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f))
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 border = BorderStroke(1.dp, ClaudeTerracotta.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -510,9 +515,8 @@ private fun QuickCard(
     extra: (@Composable () -> Unit)? = null
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -684,11 +688,11 @@ private fun LockScreen(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         SpaceTopBar(L.privateSpace.title, onBack = onClose)
         Column(
-            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
+            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 480.dp).fillMaxSize().pageImePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.size(72.dp).clip(CircleShape).background(ClaudeTerracotta.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Lock, null, tint = ClaudeTerracotta, modifier = Modifier.size(36.dp))
+            Box(Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Lock, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(36.dp))
             }
             Spacer(Modifier.height(12.dp))
             Text(L.privateSpace.lock.locked, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
@@ -868,7 +872,7 @@ private fun NewPasswordAfterRecovery(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         SpaceTopBar(L.privateSpace.recovery.newPasswordTitle, onBack = leave)
         Column(
-            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
+            Modifier.fillMaxSize().pageImePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             InfoCard(Icons.Outlined.Key, L.privateSpace.recovery.newPasswordIntro, color = ClaudeTerracotta)

@@ -1,5 +1,6 @@
 package ai.intelli.ui.netcap
 
+import ai.intelli.ui.components.AppModalBottomSheet
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -175,7 +176,7 @@ internal fun RuleRow(r: NetRule, onToggled: (Boolean) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RuleTypePicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = AppColors.surface) {
+    AppModalBottomSheet(onDismissRequest = onDismiss, containerColor = AppColors.surface) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
             Text(L.netcap.ui.newRule, color = AppColors.onBackground, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
             ruleTypes().forEach { t ->

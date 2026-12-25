@@ -1,6 +1,11 @@
 package ai.intelli.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,6 +49,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 
+// Mangi-11/Eta 0fbbd4b, AgentChatInputBar.kt and AgentChatQueueStrip.kt, 2026-12-16, GPL-3.0.
+internal fun queueEnter() = fadeIn(tween(160)) + expandVertically(
+    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+    expandFrom = Alignment.Bottom
+)
+
+internal fun queueExit() = fadeOut(tween(100)) + shrinkVertically(tween(150), shrinkTowards = Alignment.Bottom)
+
 /**
  * Messages sent while the agent was working, waiting to be delivered (above the input box).
  * Each row offers "Send now" (interrupts the current work and delivers it) and "Delete" when the agent allows them.
@@ -58,15 +71,15 @@ fun QueuedMessagesCard(
     val talkBackOn = rememberTalkBackOn()
     AnimatedVisibility(
         visible = messages.isNotEmpty(),
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
+        enter = queueEnter(),
+        exit = queueExit(),
         modifier = modifier
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth().maskSensitiveTelemetry(),
-            shape = RoundedCornerShape(18.dp),
-            color = AppColors.card,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).maskSensitiveTelemetry(),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = .5f))
         ) {
             Column(modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -96,7 +109,11 @@ fun QueuedMessagesCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                messages.forEach { msg -> QueuedRow(msg, talkBackOn, onSendNow, onDelete) }
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 148.dp)) {
+                    items(messages, key = { it.id }) { msg ->
+                        QueuedRow(msg, talkBackOn, onSendNow, onDelete)
+                    }
+                }
             }
         }
     }
@@ -145,7 +162,7 @@ private fun QueuedRow(msg: QueuedMessage, talkBackOn: Boolean, onSendNow: (Strin
                 Icon(
                     imageVector = Icons.Rounded.ArrowUpward,
                     contentDescription = L.components.queuedMessagesCard.sendNowValue(cleanLabel.take(60)),
-                    tint = AppColors.onBackground,
+                    tint = AppColors.warning,
                     modifier = Modifier.size(18.dp)
                 )
             }

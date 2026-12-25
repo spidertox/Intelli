@@ -18,11 +18,15 @@ class TerminalActivity : SafeComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (redirectToAlphaPreview()) return
         enableEdgeToEdge()
         showTermuxIconInRecents()
         ai.intelli.data.service.IntelliService.start(this, fromForeground = true)
 
         setContent {
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                ai.intelli.data.local.LocalTerminalManager.onAppOpened(applicationContext)
+            }
             val initialThemeMode = remember { authPreferences.getThemeModeSync() }
             val themeMode by authPreferences.themeMode.collectAsState(initial = initialThemeMode)
             val isSystemDark = isSystemInDarkThemeRobust()

@@ -9,11 +9,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,56 +38,33 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.intelli.domain.model.AgentKind
 import ai.intelli.i18n.L
+import ai.intelli.theme.ModernUi
+import ai.intelli.ui.drawer.jarvisTint
 import ai.intelli.ui.jarvis.Cyan
 import ai.intelli.ui.jarvis.JarvisBotIcon
 
-val ClaudeAccent = Color(0xFFD97757)
-
-/** Antigravity's color across the app (same blue as its settings group). */
-val AgyAccent = Color(0xFF3B82F6)
-
-/** OpenCode's color across the app. */
-val OpenCodeAccent = Color(0xFF10B981)
-
-/** Codex's color across the app. */
-val CodexAccent = Color(0xFF8B5CF6)
-
-/** The Local agent's (on-device models) color across the app. */
-val LocalAccent = Color(0xFF0EA5E9)
-
-/** DeepSeek Harness's color across the app (DeepSeek's blue). */
-val DshAccent = Color(0xFF4D6BFE)
-
-/** Universal ACP agents' color across the app. */
-val AcpAccent = Color(0xFF06B6D4)
-
-fun AgentKind.label(): String = when (this) {
-    AgentKind.AGY -> L.common.antigravity
-    AgentKind.CLAUDE -> L.common.claudeCode
-    AgentKind.OPENCODE -> "OpenCode"
-    AgentKind.CODEX -> L.common.codex
-    AgentKind.LOCAL -> L.common.onDevice
-    AgentKind.DSH -> L.common.deepseekHarness
-    AgentKind.ACP -> L.common.acpAgents
-}
-
-fun AgentKind.accent(): Color = when (this) {
-    AgentKind.AGY -> AgyAccent
-    AgentKind.CLAUDE -> ClaudeAccent
-    AgentKind.OPENCODE -> OpenCodeAccent
-    AgentKind.CODEX -> CodexAccent
-    AgentKind.LOCAL -> LocalAccent
-    AgentKind.DSH -> DshAccent
-    AgentKind.ACP -> AcpAccent
+/** Only a fresh chat shows the picker. Optional chips sit below it in the measured footer. */
+@Composable
+internal fun ColumnScope.AgentControls(
+    picker: (@Composable () -> Unit)?,
+    controls: @Composable () -> Unit
+) {
+    if (picker != null) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            picker()
+        }
+    }
+    // Keep the picker and centered welcome text still while the new agent loads its options.
+    val minimum = if (picker != null && LocalShowControlChips.current) ControlChipHeight else 0.dp
+    Box(Modifier.fillMaxWidth().heightIn(min = minimum)) { controls() }
 }
 
 /**
- * Picker for the agent of a new chat: a row of round badges (the agent's logo, its name below, a ring
+ * New chats use a compact selector by default. The optional full row shows round badges (the agent's logo, its name below, a ring
  * on the chosen one). [statusColors] adds each agent's status dot and [statusLabels] its status for TalkBack.
  * [onNewJarvisChat] adds a Jarvis button at the end. The row appears when there are at least two agent choices
  * or a Jarvis button. All badges scroll together when the row exceeds the available width.
@@ -102,8 +81,34 @@ fun AgentPicker(
     teamsSelected: Boolean = false,
     onOpenTeams: (() -> Unit)? = null
 ) {
-    if (agents.size < 2 && onNewJarvisChat == null && onOpenTeams == null) return
     val visibleAgents = AgentKind.entries.filter { it in agents }
+    if (ModernUi.compact) {
+        CompactAgentPicker(selected, visibleAgents, statusColors, statusLabels, teamsSelected, onSelect, onNewJarvisChat, onOpenTeams, modifier)
+        return
+    }
+    if (visibleAgents.size < 2 && onNewJarvisChat == null && onOpenTeams == null) return
+    AgentIconRow(
+        visibleAgents = visibleAgents, selected = selected, monochrome = ModernUi.monochromePicker,
+        modifier = modifier, onSelect = onSelect, statusColors = statusColors, statusLabels = statusLabels,
+        onNewJarvisChat = onNewJarvisChat, teamsSelected = teamsSelected, onOpenTeams = onOpenTeams
+    )
+}
+
+/** Settings renders the same row with synthetic agents and no selection callbacks. */
+@Composable
+internal fun AgentIconRow(
+    visibleAgents: List<AgentKind>,
+    selected: AgentKind,
+    monochrome: Boolean,
+    modifier: Modifier = Modifier,
+    onSelect: ((AgentKind) -> Unit)? = null,
+    statusColors: Map<AgentKind, Color> = emptyMap(),
+    statusLabels: Map<AgentKind, String> = emptyMap(),
+    onNewJarvisChat: (() -> Unit)? = null,
+    teamsSelected: Boolean = false,
+    onOpenTeams: (() -> Unit)? = null
+) {
+    val ink = MaterialTheme.colorScheme.onSurface
     val itemCount = visibleAgents.size + (if (onNewJarvisChat != null) 1 else 0) + (if (onOpenTeams != null) 1 else 0)
     Row(
         modifier = modifier
@@ -118,31 +123,30 @@ fun AgentPicker(
             AgentBadge(
                 agent = agent,
                 isSelected = agent == selected,
+                monochrome = monochrome,
                 statusColor = statusColors[agent],
                 statusLabel = statusLabels[agent],
-                onClick = { onSelect(agent) }
+                onClick = onSelect?.let { select -> { select(agent) } }
             )
         }
         if (onNewJarvisChat != null) {
             val description = L.drawer.chatHistoryDrawer.newJarvisChat
             ChatPickerBadge(
                 label = L.common.jarvis,
-                background = Cyan.copy(alpha = 0.14f).compositeOver(MaterialTheme.colorScheme.surface),
+                background = pickerFill(Cyan, monochrome, selected = false),
                 modifier = Modifier
                     .clickable(role = Role.Button, onClick = onNewJarvisChat)
                     .semantics { contentDescription = description }
             ) {
-                JarvisBotIcon(28.dp)
+                JarvisBotIcon(28.dp, if (monochrome) ink else Cyan, jarvisTint(monochrome))
             }
         }
         if (onOpenTeams != null) {
-            val teamsAccent = ai.intelli.ui.teams.TeamsAccent
-            val teamsBg = teamsAccent.copy(alpha = if (teamsSelected) 0.22f else 0.14f)
-                .compositeOver(MaterialTheme.colorScheme.surface)
+            val teamsAccent = if (monochrome) ink else ai.intelli.ui.teams.TeamsAccent
             val description = L.common.teams
             ChatPickerBadge(
                 label = L.common.teams,
-                background = teamsBg,
+                background = pickerFill(teamsAccent, monochrome, teamsSelected),
                 selectionColor = teamsAccent.takeIf { teamsSelected },
                 modifier = Modifier
                     .clickable(role = Role.Button, onClick = onOpenTeams)
@@ -154,24 +158,16 @@ fun AgentPicker(
     }
 }
 
-/**
- * The empty chat's column: its last child (the slot of the new chat's [AgentPicker]) at the bottom, the others centered
- * as a group in the space above it, so the picker doesn't move when the card above it changes. Stacked from the top
- * when they don't fit (the column then scrolls).
- */
-val CenteredAbovePinnedLast: Arrangement.Vertical = object : Arrangement.Vertical {
-    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
-        if (sizes.isEmpty()) return
-        val last = sizes.size - 1
-        var group = 0
-        for (i in 0 until last) group += sizes[i]
-        var y = ((totalSize - sizes[last] - group) / 2).coerceAtLeast(0)
-        for (i in 0 until last) {
-            outPositions[i] = y
-            y += sizes[i]
-        }
-        outPositions[last] = (totalSize - sizes[last]).coerceAtLeast(y)
+@Composable
+private fun pickerFill(accent: Color, monochrome: Boolean, selected: Boolean): Color {
+    val colors = MaterialTheme.colorScheme
+    val tint = if (monochrome) colors.onSurface else accent
+    val opacity = when {
+        monochrome -> if (selected) .12f else .055f
+        selected -> .22f
+        else -> .14f
     }
+    return tint.copy(alpha = opacity).compositeOver(colors.surface)
 }
 
 /** The letters on an agent's badge; On-device has a phone instead (no brand name to shorten). */
@@ -188,16 +184,15 @@ fun AgentKind.badgeLetters(): String? = when (this) {
 private fun AgentBadge(
     agent: AgentKind,
     isSelected: Boolean,
+    monochrome: Boolean,
     statusColor: Color?,
     statusLabel: String?,
-    onClick: () -> Unit
+    onClick: (() -> Unit)?
 ) {
-    val accent = agent.accent()
-    val badgeColor = when {
-        agent == AgentKind.LOCAL -> if (isSelected) accent else accent.copy(alpha = 0.14f)
-        else -> accent.copy(alpha = if (isSelected) 0.22f else 0.14f)
-            .compositeOver(MaterialTheme.colorScheme.surface)
-    }
+    val accent = if (monochrome) MaterialTheme.colorScheme.onSurface else agent.accent()
+    val badgeColor = if (!monochrome && agent == AgentKind.LOCAL) {
+        if (isSelected) accent else accent.copy(alpha = .14f)
+    } else pickerFill(accent, monochrome, isSelected)
     val name = agent.label()
     val badgeLabel = when (agent) {
         AgentKind.CLAUDE -> L.common.claude
@@ -210,14 +205,14 @@ private fun AgentBadge(
         background = badgeColor,
         selectionColor = accent.takeIf { isSelected },
         statusColor = statusColor,
-        modifier = Modifier
+        modifier = if (onClick == null) Modifier else Modifier
             .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
             .semantics { contentDescription = description }
     ) {
         if (agent == AgentKind.LOCAL) {
-            Icon(Icons.Outlined.PhoneAndroid, null, tint = if (isSelected) Color.White else accent, modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.PhoneAndroid, null, tint = if (isSelected && !monochrome) Color.White else accent, modifier = Modifier.size(20.dp))
         } else {
-            AgentLogo(agent, Modifier.size(28.dp), background = badgeColor)
+            AgentLogo(agent, Modifier.size(28.dp), background = badgeColor, monochrome = monochrome)
         }
     }
 }
@@ -278,7 +273,8 @@ private fun ChatPickerBadge(
             text = label,
             fontSize = 10.5.sp,
             lineHeight = 12.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+            // A weight change can wrap one label and move the entire row when switching.
+            fontWeight = FontWeight.Medium,
             color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 2,

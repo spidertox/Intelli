@@ -14,12 +14,14 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 165,
-    "version_name": "2.0.18-beta.3",
+    "version_code": 166,
+    "version_name": "2.0.18-beta.4",
     "changelog": [
-      "Added an optional Buy me a coffee section right below About in Settings (DEVELOPED BY KRISHNA) with a custom UPI QR code, one-tap UPI ID copy, and open-amount UPI app launcher — completely voluntary with no ads or locked features",
-      "Added a rare, idle-only coffee note (at most once every 30 days, never during the first 7 days, never while an agent task is running) with Maybe later and Don't show again controls",
-      "ACP Fix (beta): adding an agent from Browse ACP Registry now shows it immediately in Configured agents. Previously Add relied on a follow-up status check; if that failed or raced server startup, the list stayed empty and the server looked offline even though the agent was saved. Also re-checks bridge status every few seconds until ready. Please test adding Amp/Auggie and starting an ACP agent."
+      "Major v3 Engine & UI Refresh: synced redesigned Settings and Chat UI, opt-in Liquid Glass (blur/saturation/refraction), Custom fonts (app/chat/editor/terminal), customizable bottom navigation bar, enhanced edge navigation pills, and modular Gradle architecture (:wire-proto, :i18n-core, :chat-models, :chat-engine, :pet-engine)",
+      "Quick Controls, Sidebar & Agent Picker: added optional quick agent control chips above the composer, customizable sidebar details and agent filter row, fixed New Chat agent picker flicker, and added monochrome/full-color agent icon modes",
+      "Environment Variables & Terminal Startup Commands: added global and per-agent encrypted Environment variables (with non-private copy support in MCP editors), automatic Terminal startup commands with per-command delays, and non-interactive Termux dpkg conffile handling",
+      "Storage, Battery & Integrations: added Storage Analyzer (Files → Places), Battery & background reliability settings, GitLab integration, Codex realtime voice calls & turn steering, Antigravity custom Gemini provider, OpenCode web mode, official Termux bootstrap, Find in Files, Context variables, and background YouTube/media playback",
+      "Intelli Features Preserved: kept Buy me a coffee (DEVELOPED BY KRISHNA, Gen-Z UPI QR, idle-only monthly note), ACP agent fixes (single v1 handshake, immediate registry add), R8 startup VerifyError protection, PostHog opt-out telemetry, and Intelli Pets repository"
     ]
   }
 }

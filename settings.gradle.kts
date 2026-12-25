@@ -30,8 +30,10 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-rootProject.name = "Gemini"
+rootProject.name = "Intelli"
 include(":app")
+include(":wire-proto")
+include(":i18n-core", ":chat-models", ":chat-engine", ":pet-engine")
 // Keep the upstream Termux source and Intelli's Gradle/NDK configuration in separate directories.
 include(":termux-terminal-emulator")
 project(":termux-terminal-emulator").projectDir = file("termux-terminal-emulator-build")

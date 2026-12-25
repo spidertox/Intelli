@@ -186,7 +186,6 @@ fun AcpControlsStrip(backend: AcpChatBackend, onOpenSettings: () -> Unit) {
                     onClick = { showModeSheet = true }
                 )
             }
-            ai.intelli.ui.chat.PromptsChip()
         }
     }
 

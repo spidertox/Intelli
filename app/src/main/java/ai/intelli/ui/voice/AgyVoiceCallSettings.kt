@@ -1,5 +1,6 @@
 package ai.intelli.ui.voice
 
+import ai.intelli.ui.settings.components.SettingsActions
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -76,7 +77,7 @@ fun AgyVoiceCallSettingsCard(modifier: Modifier = Modifier) {
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(
-            shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+            shape = RoundedCornerShape(16.dp), color = ai.intelli.ui.settings.components.settingsCardColor(),
             modifier = Modifier.searchableSetting(
                 SettingsSection.AGY_VOICE, L.voice.agyVoiceCallSettings.callFromAnywhere, hint = L.voice.agyVoiceCallSettings.theVoiceCallTileInQuick, keywords = "quick settings tile shortcut home"
             ).fillMaxWidth()
@@ -93,7 +94,7 @@ fun AgyVoiceCallSettingsCard(modifier: Modifier = Modifier) {
                     fontSize = 12.5.sp, color = subtleText()
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsActions {
                     if (VoiceCallLauncher.canRequestTile) {
                         OutlinedButton(onClick = {
                             if (!VoiceCallLauncher.requestAddTile(context)) {
@@ -117,7 +118,7 @@ fun AgyVoiceCallSettingsCard(modifier: Modifier = Modifier) {
             }
         }
         Surface(
-            shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+            shape = RoundedCornerShape(16.dp), color = ai.intelli.ui.settings.components.settingsCardColor(),
             modifier = Modifier.searchableSetting(
                 SettingsSection.AGY_VOICE, L.voice.agyVoiceCallSettings.floatingCallWindow, hint = L.voice.agyVoiceCallSettings.whileACallRunsAndIntelli, keywords = "bubble overlay pip voice"
             ).fillMaxWidth()
