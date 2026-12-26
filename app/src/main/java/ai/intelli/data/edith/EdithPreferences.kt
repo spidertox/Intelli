@@ -126,7 +126,7 @@ object EdithPreferences {
     /** How the pause is judged when [autoSend] is on: "smart" (longer when the sentence sounds unfinished) or "pause" (fixed). */
     val sendMode = pref("send_mode", "smart")
     /**
-     * Answers to Edith' own questions: "same" (sent like everything else, by the send mode) or "auto" (sent after a pause
+     * Answers to Edith's own questions: "same" (sent like everything else, by the send mode) or "auto" (sent after a pause
      * even when the send mode is manual). Decided once when the microphone opens: it never changes while you talk.
      */
     val answerSend = pref("answer_send", "same")
@@ -148,7 +148,7 @@ object EdithPreferences {
     val cmdQuietOn = pref("cmd_quiet_on", "")
     val cmdQuietOff = pref("cmd_quiet_off", "")
     val cmdNewSession = pref("cmd_new_session", "")
-    /** Busy behavior "smart": a message that starts with one of these interrupts Edith' running turn (empty: it waits). */
+    /** Busy behavior "smart": a message that starts with one of these interrupts Edith's running turn (empty: it waits). */
     val interruptPhrases = pref("interrupt_phrases", "")
     /** Longest single capture (seconds); what was heard is sent then. */
     val maxListenSeconds = pref("max_listen_s", 90)
@@ -194,7 +194,7 @@ object EdithPreferences {
     /** New Edith text chats read their replies out loud. */
     val managerSpeakDefault = pref("manager_speak_default", false)
     /**
-     * A Edith chat that sleeps or polls while it waits for its tasks: "interrupt" (stop that turn and hand it the news),
+     * An Edith chat that sleeps or polls while it waits for its tasks: "interrupt" (stop that turn and hand it the news),
      * "remind" (only a stern reminder in the next message) or "off".
      */
     val waitGuard = pref("wait_guard", "interrupt")
@@ -202,7 +202,7 @@ object EdithPreferences {
     val autopilotMaxNudges = pref("autopilot_max_nudges", 4)
     /** News that comes in within this time is sent to Edith together, in one message (milliseconds). */
     val eventBatchMs = pref("event_batch_ms", 2000)
-    /** The agent of the last Edith text chat the user opened (the next one starts with it); blank: Edith' agent. */
+    /** The agent of the last Edith text chat the user opened (the next one starts with it); blank: Edith's agent. */
     val textChatAgent = pref("text_chat_agent", "")
     /** Edith chats in the chat list's other tabs too: "none" (only under Edith), "text" (the user's Edith chats) or "all". */
     val edithInAll = pref("edith_in_all", "none")

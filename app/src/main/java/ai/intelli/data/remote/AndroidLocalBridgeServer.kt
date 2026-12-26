@@ -342,7 +342,7 @@ class AndroidLocalBridgeServer private constructor() {
      * batch gets an array, and GET (the optional server-sent event stream) is not offered (405).
      */
     /**
-     * Edith' endpoint gives every MCP connection its own session id (each agent process of a chat connects on its own),
+     * Edith's endpoint gives every MCP connection its own session id (each agent process of a chat connects on its own),
      * and passes it with each tool call as `_mcp_session`: Edith then knows which of its chats is calling, even when
      * several work at once (see EdithManagers.resolveCaller).
      */
@@ -386,7 +386,7 @@ class AndroidLocalBridgeServer private constructor() {
             // a notification (e.g. notifications/initialized) has no id and gets no response
             !req.has("id") -> sendResponse(out, 202, "application/json", "")
             else -> {
-                // a new connection of Edith' endpoint gets its session id with the initialize answer
+                // a new connection of Edith's endpoint gets its session id with the initialize answer
                 val newSession = if (endpoint == McpEndpoint.EDITH && req.optString("method") == "initialize") java.util.UUID.randomUUID().toString() else null
                 val result = runMcpRequest(withEdithSession(req, endpoint, session), endpoint).toString()
                 sendResponse(out, 200, "application/json", result, extraHeaders = newSession?.let { mapOf("Mcp-Session-Id" to it) }.orEmpty())

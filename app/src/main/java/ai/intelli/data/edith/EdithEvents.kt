@@ -279,7 +279,7 @@ object EdithEvents {
         val oldest = queued.minOfOrNull { it.at }
         val active = ownsActive(owner)
         var busy = if (voice) EdithController.isVoiceChatBusy() else EdithDriver.isBusy(owner)
-        // a Edith text chat with something going on keeps a live backend (its state, messages and approvals stay current)
+        // an Edith text chat with something going on keeps a live backend (its state, messages and approvals stay current)
         if (!voice && (queued.isNotEmpty() || active || busy)) {
             EdithDriver.ensure(owner)
             busy = busy || EdithDriver.isBusy(owner)

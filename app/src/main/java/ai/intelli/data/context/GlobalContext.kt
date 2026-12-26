@@ -319,7 +319,7 @@ object GlobalContext {
     private const val EDITH_PRIORITY =
         "These are the user's notes for normal chats, shared with Edith. Follow them where they fit; if one conflicts with the Edith guide above, the Edith guide wins."
 
-    /** A section of the Edith guide (first message of a Edith chat): the built-in context and the user's Edith-enabled first-message entries. */
+    /** A section of the Edith guide (first message of an Edith chat): the built-in context and the user's Edith-enabled first-message entries. */
     fun edithGuideSection(): String? {
         val parts = mutableListOf<String>()
         if (_builtInEnabled.value) parts += "## Intelli app context (for you and every chat you start)\n" + builtInText("###")
@@ -338,7 +338,7 @@ object GlobalContext {
         }
     }
 
-    /** Changes whenever what Edith' guide carries from here changes (the guide is then sent again). */
+    /** Changes whenever what Edith's guide carries from here changes (the guide is then sent again). */
     fun edithFingerprint(): String = Integer.toHexString(((edithGuideSection() ?: "") + (edithEveryMessage() ?: "")).hashCode())
 
     /** The context for a chat Edith starts for a task: the built-in context and the user's Edith-enabled entries. */

@@ -79,7 +79,7 @@ private fun age(ms: Long): String {
 }
 
 /**
- * The command strip above the input of a Edith chat: the mission and its progress, what Edith is doing, its teams'
+ * The command strip above the input of an Edith chat: the mission and its progress, what Edith is doing, its teams'
  * running tasks (tap one to open its chat), and the switches the user controls (voice replies, autopilot). Tap the head
  * for the full board: every step, team and task.
  */

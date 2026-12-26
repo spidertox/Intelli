@@ -94,7 +94,7 @@ class DshChatBackend(
     private val store: ChatSessionStore,
     val prefs: DshPreferences,
     val client: DshBridgeClient = DshBridgeClient(),
-    /** Model and effort picked in this backend become the defaults for new chats (false for Edith' own chats). */
+    /** Model and effort picked in this backend become the defaults for new chats (false for Edith's own chats). */
     private val rememberChoices: Boolean = true,
     /** dsh's questions are answered "cancelled" at once (a chat nobody looks at: Edith asks through edith_ask). */
     private val skipQuestions: Boolean = false,

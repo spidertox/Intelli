@@ -427,7 +427,7 @@ fun ChatScreen(
     val dshState by viewModel.dshBackend.state.collectAsState()
     val dshStatus by viewModel.dshBackend.status.collectAsState()
     val dshModelsError by viewModel.dshBackend.modelsError.collectAsState()
-    // a fresh Edith text chat has the agent picker too; switching starts it again with that agent, still a Edith chat
+    // a fresh Edith text chat has the agent picker too; switching starts it again with that agent, still an Edith chat
     val edithManagers by ai.intelli.data.edith.EdithManagers.managers.collectAsState()
     val isEdithTextChat = currentConv?.id?.let { it in edithManagers.keys } == true
     val isFreshNewChat = currentConv == null || currentConv?.title == "New Chat"
@@ -2902,7 +2902,7 @@ fun ChatScreen(
                 remember(context, isLocalToolsInstalled, showLocalToolsInstallDialog) {
                     !LocalEnvironmentManager.isInstalled(context)
                 }
-            // Edith' chats are not in `conversations` (they are hidden and listed apart, under Edith), but they are
+            // Edith's chats are not in `conversations` (they are hidden and listed apart, under Edith), but they are
             // existing chats too: while one loads, show the loading skeleton like for any other chat
             val isExistingConversation = listedConversation != null && currentConv?.id != newChatDraftId
             // agy missing: the hub's "agy is not installed" error is also this chat's error, and an existing chat

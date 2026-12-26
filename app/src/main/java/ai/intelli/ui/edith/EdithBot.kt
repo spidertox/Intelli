@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 
 /**
- * Edith' face: a small robot head (antenna, ears, a glass visor with two glowing eyes and a mouth), so the orb and every
+ * Edith's face: a small robot head (antenna, ears, a glass visor with two glowing eyes and a mouth), so the orb and every
  * Edith mark read as "a bot" at a glance. [eyeOpen] 0..1 (blink), [lookX] -1..1 (eyes glance sideways while thinking),
  * [mouth] 0..1 (opens with the voice while speaking), [eyeGrow] makes the eyes bigger (listening).
  */

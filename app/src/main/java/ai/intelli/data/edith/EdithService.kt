@@ -240,7 +240,7 @@ class EdithService : Service() {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(open)
             // Talk and Send only after unlocking (Android 12+): whoever holds a locked phone must not talk to Edith. Before
-            // Android 12, Talk opens Edith' invisible screen, which Android also unlocks the phone for. Stop works locked.
+            // Android 12, Talk opens Edith's invisible screen, which Android also unlocks the phone for. Stop works locked.
             fun locked(label: String, pi: PendingIntent) =
                 NotificationCompat.Action.Builder(0, label, pi).setAuthenticationRequired(true).build()
             val talk = if (Build.VERSION.SDK_INT >= 31) action(ACTION_TALK, 1)

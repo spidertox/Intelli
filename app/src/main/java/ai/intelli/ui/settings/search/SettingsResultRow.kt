@@ -35,7 +35,7 @@ private fun highlighted(text: String, ranges: List<IntRange>, color: Color): Ann
     }
 }
 
-/** A Edith setting's value for the result's right side: "On", "Dark", "1.2". */
+/** An Edith setting's value for the result's right side: "On", "Dark", "1.2". */
 private fun shownValue(v: Any?): String? = when (v) {
     null -> null
     is Boolean -> if (v) L.common.on else L.common.off

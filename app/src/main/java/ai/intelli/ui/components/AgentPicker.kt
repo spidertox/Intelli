@@ -66,8 +66,8 @@ internal fun ColumnScope.AgentControls(
 /**
  * New chats use a compact selector by default. The optional full row shows round badges (the agent's logo, its name below, a ring
  * on the chosen one). [statusColors] adds each agent's status dot and [statusLabels] its status for TalkBack.
- * [onNewEdithChat] adds a Edith button at the end. The row appears when there are at least two agent choices
- * or a Edith button. All badges scroll together when the row exceeds the available width.
+ * [onNewEdithChat] adds an Edith button at the end. The row appears when there are at least two agent choices
+ * or an Edith button. All badges scroll together when the row exceeds the available width.
  */
 @Composable
 fun AgentPicker(

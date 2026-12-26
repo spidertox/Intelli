@@ -148,10 +148,10 @@ internal fun ChatHistoryDrawer(
     /** Antigravity runs: its hub start-up and first sync drive the list's loading states. */
     agyEnabled: Boolean = true,
     claudeActions: ClaudeDrawerActions? = null,
-    /** Edith (voice mode) is on: the agent menu includes Edith' hidden chats. */
+    /** Edith (voice mode) is on: the agent menu includes Edith's hidden chats. */
     edithEnabled: Boolean = false,
     edithConversations: List<Conversation> = emptyList(),
-    /** Starts a Edith text chat (the command center) with that agent, or Edith' own agent for null. */
+    /** Starts an Edith text chat (the command center) with that agent, or Edith's own agent for null. */
     onNewEdithChat: ((ai.intelli.domain.model.AgentKind?) -> Unit)? = null,
     enabledAgents: Set<ai.intelli.domain.model.AgentKind> = emptySet(),
     /** Teams is ready and has members or chats: adds the Teams menu choice and shows Group/Team chats in the list. */
@@ -1360,7 +1360,7 @@ class ClaudeDrawerActions(
 
 /**
  * The Edith tab's "New Edith chat" button. The chat opens like any new chat (pick the agent above the empty chat, the
- * model in the input bar); it only adds Edith' tools, guide and command strip.
+ * model in the input bar); it only adds Edith's tools, guide and command strip.
  */
 @Composable
 private fun EdithNewChatRow(

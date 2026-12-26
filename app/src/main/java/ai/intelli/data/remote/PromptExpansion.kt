@@ -26,7 +26,7 @@ object PromptExpansion {
         if ("\$ARGUMENTS" in template) template.replace("\$ARGUMENTS", args)
         else listOf(template, args).filter { it.isNotBlank() }.joinToString(" ")
 
-    /** [edith]: the message goes to a Edith chat (the EGM commands then tell Edith to run the reviewers as task chats). */
+    /** [edith]: the message goes to an Edith chat (the EGM commands then tell Edith to run the reviewers as task chats). */
     fun expand(text: String, edith: Boolean = false): String {
         if (!text.contains('/')) return text
         val existingBlocks = if (text.contains("<$TAG ")) BLOCK.findAll(text).map { it.range }.toList() else emptyList()
@@ -105,7 +105,7 @@ object PromptExpansion {
         return text.substring(0, end).replace(from, to) + text.substring(end)
     }
 
-    /** [body] goes to the model, the chat shows only [label] in its place (e.g. a one-line summary of Edith' events). */
+    /** [body] goes to the model, the chat shows only [label] in its place (e.g. a one-line summary of Edith's events). */
     fun labeled(label: String, body: String) = block(label, body.replace("</$TAG>", "</$TAG\u2060>"))
 
     /** Unwraps the model-facing body inside `<intelli-expansion>` blocks for backends that do not consume the wrapper tag. */

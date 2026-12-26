@@ -393,7 +393,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Keeps the screen on / reports busy state: any active work (across agents, teams, read-aloud, local, Edith tasks),
-     * an Antigravity voice call, an ACP chat turn, or Edith' keep-screen-on setting.
+     * an Antigravity voice call, an ACP chat turn, or Edith's keep-screen-on setting.
      */
     val isAnyGenerationOrTaskActive: StateFlow<Boolean> = combine(
         activeWork,
@@ -1075,7 +1075,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         } else typed
         val expanded = if (listed.isEmpty()) effectiveTyped
             else listOf(effectiveTyped, ai.intelli.data.files.AttachedFiles.block(listed)).filter { it.isNotBlank() }.joinToString("\n\n")
-        // a Edith chat on screen: its message carries Edith' hidden note (or goes to the voice Edith chat as a typed turn)
+        // an Edith chat on screen: its message carries Edith's hidden note (or goes to the voice Edith chat as a typed turn)
         val edithIntercepted = (if (edith.isAttached) edith.interceptScreenMessage(chatId, expanded) else expanded) ?: run {
             if (pendingHandoff != null && _pendingHandoff.value === pendingHandoff) _pendingHandoff.value = null
             return true
@@ -1088,7 +1088,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (pendingHandoff != null && _pendingHandoff.value === pendingHandoff) _pendingHandoff.value = null
                 return true
             }
-        // a normal chat (a Edith chat carries its own guide instead): the app's global context goes in front
+        // a normal chat (an Edith chat carries its own guide instead): the app's global context goes in front
         val normal = intercepted === expanded
         // ...unless the message starts with the agent's own command: then it goes after the command, or waits
         val placement = if (normal) hiddenPlacement(effectiveTyped) else HiddenPlacement.FRONT
@@ -1860,7 +1860,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     // Share the ViewModel lifetime, but also keep StateFlow's list equality
     // checks off Main when a provider republishes a large history.
     private val historyScope = viewModelScope + Dispatchers.Default
-    /** Every conversation of the enabled agents, Edith' own chats included. */
+    /** Every conversation of the enabled agents, Edith's own chats included. */
     val allConversations: StateFlow<List<Conversation>> = combine(
         _conversations,
         claudeBackend.conversations,
@@ -1897,7 +1897,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Sidebar list: every agent's conversations together, newest first. Edith' chats are listed under Edith; they also
+     * Sidebar list: every agent's conversations together, newest first. Edith's chats are listed under Edith; they also
      * show here when the user chose so (Settings → Edith: none, their own Edith text chats, or all Edith chats).
      */
     val conversations: StateFlow<List<Conversation>> = combine(

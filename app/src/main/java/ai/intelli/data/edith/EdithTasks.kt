@@ -71,7 +71,7 @@ object EdithTasks {
         val reported: Boolean = true,
         /** An existing chat the user named, not one Edith started. */
         val adopted: Boolean = false,
-        /** The Edith manager that started it and gets its news: [EdithManagers.VOICE] or a Edith text chat's id. */
+        /** The Edith manager that started it and gets its news: [EdithManagers.VOICE] or an Edith text chat's id. */
         val owner: String = EdithManagers.VOICE,
         /** The manager's team that works on it (empty: none). */
         val team: String = ""
@@ -181,7 +181,7 @@ object EdithTasks {
     ): Task {
         val text = goal.trim()
         require(text.isNotEmpty()) { "The task needs a goal." }
-        // the task chat gets Edith' brief and the app's global context (with the user's entries allowed for Edith)
+        // the task chat gets Edith's brief and the app's global context (with the user's entries allowed for Edith)
         val hiddenNote = listOfNotNull(brief?.takeIf { it.isNotBlank() }, ai.intelli.data.context.GlobalContext.taskBody()).joinToString("\n\n")
         val prompt = (if (hiddenNote.isNotBlank()) PromptExpansion.hidden(hiddenNote) else "") + PromptExpansion.expand(text)
         val id = when (agent) {

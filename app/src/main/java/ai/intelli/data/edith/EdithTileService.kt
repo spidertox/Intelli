@@ -39,7 +39,7 @@ class EdithTileService : TileService() {
             return
         }
         if (EdithController.isAttached && EdithPreferences.enabled.value && EdithPreferences.voiceAssistant.value) {
-            // Intelli is running: an invisible screen starts Edith' microphone and closes, the app stays in the back
+            // Intelli is running: an invisible screen starts Edith's microphone and closes, the app stays in the back
             val talk = Intent(this, EdithTalkActivity::class.java).setAction(EdithLauncher.ACTION_TALK).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (isLocked) unlockAndRun { open(talk, 76) } else open(talk, 76)
             return

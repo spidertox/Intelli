@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
  * - Intelli in the background or the screen off: a notification, one per chat, updated in place and removed once it
  *   is answered anywhere (in the app, on the computer, from the notification).
  * Approvals get Approve / Deny and simple questions their options right in the notification (on Android 12+ they ask
- * to unlock first); finished chats get Reply. Edith' own chats and tasks are left to Edith.
+ * to unlock first); finished chats get Reply. Edith's own chats and tasks are left to Edith.
  *
  * Runs on [AttentionHub]'s thread and only when the feed changes.
  */

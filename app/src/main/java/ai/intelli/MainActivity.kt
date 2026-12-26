@@ -1165,7 +1165,7 @@ class MainActivity : ComponentActivity() {
                                 // Edith: voice orb (only when Edith is turned on in Settings)
                                 ai.intelli.ui.edith.EdithOverlay()
 
-                                // questions only the user may answer (Edith' looser approval modes, the AI reply language…)
+                                // questions only the user may answer (Edith's looser approval modes, the AI reply language…)
                                 ai.intelli.ui.components.UserConfirmHost()
                                 // "Add to home screen" anywhere: the icon dialog first (Settings, chats, browser, mini apps)
                                 ai.intelli.ui.homescreen.ShortcutIconHost(fallback = true)

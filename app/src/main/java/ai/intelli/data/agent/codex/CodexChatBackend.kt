@@ -149,7 +149,7 @@ class CodexChatBackend(
     val prefs: CodexSettings,
     val client: CodexBridgeClient,
     private val host: CodexBackendHost = CodexBackendHost.Default,
-    /** Model and effort picked in this backend become the defaults for new chats (false for Edith' own chats). */
+    /** Model and effort picked in this backend become the defaults for new chats (false for Edith's own chats). */
     private val rememberChoices: Boolean = true,
     /** Codex's questions are answered empty at once (a chat nobody looks at: Edith asks through edith_ask instead). */
     private val skipQuestions: Boolean = false,

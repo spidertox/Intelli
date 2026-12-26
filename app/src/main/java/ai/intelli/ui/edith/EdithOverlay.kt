@@ -114,7 +114,7 @@ private fun defaultLabel(p: Phase, quiet: Boolean) = when (p) {
 }
 
 /**
- * Edith' face. While idle it is a small arc-reactor orb resting on a screen edge (drag it anywhere: it snaps to the
+ * Edith's face. While idle it is a small arc-reactor orb resting on a screen edge (drag it anywhere: it snaps to the
  * nearest edge; tap to talk, long-press for the Edith panel). While Edith works a slim status pill shows the current
  * step; only while it listens or speaks does the full card open, with flowing waves, the live transcript, the
  * send countdown and the buttons. In full-screen style listening and speaking take the whole screen.
@@ -140,7 +140,7 @@ fun EdithOverlay() {
     val orbSize by EdithPreferences.orbSize.state.collectAsState()
     val autoNow by EdithController.autoSendNow.collectAsState()
     val quiet by EdithPreferences.quietMode.state.collectAsState()
-    // "chat only": no floating button; it shows up only to carry a notice (a Edith chat waits for an approval…)
+    // "chat only": no floating button; it shows up only to carry a notice (an Edith chat waits for an approval…)
     val voiceOn by EdithPreferences.voiceAssistant.state.collectAsState()
 
     var level by remember { mutableFloatStateOf(0f) }
@@ -166,7 +166,7 @@ fun EdithOverlay() {
         when {
             action == "mic" -> micLauncher.launch(Manifest.permission.RECORD_AUDIO)
             action == "agent" -> EdithController.requestSettings("EDITH_AGENT")
-            // a Edith chat waits for the user: open it
+            // an Edith chat waits for the user: open it
             action.startsWith("chat:") -> {
                 EdithController.panelOpen.value = false
                 EdithController.vm.selectConversation(action.removePrefix("chat:"))
@@ -723,7 +723,7 @@ fun SiriWaves(phase: Phase, level: Float, modifier: Modifier = Modifier) {
 }
 
 /**
- * The idle orb: Edith' robot face on a small glass disc (still: nothing animates while idle). Running tasks show as violet
+ * The idle orb: Edith's robot face on a small glass disc (still: nothing animates while idle). Running tasks show as violet
  * arcs around it, something that needs the user as an amber dot.
  */
 @Composable
@@ -767,8 +767,8 @@ internal fun TaskBadge(orb: Dp, count: Int, attention: Boolean) {
 }
 
 /**
- * The active orb: halo rings that follow the level around Edith' face. Listening: the eyes widen with your voice;
- * speaking: the mouth moves with Edith' voice; thinking: the eyes glance around and an arc spins.
+ * The active orb: halo rings that follow the level around Edith's face. Listening: the eyes widen with your voice;
+ * speaking: the mouth moves with Edith's voice; thinking: the eyes glance around and an arc spins.
  */
 @Composable
 fun EdithOrb(phase: Phase, level: Float, size: Dp) {

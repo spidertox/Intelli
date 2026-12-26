@@ -17,7 +17,7 @@ sealed class ChatFeedItem(override val key: String, override val contentType: St
     data class Summary(val message: ChatMessage) : ChatFeedItem("summary_${message.id}", "SUMMARY")
     @Immutable
     data class User(val message: ChatMessage) : ChatFeedItem("user_${message.id}", "USER")
-    /** News Edith' teams sent to a Edith chat (shown as a card, not as the user's words). */
+    /** News Edith's teams sent to an Edith chat (shown as a card, not as the user's words). */
     @Immutable
     data class EdithEvent(val message: ChatMessage) : ChatFeedItem("edith_event_${message.id}", "EDITH_EVENT")
     @Immutable

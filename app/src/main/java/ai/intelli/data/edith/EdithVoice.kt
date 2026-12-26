@@ -28,7 +28,7 @@ import kotlin.math.sin
 import ai.intelli.i18n.L
 
 /**
- * Edith' voice: queues what is to be said and plays it with the device's text-to-speech or an online voice
+ * Edith's voice: queues what is to be said and plays it with the device's text-to-speech or an online voice
  * from the Edith profile. A failing online voice falls back to the configured device voice.
  */
 object EdithVoice {

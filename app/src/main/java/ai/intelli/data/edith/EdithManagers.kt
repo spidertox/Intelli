@@ -64,7 +64,7 @@ object EdithManagers {
         val lastSentAt: Long = 0L
     ) {
         val isVoice: Boolean get() = key == VOICE
-        /** Replies are read out loud: the chat's Voice switch, and only while Edith' voice side is on (not "chat only"). */
+        /** Replies are read out loud: the chat's Voice switch, and only while Edith's voice side is on (not "chat only"). */
         val voiceOn: Boolean get() = speak && EdithPreferences.voiceAssistant.value
     }
 
@@ -164,7 +164,7 @@ object EdithManagers {
         return Caller(recent, false)
     }
 
-    /** A Edith chat's name for messages ("the voice chat", or its title). */
+    /** An Edith chat's name for messages ("the voice chat", or its title). */
     fun nameOf(key: String): String = if (key == VOICE) "the voice Edith chat" else
         runCatching { EdithController.vm.allConversations.value.find { it.id == key }?.title }.getOrNull()?.takeIf { it.isNotBlank() }?.let { "the Edith chat \"${it.take(40)}\"" }
             ?: "another Edith chat"
@@ -180,7 +180,7 @@ object EdithManagers {
         save()
     }
 
-    /** Makes [chatId] a Edith text chat (it is listed under Edith and gets the command-center guide). */
+    /** Makes [chatId] an Edith text chat (it is listed under Edith and gets the command-center guide). */
     @Synchronized
     fun registerTextChat(chatId: String, agent: AgentKind, speak: Boolean = EdithPreferences.managerSpeakDefault.value) {
         if (chatId.isBlank() || chatId == VOICE) return

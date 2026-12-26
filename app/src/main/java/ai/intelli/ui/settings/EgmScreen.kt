@@ -50,7 +50,7 @@ import ai.intelli.ui.settings.search.SearchableSetting
 
 /**
  * Settings → Agents → EGM: installs Google's Elephant-Goldfish Model ([EgmManager]) and sets how its slash commands
- * run: which reviewers, how many at once, re-reviews, where the documents go, who the Elephant is in a Edith chat,
+ * run: which reviewers, how many at once, re-reviews, where the documents go, who the Elephant is in an Edith chat,
  * and the instructions each command sends.
  */
 @OptIn(ExperimentalLayoutApi::class)
