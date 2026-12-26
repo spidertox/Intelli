@@ -188,7 +188,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ==================== 6. Interactive Hero Live Workspace Stage ==================== */
   const STAGE_VIEWS = {
     workspace: {
-      img: 'readme/hero.webp',
+      img: 'readme/screens/workspace-preview.svg',
       alt: 'Intelli AI workspace showing code editor, browser preview, Claude Code chat, fastfetch terminal, and model picker',
       note: 'Five surfaces inside one standalone workspace'
     },
@@ -198,7 +198,7 @@ document.addEventListener('DOMContentLoaded', () => {
       note: 'Structured tool approval & streaming reasoning blocks'
     },
     terminal: {
-      img: 'readme/screens/terminal_fastfetch.webp',
+      img: 'readme/screens/terminal-fastfetch-intelli.svg',
       alt: 'Native-speed Linux terminal running fastfetch inside Intelli AI',
       note: 'Native Termux & Ubuntu bash without proot overhead'
     },
