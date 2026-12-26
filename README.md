@@ -57,7 +57,7 @@ Intelli turns an Android phone into a real AI coding workspace — Antigravity, 
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/readme/banners/4-agents.jpg" alt="Intelli AI with four coding agents: Antigravity, Claude Code, OpenCode and Codex" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/4-agents.svg" alt="Intelli AI with four coding agents: Claude Code, OpenCode, Codex and ACP Agents" width="100%"></td>
     <td width="50%" align="center"><img src="docs/readme/banners/live-reasoning.jpg" alt="Live reasoning and to-dos while the agent works" width="100%"></td>
   </tr>
   <tr>
