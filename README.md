@@ -1,12 +1,14 @@
 <div align="center">
 
-<img src="docs/readme/icon.png" alt="Intelli AI app icon" width="112">
+<img src="docs/readme/hero-poster.svg" alt="Intelli AI by SpiderTox Labs — Code anywhere. Even on a phone." width="100%">
 
 # Intelli AI
 
-*A gem that defies gravity. A full coding environment, light enough to carry in your pocket.*
+### *Code anywhere. Even on a phone.*
 
-**An AI coding workspace for Android: Antigravity, Claude Code, OpenCode and Codex agents, a real Linux terminal, a code editor and a browser the agent can control, all in one app.**
+**Your laptop stayed home. Your agents didn't.**
+
+Intelli turns an Android phone into a real AI coding workspace — Antigravity, Claude Code, OpenCode and Codex agents, a Linux terminal, a code editor and a browser the agent can drive. No cloud IDE. No borrowed computer. Just the machine already in your pocket, finally pulling its weight.
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![Go](https://img.shields.io/badge/Bridge-Go-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
@@ -17,17 +19,23 @@
 [![Discord](https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/TvtxRqtPv)
 [![Telegram](https://img.shields.io/badge/Telegram-Announcements-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/spidertoxlabs)
 
-[Download](https://github.com/spidertox/Intelli/releases) · [Website](https://spidertox.github.io/Intelli/) · [Watch Promo](https://spidertox.github.io/Intelli/promo.html) · [Dev.to Story](https://dev.to/spidertox/how-i-built-a-mobile-workspace-to-run-claude-code-and-ai-agents-on-android-4p14) · [Docs & guides](https://spidertox.github.io/Intelli/) · [VS Code extension](https://github.com/spidertox/Intelli-vscode-extension) · [Plugin SDK](extension_docs/README.md) · [User Guide](user_docs/README.md)
+[⬇ Download](https://github.com/spidertox/Intelli/releases) · [🌐 Website](https://spidertox.github.io/Intelli/) · [▶ Watch Promo](https://spidertox.github.io/Intelli/promo.html) · [📖 Dev.to Story](https://dev.to/spidertox/how-i-built-a-mobile-workspace-to-run-claude-code-and-ai-agents-on-android-4p14) · [VS Code extension](https://github.com/spidertox/Intelli-vscode-extension) · [Plugin SDK](extension_docs/README.md) · [User Guide](user_docs/README.md)
 
-<br>
+</div>
+
+> **We don't chase the future. We spin it.** — SpiderTox Labs
+>
+> Most "mobile coding" means a text editor and a prayer. Intelli is the opposite bet: real agents, a real Linux environment, real builds — on the phone you already own. Built in India, used wherever a laptop isn't.
+
+| 🧠 Agents | 🐧 Linux | ✏️ Editor | 🌐 Browser |
+|---|---|---|---|
+| Antigravity · Claude Code · OpenCode · Codex · ACP | Terminal, `pkg`, Python, Node, Go, Git | Multi-tab, syntax highlighting | Built-in, agent-controllable via MCP |
+
+**60-second start:** [Download the APK](https://github.com/spidertox/Intelli/releases) → install → pick an agent → describe the app. Intelli writes, runs and fixes it with you watching every diff.
 
 **Get help on [Discord](https://discord.gg/TvtxRqtPv), hear about new releases first on [Telegram](https://t.me/spidertoxlabs), or explore more tools from [SpiderTox Labs](https://spidertox-labs.pages.dev/).**
 
-<br>
-
-<img src="docs/readme/hero.webp" alt="Intelli on a phone: code editor, live browser preview, Claude Code chat, Linux terminal and model picker" width="100%">
-
-</div>
+---
 
 > [!IMPORTANT]
 > ### Intelli has a new home: `ai.intelli`
@@ -45,7 +53,7 @@
 
 ---
 
-## Screenshots
+## 📸 Inside the pocket lab
 
 <table>
   <tr>
@@ -68,7 +76,7 @@
 
 ---
 
-## What it is
+## 🕸️ What is Intelli?
 
 Intelli runs four coding agents on your phone:
 
@@ -85,7 +93,7 @@ The app reads each agent's structured output, not its terminal text. That is how
 
 ---
 
-## Features
+## ⚡ The arsenal
 
 ### Bring your own models: third-party providers
 You are not tied to one company's models. Two of the agents can use other providers with your own keys, and their models show in the same model picker as everything else.
@@ -323,7 +331,7 @@ Then open Termux:X11. Don't install `termux-x11-nightly` from x11-repo: it only 
 
 ---
 
-## How it works
+## 🧬 Under the web
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -449,7 +457,7 @@ intelli/
 
 ---
 
-## Related projects
+## 🕷️ The SpiderTox family
 
 Intelli comes in parts that link to each other:
 
@@ -471,7 +479,7 @@ Intelli not the right fit? These apps do similar things and might suit you bette
 - [**Mobile Harness**](https://github.com/techjarves/Mobile-Harness): Claude Code, DeepSeek and Antigravity agents in an Ubuntu (PRoot) workspace, with a terminal, editor and web preview.
 - [**AndroidHarness**](https://github.com/Sanuu7/AndroidHarness): a native app with its own coding agent and chat, free built-in models, offline models and Shizuku shell access.
 
-## Contributing
+## 🤝 Spin with us
 
 Issues, ideas and pull requests are welcome. **Translations** go to [Intelli Languages](https://github.com/spidertox/Intelli-languages): its README shows how to add or update a language, with or without git. For help or bug reports, open a thread in [GitHub Issues](https://github.com/spidertox/Intelli/issues).
 
@@ -490,6 +498,16 @@ Intelli is an independent project. It is not affiliated with, endorsed by or spo
 Intelli does not include these tools. You install each one from its official source and sign in with that tool's own login, and the app gives you an interface on top of it. Your use of each tool and account is covered by that provider's own terms, the same as when you use the tool from a terminal.
 
 Intelli is free software, provided as is, without warranty, as described in the [license](LICENSE).
+
+---
+
+<div align="center">
+
+**Intelli AI** — spun by [SpiderTox Labs](https://spidertox-labs.pages.dev/) 🕸️
+
+*Code anywhere. Even on a phone.*
+
+</div>
 
 ## License
 
