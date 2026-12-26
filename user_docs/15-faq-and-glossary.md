@@ -45,7 +45,7 @@ Here is what all the technical terms in the app mean in plain, everyday language
 - **Git Commit**: A permanent snapshot of your project's code at a specific point in time, allowing you to track changes or undo mistakes.
 - **Diff**: A color-coded view comparing two versions of a file (red for deleted code, green for added code).
 - **Slash Command (`/`)**: A short shortcut (like `/plan` or `/goal`) typed into the chat box that expands into a full set of instructions for the AI.
-- **Jarvis**: The hands-free voice assistant inside Intelli that lets you speak prompts, monitor tasks, and approve actions.
+- **Edith**: The hands-free voice assistant inside Intelli that lets you speak prompts, monitor tasks, and approve actions.
 
 *(Note on Worktrees: Git worktree management is handled through standard branching inside the IDE rather than a separate mobile worktree manager to maintain a clean, simple project structure).*
 

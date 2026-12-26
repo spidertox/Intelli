@@ -215,7 +215,7 @@ fields; `{{variables}}` stay); saving an item that still holds those placeholder
 
 ## Instructions sent with the MCP (draft)
 
-A short text in the MCP `instructions` field, like `JarvisMcp.INSTRUCTIONS`:
+A short text in the MCP `instructions` field, like `EdithMcp.INSTRUCTIONS`:
 
 - Start with `net_status`. To explore an app: `net_capture start` → `android_launch_app` → use the app
   (`android_tap`, …) → `net_summarize` → `net_get` on the interesting flows, `outline` first.

@@ -10,7 +10,7 @@ import java.util.Calendar
 internal sealed interface HistorySource {
     data object All : HistorySource
     data class Agent(val kind: AgentKind) : HistorySource
-    data object Jarvis : HistorySource
+    data object Edith : HistorySource
     data object Teams : HistorySource
 }
 

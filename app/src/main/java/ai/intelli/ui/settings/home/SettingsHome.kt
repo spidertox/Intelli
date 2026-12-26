@@ -35,7 +35,7 @@ internal fun SettingsHome(access: SettingsAvailability, open: (SettingsSection) 
     )
     val ai = listOf(
         row(AGENTS, icons.Agents, blue),
-        row(JARVIS, icons.Voice, violet),
+        row(EDITH, icons.Voice, violet),
         row(TEAMS, icons.Teams, green)
     )
     val workspace = listOf(
@@ -67,7 +67,7 @@ internal val SettingsSection.homeSummary: String
         SettingsSection.APPEARANCE -> L.settings.home.appearanceHint
         SettingsSection.AGENTS -> L.settings.home.agentsHint
         SettingsSection.LANGUAGE -> L.settings.home.languageHint
-        SettingsSection.JARVIS -> L.settings.home.jarvisHint
+        SettingsSection.EDITH -> L.settings.home.edithHint
         SettingsSection.TEAMS -> L.settings.home.teamsHint
         SettingsSection.TERMINAL -> L.settings.home.terminalHint
         SettingsSection.DEVELOPER -> L.settings.home.developerHint

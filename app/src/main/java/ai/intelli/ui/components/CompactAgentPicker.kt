@@ -2,8 +2,8 @@ package ai.intelli.ui.components
 
 import ai.intelli.domain.model.AgentKind
 import ai.intelli.i18n.L
-import ai.intelli.ui.jarvis.Cyan
-import ai.intelli.ui.jarvis.JarvisBotIcon
+import ai.intelli.ui.edith.Cyan
+import ai.intelli.ui.edith.EdithBotIcon
 import ai.intelli.ui.teams.TeamsAccent
 import ai.intelli.ui.teams.TeamsEmblemIcon
 import androidx.compose.foundation.background
@@ -56,7 +56,7 @@ internal fun CompactAgentPicker(
     statusLabels: Map<AgentKind, String>,
     teamsSelected: Boolean,
     onSelect: (AgentKind) -> Unit,
-    onNewJarvisChat: (() -> Unit)?,
+    onNewEdithChat: (() -> Unit)?,
     onOpenTeams: (() -> Unit)?,
     modifier: Modifier
 ) {
@@ -68,8 +68,8 @@ internal fun CompactAgentPicker(
                 statusLabels[agent], statusColors[agent]
             ) { onSelect(agent) })
         }
-        if (onNewJarvisChat != null) {
-            add(AgentChoice("jarvis", L.common.jarvis, false, { JarvisBotIcon(it.dp, Cyan) }, pick = onNewJarvisChat))
+        if (onNewEdithChat != null) {
+            add(AgentChoice("edith", L.common.edith, false, { EdithBotIcon(it.dp, Cyan) }, pick = onNewEdithChat))
         }
         if (onOpenTeams != null) {
             add(AgentChoice("teams", L.common.teams, teamsSelected, { TeamsEmblemIcon(it.dp, TeamsAccent) }, pick = onOpenTeams))

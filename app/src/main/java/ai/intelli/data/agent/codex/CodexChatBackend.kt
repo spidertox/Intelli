@@ -149,9 +149,9 @@ class CodexChatBackend(
     val prefs: CodexSettings,
     val client: CodexBridgeClient,
     private val host: CodexBackendHost = CodexBackendHost.Default,
-    /** Model and effort picked in this backend become the defaults for new chats (false for Jarvis' own chats). */
+    /** Model and effort picked in this backend become the defaults for new chats (false for Edith' own chats). */
     private val rememberChoices: Boolean = true,
-    /** Codex's questions are answered empty at once (a chat nobody looks at: Jarvis asks through jarvis_ask instead). */
+    /** Codex's questions are answered empty at once (a chat nobody looks at: Edith asks through edith_ask instead). */
     private val skipQuestions: Boolean = false,
     /** Big tool outputs of a loaded history come as previews, read whole when their card is opened (the chat screen's chats only). */
     private val toolPreviews: Boolean = false,
@@ -1897,7 +1897,7 @@ class CodexChatBackend(
     }
 
     /**
-     * Starts a new chat and creates its thread right away (Jarvis and its tasks need the real id before the first
+     * Starts a new chat and creates its thread right away (Edith and its tasks need the real id before the first
      * message). [projectPath] null = the active project.
      */
     suspend fun createChatNow(projectPath: String? = null, modelId: String? = null): String {

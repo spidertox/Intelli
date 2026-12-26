@@ -1,6 +1,6 @@
 # 8.8–8.9 · Agents, accounts and extensions
 
-[Phase 8](../08-settings.md) · [Previous · Connections & Terminal](runtime.md) · [Next · Jarvis & Teams](assistants.md)
+[Phase 8](../08-settings.md) · [Previous · Connections & Terminal](runtime.md) · [Next · Edith & Teams](assistants.md)
 
 ## 8.8 · Agents & shared context (`AGENTS`)
 

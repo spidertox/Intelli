@@ -4,9 +4,9 @@ import ai.intelli.R
 import ai.intelli.data.homescreen.HomeIcons
 import ai.intelli.data.homescreen.ShortcutIconPicker
 import ai.intelli.data.homescreen.ShortcutIcons
-import ai.intelli.data.jarvis.JarvisAvatar
+import ai.intelli.data.edith.EdithAvatar
 import ai.intelli.i18n.L
-import ai.intelli.ui.jarvis.AvatarCropDialog
+import ai.intelli.ui.edith.AvatarCropDialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.widget.Toast
@@ -131,7 +131,7 @@ fun ShortcutIconDialog(request: ShortcutIconPicker.Request, onDone: () -> Unit) 
     val picker = rememberFilePickerLauncher(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberFilePickerLauncher
         scope.launch {
-            val bmp = JarvisAvatar.decodeSource(context, uri)
+            val bmp = EdithAvatar.decodeSource(context, uri)
             if (bmp == null) Toast.makeText(context, L.homescreen.shortcutIcon.couldntReadThatPicture, Toast.LENGTH_SHORT).show()
             else cropSource = bmp
         }

@@ -2,7 +2,7 @@ package ai.intelli.ui.chat
 
 import ai.intelli.data.attention.AttentionHub
 import ai.intelli.data.audio.ChatReadAloud
-import ai.intelli.data.jarvis.JarvisTasks
+import ai.intelli.data.edith.EdithTasks
 import ai.intelli.data.teams.TeamCore
 import ai.intelli.data.teams.safety.TeamNeeds
 import ai.intelli.domain.model.AgentKind
@@ -48,7 +48,7 @@ internal data class ActiveWork(
         if (members.isNotEmpty()) add(L.settings.power.teamWorking(members.size))
         if (reading != null) add(L.components.readAloud.readAloud)
         if (local) add(L.settings.power.local)
-        if (tasks.isNotEmpty()) add(t.aJarvisTaskIsRunning)
+        if (tasks.isNotEmpty()) add(t.aEdithTaskIsRunning)
     }
 }
 
@@ -101,8 +101,8 @@ internal fun ChatViewModel.observeActiveWork(): Flow<ActiveWork> {
     val reading = ChatReadAloud.state.map {
         if (!it.isPaused && !it.isFinished && (it.isPlaying || it.isLoading)) it.targetId else null
     }.distinctUntilChanged()
-    val tasks = JarvisTasks.tasks.map { list ->
-        list.filter { it.state == JarvisTasks.State.RUNNING || it.state == JarvisTasks.State.STARTING }
+    val tasks = EdithTasks.tasks.map { list ->
+        list.filter { it.state == EdithTasks.State.RUNNING || it.state == EdithTasks.State.STARTING }
             .map { it.id }.toSet()
     }.distinctUntilChanged()
     return combine(chats, members, reading, localBackend.engineBusy, tasks) { (agents, titles), team, speech, local, jobs ->

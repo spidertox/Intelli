@@ -35,7 +35,7 @@ Intelli feature-owned screens linked from Settings:
 - [AgentUpdateSettings.kt](../../../app/src/main/java/ai/intelli/ui/settings/AgentUpdateSettings.kt) (Agent auto-updates)
 - [GitLabScreen.kt](../../../app/src/main/java/ai/intelli/ui/settings/GitLabScreen.kt) (`GITLAB_ACCOUNT`, `GITLAB_IDENTITY`, `GITLAB_REPOS`)
 - [ConnectPcScreen.kt](../../../app/src/main/java/ai/intelli/ui/pc/ConnectPcScreen.kt) (`CONNECT_PC`)
-- [JarvisSettingsScreen.kt](../../../app/src/main/java/ai/intelli/ui/jarvis/JarvisSettingsScreen.kt) (`JARVIS*`)
+- [EdithSettingsScreen.kt](../../../app/src/main/java/ai/intelli/ui/edith/EdithSettingsScreen.kt) (`EDITH*`)
 - [TeamsSettings.kt](../../../app/src/main/java/ai/intelli/ui/teams/TeamsSettings.kt) (`TEAMS*`)
 
 ## Ownership & data flow
@@ -49,7 +49,7 @@ Intelli feature-owned screens linked from Settings:
 | Rows & screens | Rendering, accessibility, local interaction state, search tags | File I/O, account probes, service launches during composition |
 | Existing stores/managers | Authoritative prefs, agent jobs, permissions, terminal sessions | Navigation stack or UI layout |
 
-Keep `ai.intelli.ui.settings.SettingsSection` at its exact package — the search index generator imports it directly. Never break existing enum names, Jarvis keys, or storage keys.
+Keep `ai.intelli.ui.settings.SettingsSection` at its exact package — the search index generator imports it directly. Never break existing enum names, Edith keys, or storage keys.
 
 ## Settings localization
 

@@ -21,7 +21,7 @@ Core files: [ChatHistoryDrawer.kt](../../app/src/main/java/ai/intelli/ui/drawer/
 | --- | --- |
 | Header | Safe top inset, `56 dp` row, `16 dp` side padding, Intelli label at start, `New chat` outlined icon in solid `40 dp` circle (`48 dp` target) at end |
 | Shortcuts | `12 dp` side margin, `16 dp` corners, `48 dp` rows, `22 dp` icons, `13 dp` icon-to-label gap |
-| Filters | Text dropdowns: **All chats** (agents, Jarvis, Teams, grouping, archive) and **All projects** (workspace folder). Scroll with sessions. |
+| Filters | Text dropdowns: **All chats** (agents, Edith, Teams, grouping, archive) and **All projects** (workspace folder). Scroll with sessions. |
 | Sessions | Pinned first, then date sections or collapsible workspace groups; nested subagents preserved |
 | Bottom dock | Solid `44 dp` search capsule + compact action buttons (Settings, overflow incl. Exit App) above safe bottom inset |
 

@@ -89,9 +89,9 @@ internal class VoiceProfiles(private val prefs: SharedPreferences, private val o
     }
 
     init {
-        // Old Jarvis used one shared key. Bind it only to the service selected during migration.
+        // Old Edith used one shared key. Bind it only to the service selected during migration.
         // Encryption is deferred until first use so startup never waits on Android Keystore.
-        if (owner == "jarvis" && !prefs.contains("speech_migrated")) {
+        if (owner == "edith" && !prefs.contains("speech_migrated")) {
             val provider = selected.value.provider
             val legacy = VoiceProfile(provider,
                 voice = prefs.getString("tts_voice", null).orEmpty(),

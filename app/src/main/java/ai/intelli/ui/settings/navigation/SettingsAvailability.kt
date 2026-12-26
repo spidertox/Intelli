@@ -11,7 +11,7 @@ internal data class SettingsAvailability(
     val developer: Boolean,
     val remote: Boolean,
     val localInstalled: Boolean?,
-    val jarvisEnabled: Boolean,
+    val edithEnabled: Boolean,
     val voiceAssistant: Boolean,
     val pcActive: Boolean = false,
 ) {
@@ -35,21 +35,21 @@ internal data class SettingsAvailability(
         SettingsSection.SERVER_ADDRESSES, SettingsSection.SERVER_SSH, SettingsSection.SERVER_CONTROL, SettingsSection.SERVER_FORWARDS, SettingsSection.SERVER_SECURITY, SettingsSection.SERVER_PATHS -> !pcActive
         SettingsSection.BACKUPS -> !remote && !pcActive && localInstalled == true
         SettingsSection.APP_RESET -> !remote && !pcActive
-        SettingsSection.JARVIS_SETUP -> jarvisEnabled
-        SettingsSection.JARVIS_WAKE, SettingsSection.JARVIS_LISTEN, SettingsSection.JARVIS_VOICE,
-        SettingsSection.JARVIS_SEND, SettingsSection.JARVIS_FOLLOW_UP, SettingsSection.JARVIS_INTERRUPTIONS, SettingsSection.JARVIS_RECOGNITION,
-        SettingsSection.JARVIS_SHORTCUTS, SettingsSection.JARVIS_ENGINE, SettingsSection.JARVIS_DELIVERY -> voiceAssistant
+        SettingsSection.EDITH_SETUP -> edithEnabled
+        SettingsSection.EDITH_WAKE, SettingsSection.EDITH_LISTEN, SettingsSection.EDITH_VOICE,
+        SettingsSection.EDITH_SEND, SettingsSection.EDITH_FOLLOW_UP, SettingsSection.EDITH_INTERRUPTIONS, SettingsSection.EDITH_RECOGNITION,
+        SettingsSection.EDITH_SHORTCUTS, SettingsSection.EDITH_ENGINE, SettingsSection.EDITH_DELIVERY -> voiceAssistant
         SettingsSection.UTILITIES, SettingsSection.TERMUX_ONLY -> false
         else -> true
     }
 }
 
-/** Jarvis lists only destinations that have a complete, public, section-only
+/** Edith lists only destinations that have a complete, public, section-only
  * address. Typed agent pages are still available to the existing launch adapters. */
-internal fun jarvisSettingsPages(includeDefaults: Boolean = false): List<SettingsSection> {
-    val controller = ai.intelli.data.jarvis.JarvisController
+internal fun edithSettingsPages(includeDefaults: Boolean = false): List<SettingsSection> {
+    val controller = ai.intelli.data.edith.EdithController
     if (!controller.isAttached) return emptyList()
-    val prefs = ai.intelli.data.jarvis.JarvisPreferences
+    val prefs = ai.intelli.data.edith.EdithPreferences
     val remote = ai.intelli.data.preferences.AuthPreferences.currentRemoteMode
     val access = SettingsAvailability(
         controller.vm.enabledAgents.value, ai.intelli.data.debug.DeveloperOptions.enabled,

@@ -122,15 +122,15 @@ Antigravity uses your Google account and Codex your ChatGPT account.
 - Markdown, syntax-highlighted code, Mermaid diagrams and an artifacts drawer.
 - A floating chat bubble you can use over other apps.
 
-### Jarvis voice assistant
-Use the whole app hands-free by voice, on top of Antigravity, Claude Code, OpenCode or Codex. Full guide: **[docs/jarvis.md](docs/jarvis.md)**.
+### Edith voice assistant
+Use the whole app hands-free by voice, on top of Antigravity, Claude Code, OpenCode or Codex. Full guide: **[docs/edith.md](docs/edith.md)**.
 - Open projects and files, switch screens, models and settings (theme too), search code, read chats, check your usage, set timers, and ask how the app works.
-- **Tasks:** hand over big jobs ("fix the failing tests and tell me when it's done"). Each runs in its own chat; Jarvis tells you when it finishes, fails, gets stuck, needs an approval or asks a question, and you can redirect or stop it by voice.
+- **Tasks:** hand over big jobs ("fix the failing tests and tell me when it's done"). Each runs in its own chat; Edith tells you when it finishes, fails, gets stuck, needs an approval or asks a question, and you can redirect or stop it by voice.
 - Approvals read out loud and answered by voice, with policies from "ask me each time" to "auto except risky".
 - Wake it with the floating orb, a Quick Settings tile, the notification, a headset button, or a wake phrase (hands-free mode, works with the screen off).
 - Send with your own phrases ("send it", "bhej do"), cancel with others ("scratch that"), or auto-send on a pause; it ignores what you say to other people.
 - Listens again when it expects an answer, quiet mode, male / female / neutral persona, notes about you, device or online voices.
-- Turn it on in **Settings → Jarvis**; it is off by default.
+- Turn it on in **Settings → Edith**; it is off by default.
 
 ### Claude Code
 - Install and update the official `claude` CLI from **Settings → Claude Code**.
@@ -172,7 +172,7 @@ Each one is a one-tap preset in **Settings → MCP Servers**, for every agent.
 | **Notes & To-dos** | List, read, create, edit and delete your notes and to-do items. |
 | **Custom Plugin** | Use the tools of any installed Intelli plugin. |
 | **Plugin Developer** | Create, install, test and debug Intelli plugins from the chat. |
-| **Jarvis** | Control the app for the Jarvis voice mode: speak and ask, run and watch tasks, chats, models, settings, approvals, the IDE and more ([docs/jarvis.md](docs/jarvis.md)). |
+| **Edith** | Control the app for the Edith voice mode: speak and ask, run and watch tasks, chats, models, settings, approvals, the IDE and more ([docs/edith.md](docs/edith.md)). |
 | **Theme** | List, switch, create, edit, import and export the app's color themes. |
 | **Stitch** | Google Stitch UI design, with your own API key. |
 | **REA** | Reverse engineering: analyze APKs, Flutter, React Native and native code. Set it up first in **Settings → REA** (see [Reverse engineering](#reverse-engineering-rea)). |
@@ -336,7 +336,7 @@ Then open Termux:X11. Don't install `termux-x11-nightly` from x11-repo: it only 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
 │                           Intelli Android app                            │
-│         Compose UI · terminal · editor · browser · MCPs · Jarvis         │
+│         Compose UI · terminal · editor · browser · MCPs · Edith         │
 └───────────────────────┬─────────────────────────────────┬────────────────┘
                         │ HTTP / WebSocket                │ HTTP / WS
                         │ localhost:1234                  │ localhost:1235

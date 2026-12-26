@@ -391,7 +391,7 @@ object TeamCore {
 
     // ------------------------------------------------------------------ DMs
 
-    /** Sends [text] to [memberId] in its DM (a new topic when [newTopic]) and waits for its answer (tests, Jarvis later). */
+    /** Sends [text] to [memberId] in its DM (a new topic when [newTopic]) and waits for its answer (tests, Edith later). */
     suspend fun dm(memberId: String, text: String, newTopic: Boolean = false, allowGlobal: Boolean = false, listed: Boolean = false): TeamTurns.TurnReply {
         check(attached) { "Teams is not ready yet" }
         val m = member(memberId) ?: error("No member $memberId")

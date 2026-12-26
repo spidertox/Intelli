@@ -160,7 +160,7 @@ object ChatWallpaper {
 
     /** Decodes [uri] small and upright and writes it to [target] (atomically). False when it can't be read or saved. */
     private suspend fun saveFrom(context: Context, uri: Uri, target: File): Boolean {
-        val bmp = ai.intelli.data.jarvis.JarvisAvatar.decodeSource(context, uri) ?: return false
+        val bmp = ai.intelli.data.edith.EdithAvatar.decodeSource(context, uri) ?: return false
         return withContext(Dispatchers.IO) {
             try {
                 target.parentFile?.mkdirs()

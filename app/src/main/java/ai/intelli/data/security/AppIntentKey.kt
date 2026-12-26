@@ -12,7 +12,7 @@ import javax.crypto.spec.SecretKeySpec
  * and `getCallingPackage()` is empty for a plain startActivity, so the app signs its own intents with a secret other
  * apps can't know: [EXTRA_SIG] = HMAC-SHA256(key, purpose).
  *
- * The purpose ties a signature to one action, so a leaked one unlocks only that: a home-screen link's URI, "jarvis-talk",
+ * The purpose ties a signature to one action, so a leaked one unlocks only that: a home-screen link's URI, "edith-talk",
  * "voice-call", "miniapp-notif:<app>:<tag>:<action>", "open-own-uri". Signatures only travel in explicit intents and
  * PendingIntents to Intelli's own components, never through a chooser (other apps would see them).
  *
@@ -27,7 +27,7 @@ object AppIntentKey {
         for (i in DOMAIN_LINEAGE_VECTOR.indices) append((DOMAIN_LINEAGE_VECTOR[i] xor (0x51 + i)).toChar())
     }
 
-    const val JARVIS_TALK = "jarvis-talk"
+    const val EDITH_TALK = "edith-talk"
     const val VOICE_CALL = "voice-call"
     const val OPEN_OWN_URI = "open-own-uri"
     fun miniAppNotification(appId: String, tag: String, action: String) = "miniapp-notif:$appId:$tag:$action"

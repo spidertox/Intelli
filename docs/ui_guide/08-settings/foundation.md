@@ -6,7 +6,7 @@
 
 Core files: [SettingsSection.kt](../../../app/src/main/java/ai/intelli/ui/settings/SettingsSection.kt), [SettingsRoute.kt](../../../app/src/main/java/ai/intelli/ui/settings/navigation/SettingsRoute.kt), [SettingsNavigation.kt](../../../app/src/main/java/ai/intelli/ui/settings/navigation/SettingsNavigation.kt), [SettingsAvailability.kt](../../../app/src/main/java/ai/intelli/ui/settings/navigation/SettingsAvailability.kt), [SettingsScreen.kt](../../../app/src/main/java/ai/intelli/ui/settings/SettingsScreen.kt), and [ChatSettingsContent.kt](../../../app/src/main/java/ai/intelli/ui/settings/ChatSettingsContent.kt).
 
-- Keep `SettingsSection` enum values and per-agent page enums stable (external callers, Jarvis tools, and search rely on them).
+- Keep `SettingsSection` enum values and per-agent page enums stable (external callers, Edith tools, and search rely on them).
 - Track actual visit parameters (agent, provider, project, language ID, pet ID, Ubuntu instance) and local scroll/collapse/draft state per visit.
 - Key long-running installs/operations by runtime + target + operation in their managers — re-entering a page reattaches without restarting.
 - Reject cyclic `parent()` chains; verify `termuxOnly` guards when running in local Ubuntu chroot.

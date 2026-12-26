@@ -19,7 +19,7 @@ class SettingsNavigationTest {
         developer = false,
         remote = false,
         localInstalled = true,
-        jarvisEnabled = false,
+        edithEnabled = false,
         voiceAssistant = false
     )
     private var unavailable = 0
@@ -145,7 +145,7 @@ class SettingsNavigationTest {
         access = access.copy(agents = setOf(AgentKind.LOCAL), remote = true)
         val nav = navigation()
         for (section in listOf(DEVELOPER, DIAGNOSTICS, DEV_LOGS, DEV_RUNTIME, UTILITIES, TERMUX_ONLY,
-            BACKUPS, JARVIS_SETUP, JARVIS_WAKE, JARVIS_VOICE, JARVIS_LISTEN, AGY_CLI, COMMANDS,
+            BACKUPS, EDITH_SETUP, EDITH_WAKE, EDITH_VOICE, EDITH_LISTEN, AGY_CLI, COMMANDS,
             CLAUDE_PAGE, OPENCODE_PAGE, CODEX_PAGE, DSH_PAGE)) {
             nav.receive(SettingsLaunch(section))
             nav.openResult(SettingsRoute.of(section)) { fail("Unavailable result $section") }
@@ -161,7 +161,7 @@ class SettingsNavigationTest {
     @Test fun breadcrumbsUseTheDeclaredParentChain() {
         assertEquals(emptyList<SettingsSection>(), MAIN.chain())
         assertEquals(listOf(AGENTS, AGENT_MEMORY, AGENT_HISTORY), AGENT_HISTORY.chain())
-        assertEquals(listOf(JARVIS, JARVIS_AGENT), JARVIS_AGENT.chain())
+        assertEquals(listOf(EDITH, EDITH_AGENT), EDITH_AGENT.chain())
         assertEquals(listOf(AGENTS, CLAUDE, CLAUDE_PAGE), CLAUDE_PAGE.chain())
     }
 

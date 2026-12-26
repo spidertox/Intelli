@@ -4,7 +4,7 @@ import ai.intelli.domain.model.AgentKind
 import ai.intelli.i18n.L
 import ai.intelli.theme.ModernUi
 import ai.intelli.ui.components.*
-import ai.intelli.ui.jarvis.JarvisBotIcon
+import ai.intelli.ui.edith.EdithBotIcon
 import ai.intelli.ui.teams.TeamsEmblemIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -48,7 +48,7 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 private fun HistorySource.label(): String = when (this) {
     HistorySource.All -> L.drawer.chatHistoryDrawer.allChats
-    HistorySource.Jarvis -> L.common.jarvis
+    HistorySource.Edith -> L.common.edith
     HistorySource.Teams -> L.common.teams
     is HistorySource.Agent -> kind.label()
 }
@@ -57,7 +57,7 @@ private fun HistorySource.label(): String = when (this) {
 @Composable
 internal fun ChatHistoryFilters(
     agents: List<AgentKind>,
-    jarvisEnabled: Boolean,
+    edithEnabled: Boolean,
     teamsEnabled: Boolean,
     teamsHasUnread: Boolean,
     folders: HistoryFolders,
@@ -88,9 +88,9 @@ internal fun ChatHistoryFilters(
                     AgentLogo(kind, Modifier.size(20.dp), monochrome = mono)
                 }
             }
-            if (jarvisEnabled) {
-                FilterOption(L.common.jarvis, source == HistorySource.Jarvis, { select(HistorySource.Jarvis) }) {
-                    JarvisBotIcon(20.dp, if (mono) ink else ai.intelli.ui.jarvis.Cyan, jarvisTint(mono))
+            if (edithEnabled) {
+                FilterOption(L.common.edith, source == HistorySource.Edith, { select(HistorySource.Edith) }) {
+                    EdithBotIcon(20.dp, if (mono) ink else ai.intelli.ui.edith.Cyan, edithTint(mono))
                 }
             }
             if (teamsEnabled) {
@@ -133,11 +133,11 @@ internal fun ChatHistoryFilters(
         }
     }
     if (ModernUi.filterRow) {
-        val sources = remember(agents, jarvisEnabled, teamsEnabled) {
+        val sources = remember(agents, edithEnabled, teamsEnabled) {
             buildList<HistorySource> {
                 add(HistorySource.All)
                 agents.forEach { add(HistorySource.Agent(it)) }
-                if (jarvisEnabled) add(HistorySource.Jarvis)
+                if (edithEnabled) add(HistorySource.Edith)
                 if (teamsEnabled) add(HistorySource.Teams)
             }
         }
@@ -184,7 +184,7 @@ internal fun HistoryFilterIcons(
                         .alpha(if (active) 1f else .74f), contentAlignment = Alignment.Center) {
                         when (source) {
                             HistorySource.All -> Icon(Icons.Outlined.Forum, null, Modifier.size(20.dp), tint = ink)
-                            HistorySource.Jarvis -> JarvisBotIcon(20.dp, if (mono) ink else ai.intelli.ui.jarvis.Cyan, jarvisTint(mono))
+                            HistorySource.Edith -> EdithBotIcon(20.dp, if (mono) ink else ai.intelli.ui.edith.Cyan, edithTint(mono))
                             HistorySource.Teams -> TeamsEmblemIcon(20.dp, if (mono) ink else ai.intelli.ui.teams.TeamsAccent)
                             is HistorySource.Agent -> AgentLogo(source.kind, Modifier.size(20.dp), monochrome = mono)
                         }
@@ -275,9 +275,9 @@ private fun FilterOption(label: String, active: Boolean, onClick: () -> Unit, ic
 }
 
 
-// Custom Jarvis pictures ignore the robot tint.
+// Custom Edith pictures ignore the robot tint.
 @Composable
-internal fun jarvisTint(monochrome: Boolean): Modifier {
+internal fun edithTint(monochrome: Boolean): Modifier {
     if (!monochrome) return Modifier
     val grey = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
     return Modifier.graphicsLayer { colorFilter = grey }

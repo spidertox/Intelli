@@ -460,7 +460,7 @@ document.addEventListener('DOMContentLoaded', () => {
     browser: ['Browser MCP', 'Open, switch, and inspect tabs; click or type on pages, execute JavaScript, capture screenshots, upload files, and read console errors directly inside the built-in browser.'],
     terminal: ['Terminal MCP', 'Spawn PTY terminal sessions, send shell commands, stream output, stop processes, and adjust terminal fonts and color themes.'],
     android: ['Android Automation MCP', 'Read the device UI tree, tap, swipe, scroll, type, launch intents, and (with Wireless ADB, Shizuku, or Root) install, force-stop, or run shell tools.'],
-    jarvis: ['Jarvis MCP', 'Lets your agent speak replies, run background voice tasks, inspect chats, open files/projects, and confirm approvals hands-free.'],
+    edith: ['Edith MCP', 'Lets your agent speak replies, run background voice tasks, inspect chats, open files/projects, and confirm approvals hands-free.'],
     notes: ['Notes & To-dos MCP', 'Read, search, create, and update markdown notes and checklists shared between your chats and floating overlay bubble.'],
     plugins: ['Custom Plugins MCP', 'Exposes MCP tools packaged inside third-party ZIP or GitHub Intelli plugins running in the built-in Chrome-API-compatible extension host.'],
     plugindev: ['Plugin Developer MCP', 'Scaffold, validate, live-reload, and test custom JS plugins right from chat without restarting Intelli AI.'],

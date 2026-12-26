@@ -5,10 +5,10 @@ import ai.intelli.data.attention.AttentionHub.ChatState
 import ai.intelli.data.attention.AttentionHub.Item
 import ai.intelli.data.homescreen.HomeIcons
 import ai.intelli.data.homescreen.HomeLinks
-import ai.intelli.data.jarvis.JarvisController
-import ai.intelli.data.jarvis.JarvisManagers
-import ai.intelli.data.jarvis.JarvisPreferences
-import ai.intelli.data.jarvis.JarvisTasks
+import ai.intelli.data.edith.EdithController
+import ai.intelli.data.edith.EdithManagers
+import ai.intelli.data.edith.EdithPreferences
+import ai.intelli.data.edith.EdithTasks
 import ai.intelli.i18n.L
 import ai.intelli.ui.chat.ChatViewModel
 import android.app.Application
@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
  * - Intelli in the background or the screen off: a notification, one per chat, updated in place and removed once it
  *   is answered anywhere (in the app, on the computer, from the notification).
  * Approvals get Approve / Deny and simple questions their options right in the notification (on Android 12+ they ask
- * to unlock first); finished chats get Reply. Jarvis' own chats and tasks are left to Jarvis.
+ * to unlock first); finished chats get Reply. Edith' own chats and tasks are left to Edith.
  *
  * Runs on [AttentionHub]'s thread and only when the feed changes.
  */
@@ -343,9 +343,9 @@ object AgentNotifier {
         }
     }
 
-    /** A chat the user has in the chat list, not one Jarvis runs (Jarvis tells about its own). */
+    /** A chat the user has in the chat list, not one Edith runs (Edith tells about its own). */
     private fun eligible(c: ChatState): Boolean {
-        if (JarvisPreferences.isJarvisChat(c.id) || JarvisTasks.isTask(c.id) || JarvisManagers.isTextManager(c.id)) return false
+        if (EdithPreferences.isEdithChat(c.id) || EdithTasks.isTask(c.id) || EdithManagers.isTextManager(c.id)) return false
         // a Teams member's chat: Teams tells the user itself (docs/teams/06-notifications.md)
         if (ai.intelli.data.agent.HiddenChats.isQuiet(c.id)) return false
         return titleOf(c) != null
@@ -384,7 +384,7 @@ object AgentNotifier {
     }
 
     /** A command that deletes, force-pushes and the like (approved only with the phone unlocked). */
-    private fun isRisky(item: Item) = item.tool in commandTools && JarvisController.bashRisk(item.text) == JarvisController.Risk.RISKY
+    private fun isRisky(item: Item) = item.tool in commandTools && EdithController.bashRisk(item.text) == EdithController.Risk.RISKY
 
     private fun endedText(c: ChatState): String = when {
         c.state == AttentionHub.FAILED -> listOfNotNull(L.attention.notifier.stoppedWithError, c.error.takeIf { it.isNotBlank() }).joinToString(": ")

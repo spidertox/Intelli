@@ -94,9 +94,9 @@ class DshChatBackend(
     private val store: ChatSessionStore,
     val prefs: DshPreferences,
     val client: DshBridgeClient = DshBridgeClient(),
-    /** Model and effort picked in this backend become the defaults for new chats (false for Jarvis' own chats). */
+    /** Model and effort picked in this backend become the defaults for new chats (false for Edith' own chats). */
     private val rememberChoices: Boolean = true,
-    /** dsh's questions are answered "cancelled" at once (a chat nobody looks at: Jarvis asks through jarvis_ask). */
+    /** dsh's questions are answered "cancelled" at once (a chat nobody looks at: Edith asks through edith_ask). */
     private val skipQuestions: Boolean = false,
     /** Big tool results of a loaded page come as previews, read whole when their card is opened (the chat screen's chats only). */
     private val toolPreviews: Boolean = false
@@ -1281,7 +1281,7 @@ class DshChatBackend(
         }
     }
 
-    /** Messages of a chat that is not open (export / share from the sidebar, Jarvis, memory). */
+    /** Messages of a chat that is not open (export / share from the sidebar, Edith, memory). */
     suspend fun loadMessages(id: String): List<ChatMessage> {
         val page = client.transcript(id).getOrNull() ?: return emptyList()
         val t = DshTranscript(id)
@@ -1363,7 +1363,7 @@ class DshChatBackend(
     }
 
     /**
-     * Starts a new chat and creates it in dsh right away (Jarvis and its tasks need it before the first message).
+     * Starts a new chat and creates it in dsh right away (Edith and its tasks need it before the first message).
      * [projectPath] null = the active project.
      */
     suspend fun createChatNow(projectPath: String? = null, modelId: String? = null): String {

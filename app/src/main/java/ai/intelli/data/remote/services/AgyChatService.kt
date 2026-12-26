@@ -81,7 +81,7 @@ class AgyChatService {
         }
     }
 
-    // Also covers direct callers outside the visible chat (e.g. a queued turn or Jarvis).
+    // Also covers direct callers outside the visible chat (e.g. a queued turn or Edith).
     private suspend fun providerError(cloud: Boolean): Exception? {
         if (AgyProvider.blocked()) return IllegalStateException(L.agyProvider.failed)
         if (!AgyProvider.enabled()) return null

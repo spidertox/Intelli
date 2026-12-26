@@ -533,7 +533,7 @@ open class MiniAppActivity : SafeComponentActivity(), MiniAppHost {
                 if (showDevMenuButton) DevBubble()
 
                 dialogs.lastOrNull()?.let { d -> NativeDialogHost(d) }
-                // an agent's / Jarvis' / a mini app's question that only the user may answer (UserConfirm)
+                // an agent's / Edith' / a mini app's question that only the user may answer (UserConfirm)
                 ai.intelli.ui.components.UserConfirmHost()
                 // "Add to home screen" from the app's menu or App info: the icon dialog first
                 ai.intelli.ui.homescreen.ShortcutIconHost()

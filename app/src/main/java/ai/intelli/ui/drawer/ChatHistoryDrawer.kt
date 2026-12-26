@@ -148,11 +148,11 @@ internal fun ChatHistoryDrawer(
     /** Antigravity runs: its hub start-up and first sync drive the list's loading states. */
     agyEnabled: Boolean = true,
     claudeActions: ClaudeDrawerActions? = null,
-    /** Jarvis (voice mode) is on: the agent menu includes Jarvis' hidden chats. */
-    jarvisEnabled: Boolean = false,
-    jarvisConversations: List<Conversation> = emptyList(),
-    /** Starts a Jarvis text chat (the command center) with that agent, or Jarvis' own agent for null. */
-    onNewJarvisChat: ((ai.intelli.domain.model.AgentKind?) -> Unit)? = null,
+    /** Edith (voice mode) is on: the agent menu includes Edith' hidden chats. */
+    edithEnabled: Boolean = false,
+    edithConversations: List<Conversation> = emptyList(),
+    /** Starts a Edith text chat (the command center) with that agent, or Edith' own agent for null. */
+    onNewEdithChat: ((ai.intelli.domain.model.AgentKind?) -> Unit)? = null,
     enabledAgents: Set<ai.intelli.domain.model.AgentKind> = emptySet(),
     /** Teams is ready and has members or chats: adds the Teams menu choice and shows Group/Team chats in the list. */
     teamsEnabled: Boolean = false,
@@ -222,7 +222,7 @@ internal fun ChatHistoryDrawer(
 
     val filter = state.filter
     val agentFilter = (filter.source as? HistorySource.Agent)?.kind
-    val jarvisFilter = filter.source == HistorySource.Jarvis
+    val edithFilter = filter.source == HistorySource.Edith
     val teamsFilter = filter.source == HistorySource.Teams
     val teamVersion = if (teamsEnabled && (teamsFilter || searchQuery.isNotBlank())) {
         ai.intelli.data.teams.TeamCore.version.collectAsState().value
@@ -233,11 +233,11 @@ internal fun ChatHistoryDrawer(
         if (teamsEnabled) AndroidHistoryTeamLookup else HistoryTeamLookup.None
     }
     val snapshot = rememberHistorySnapshot(
-        state, conversations, jarvisConversations, teamChats, pinnedIds, options, isOpen,
+        state, conversations, edithConversations, teamChats, pinnedIds, options, isOpen,
         teamLookup = teamLookup
     )
     val folders = snapshot.catalog.folders
-    val jarvisIds = snapshot.catalog.jarvisIds
+    val edithIds = snapshot.catalog.edithIds
     val archivedIds = snapshot.catalog.archivedIds
     val candidates = snapshot.candidates
     val rows = snapshot.rows.items
@@ -246,9 +246,9 @@ internal fun ChatHistoryDrawer(
         val base = enabledAgents.ifEmpty { snapshot.catalog.agents }
         AgentKind.entries.filter { it in base }
     }
-    LaunchedEffect(visibleAgents, jarvisEnabled, teamsEnabled, filter, state) {
+    LaunchedEffect(visibleAgents, edithEnabled, teamsEnabled, filter, state) {
         if ((agentFilter != null && agentFilter !in visibleAgents && state.snapshot != null) ||
-            (jarvisFilter && !jarvisEnabled) || (teamsFilter && !teamsEnabled)) {
+            (edithFilter && !edithEnabled) || (teamsFilter && !teamsEnabled)) {
             state.changeFilter(filter.copy(source = HistorySource.All))
         }
     }
@@ -287,7 +287,7 @@ internal fun ChatHistoryDrawer(
     fun jumpToCurrent() {
         val source = when {
             currentTeam?.kind == ChatKind.SIDE -> HistorySource.Teams
-            currentConversationId in jarvisIds && currentTeam == null -> HistorySource.Jarvis
+            currentConversationId in edithIds && currentTeam == null -> HistorySource.Edith
             else -> HistorySource.All
         }
         val needsArchive = currentTeam == null && currentConversationId in archivedIds
@@ -618,7 +618,7 @@ internal fun ChatHistoryDrawer(
                     HistoryRow.Controls -> Column(Modifier.fillMaxWidth()) {
                         HistoryShortcuts(accounts, pcButton)
                         ChatHistoryFilters(
-                            agents = visibleAgents, jarvisEnabled = jarvisEnabled, teamsEnabled = teamsEnabled,
+                            agents = visibleAgents, edithEnabled = edithEnabled, teamsEnabled = teamsEnabled,
                             teamsHasUnread = teamsHasUnread, folders = folders, filter = filter,
                             onFilter = state::changeFilter, grouped = grouped, archived = archived,
                             onToggleGrouping = {
@@ -634,8 +634,8 @@ internal fun ChatHistoryDrawer(
                             }
                         }
                         if (!archived) {
-                            if (jarvisEnabled && jarvisFilter && onNewJarvisChat != null) {
-                                JarvisNewChatRow(visibleAgents, onNewJarvisChat)
+                            if (edithEnabled && edithFilter && onNewEdithChat != null) {
+                                EdithNewChatRow(visibleAgents, onNewEdithChat)
                             }
                             if (teamsEnabled && teamsFilter) {
                                 TeamsDrawerQuickActions(onNewGroupChat, onNewMemberChat, onOpenTeamsHub)
@@ -692,7 +692,7 @@ internal fun ChatHistoryDrawer(
                         val topLevel = conv.parentConversationId == null || conv.parentConversationId == conv.id
                         ChatHistoryItemRow(
                             row = row, state = state, scope = scope, details = rowDetails,
-                            isJarvis = conv.id in jarvisIds, isSelected = selected, activeInst = instance,
+                            isEdith = conv.id in edithIds, isSelected = selected, activeInst = instance,
                             project = folders.path(conv), showProject = !grouped && filter.folder == null,
                             running = running,
                             waiting = (selected && waitingForUser) || status?.second == true,
@@ -727,7 +727,7 @@ internal fun ChatHistoryDrawer(
                             searchQuery.isNotBlank() -> L.drawer.chatHistoryDrawer.noChatsMatchQueryTryDifferent(searchQuery)
                             filter.folder != null || agentFilter != null -> L.drawer.chatHistoryDrawer.noChatsInThisCategory
                             archived -> L.drawer.chatHistoryDrawer.noArchivedChatsArchiveAChat
-                            jarvisFilter -> L.drawer.chatHistoryDrawer.noJarvisChatsYetStartOne
+                            edithFilter -> L.drawer.chatHistoryDrawer.noEdithChatsYetStartOne
                             teamsFilter -> L.teams.drawer.noTeamChatsYet
                             else -> L.drawer.chatHistoryDrawer.noRecentChats
                         },
@@ -804,14 +804,14 @@ internal fun SessionMarker(
     details: ModernUi.SessionDetails,
     agent: AgentKind? = null,
     team: String? = null,
-    jarvis: Boolean = false,
+    edith: Boolean = false,
     cloud: Boolean = false
 ) {
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     if (details.names) {
         val shortName = when {
             team != null -> team
-            jarvis -> L.common.jarvis
+            edith -> L.common.edith
             cloud -> L.drawer.chatHistoryDrawer.cloudChat
             agent == AgentKind.AGY -> "AGY"
             agent == AgentKind.CLAUDE -> L.common.claude
@@ -827,7 +827,7 @@ internal fun SessionMarker(
         val mono = !details.colorIcons
         when {
             team != null -> TeamsEmblemIcon(size, if (mono) ink else ai.intelli.ui.teams.TeamsAccent)
-            jarvis -> ai.intelli.ui.jarvis.JarvisBotIcon(size, if (mono) ink else ai.intelli.ui.jarvis.Cyan, jarvisTint(mono))
+            edith -> ai.intelli.ui.edith.EdithBotIcon(size, if (mono) ink else ai.intelli.ui.edith.Cyan, edithTint(mono))
             cloud -> Icon(Icons.Outlined.Cloud, null, Modifier.size(size), tint = if (mono) ink else MaterialTheme.colorScheme.primary)
             agent != null -> AgentLogo(agent, Modifier.size(size), monochrome = mono)
         }
@@ -910,7 +910,7 @@ private fun ChatHistoryItemRow(
     scope: kotlinx.coroutines.CoroutineScope,
     isSelected: Boolean,
     details: ModernUi.SessionDetails,
-    isJarvis: Boolean,
+    isEdith: Boolean,
     activeInst: ai.intelli.data.remote.AgyActiveInstance?,
     project: String?,
     showProject: Boolean,
@@ -940,7 +940,7 @@ private fun ChatHistoryItemRow(
     var showActions by remember(conv.id) { mutableStateOf(false) }
     var showRename by remember(conv.id) { mutableStateOf(false) }
     val menuAnchor = rememberChatAnchor(conv.id)
-    val member = if (nested || isJarvis) null else ai.intelli.data.teams.TeamCore.memberOfListedChat(conv.id)
+    val member = if (nested || isEdith) null else ai.intelli.data.teams.TeamCore.memberOfListedChat(conv.id)
     val agentLabel = conv.agent.label()
     val title = conv.subagentRole?.takeIf { nested && it.isNotBlank() }
         ?: conv.title.ifBlank { L.drawer.chatHistoryDrawer.noTitle }
@@ -951,12 +951,12 @@ private fun ChatHistoryItemRow(
         time
     )
     val status = when {
-        waiting -> L.jarvis.commandCenter.waitingForYou
+        waiting -> L.edith.commandCenter.waitingForYou
         failed -> L.common.failed
         else -> null
     }
     val description = listOfNotNull(
-        agentLabel, if (isJarvis) L.common.jarvis else null, if (conv.isCloud) L.drawer.chatHistoryDrawer.cloudChat else null,
+        agentLabel, if (isEdith) L.common.edith else null, if (conv.isCloud) L.drawer.chatHistoryDrawer.cloudChat else null,
         if (isPinned) L.drawer.chatHistoryDrawer.pinned else null,
         conv.title.takeIf { nested && it.isNotBlank() && it != title }, project, time.takeIf { !details.times && it.isNotBlank() },
         if (running && status == null) L.common.running else null
@@ -987,7 +987,7 @@ private fun ChatHistoryItemRow(
                     )
                 }
             }
-            SessionMarker(details, conv.agent, if (member != null) L.common.teams else null, isJarvis, conv.isCloud)
+            SessionMarker(details, conv.agent, if (member != null) L.common.teams else null, isEdith, conv.isCloud)
             if (activeInst != null) {
                 Box(
                     Modifier.clip(CircleShape).clickable(role = Role.Button) { onTerminateInstance(activeInst, rowTitle) }
@@ -1359,15 +1359,15 @@ class ClaudeDrawerActions(
 
 
 /**
- * The Jarvis tab's "New Jarvis chat" button. The chat opens like any new chat (pick the agent above the empty chat, the
- * model in the input bar); it only adds Jarvis' tools, guide and command strip.
+ * The Edith tab's "New Edith chat" button. The chat opens like any new chat (pick the agent above the empty chat, the
+ * model in the input bar); it only adds Edith' tools, guide and command strip.
  */
 @Composable
-private fun JarvisNewChatRow(
+private fun EdithNewChatRow(
     @Suppress("UNUSED_PARAMETER") agents: List<ai.intelli.domain.model.AgentKind>,
     onNew: (ai.intelli.domain.model.AgentKind?) -> Unit
 ) {
-    val accent = ai.intelli.ui.jarvis.Cyan
+    val accent = ai.intelli.ui.edith.Cyan
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1379,21 +1379,21 @@ private fun JarvisNewChatRow(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ai.intelli.ui.jarvis.JarvisBotIcon(26.dp, accent, animated = false)
+        ai.intelli.ui.edith.EdithBotIcon(26.dp, accent, animated = false)
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(L.drawer.chatHistoryDrawer.newJarvisChat, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(L.drawer.chatHistoryDrawer.newEdithChat, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 L.drawer.chatHistoryDrawer.anyAgentAndModelGiveIt,
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 2
             )
         }
-        Icon(Icons.Filled.Add, contentDescription = L.drawer.chatHistoryDrawer.newJarvisChat, tint = accent)
+        Icon(Icons.Filled.Add, contentDescription = L.drawer.chatHistoryDrawer.newEdithChat, tint = accent)
     }
 }
 
 /**
- * The Teams filter tab's quick actions header (mirrors [JarvisNewChatRow]):
+ * The Teams filter tab's quick actions header (mirrors [EdithNewChatRow]):
  * primary card to start a new Group Chat, plus compact pills for Member DM & Teams Hub.
  */
 @Composable

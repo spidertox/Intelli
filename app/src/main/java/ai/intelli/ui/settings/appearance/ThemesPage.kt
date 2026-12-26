@@ -66,7 +66,7 @@ internal fun ThemesPage(mode: String, select: (String) -> Unit) {
             }
                 SettingsRule()
                 SearchableSetting(SettingsSection.THEMES, L.settings.dialog.colorTheme,
-                    keywords = "dark light night mode system", jarvis = "theme_mode") {
+                    keywords = "dark light night mode system", edith = "theme_mode") {
                     SettingsChoice(L.settings.dialog.colorTheme, mode.uppercase(), listOf(
                         "SYSTEM" to L.settings.eta.system, "LIGHT" to L.settings.themeQuick.light,
                         "DARK" to L.settings.themeQuick.dark

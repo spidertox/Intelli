@@ -1,8 +1,8 @@
 package ai.intelli.data.audio
 
 import ai.intelli.data.audio.speech.*
-import ai.intelli.data.jarvis.JarvisText
-import ai.intelli.data.jarvis.JarvisVoice
+import ai.intelli.data.edith.EdithText
+import ai.intelli.data.edith.EdithVoice
 import ai.intelli.i18n.L
 import ai.intelli.ui.components.MemoryBlocks
 import android.content.Context
@@ -67,8 +67,8 @@ data class ReadAloudState(
 /**
  * On-demand Read Aloud for chat replies and selected text, using the chat voice profile.
  *
- * Kept separate from [JarvisVoice] so reading a reply never activates Jarvis's orb or microphone state machine,
- * while stopping Jarvis first if Jarvis happens to be speaking.
+ * Kept separate from [EdithVoice] so reading a reply never activates Edith's orb or microphone state machine,
+ * while stopping Edith first if Edith happens to be speaking.
  *
  * Android's [TextToSpeech] has no native pause/resume; this splits cleaned text into sentences and tracks the
  * active sentence + character offset via [UtteranceProgressListener.onRangeStart] (API 26+; sentence start on
@@ -213,7 +213,7 @@ object ChatReadAloud {
                 preview = segments.getOrNull(currentSegmentIndex)?.text ?: cur.preview
             )
         }
-        JarvisVoice.stop()
+        EdithVoice.stop()
         requestAudioFocus()
         runOnMain { startSpeakingOnMain(token, resume = true) }
     }
@@ -289,7 +289,7 @@ object ChatReadAloud {
         }
         if (tokenToSpeak != null) {
             if (!_state.value.isPaused) {
-                JarvisVoice.stop()
+                EdithVoice.stop()
                 requestAudioFocus()
             }
             runOnMain { startSpeakingOnMain(tokenToSpeak) }
@@ -403,7 +403,7 @@ object ChatReadAloud {
             if (!proceed) return@launch
             runOnMain {
                 if (synchronized(lock) { token != activeToken || _state.value.isPaused }) return@runOnMain
-                JarvisVoice.stop()
+                EdithVoice.stop()
                 requestAudioFocus()
                 startSpeakingOnMain(token)
             }
@@ -904,7 +904,7 @@ object ChatReadAloud {
     internal fun cleanMessageForSpeech(raw: String): String {
         if (raw.isBlank()) return ""
         var s = MemoryBlocks.strip(raw)
-        s = JarvisText.report(s)
+        s = EdithText.report(s)
         if (s.isBlank()) return ""
 
         s = fencedBacktick.replace(s, "\n")

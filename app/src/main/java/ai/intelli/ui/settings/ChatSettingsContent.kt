@@ -2,7 +2,7 @@ package ai.intelli.ui.settings
 
 import ai.intelli.data.daemon.IdeDaemonManager
 import ai.intelli.data.debug.DeveloperOptions
-import ai.intelli.data.jarvis.JarvisPreferences
+import ai.intelli.data.edith.EdithPreferences
 import ai.intelli.data.local.LocalServerManager
 import ai.intelli.data.local.chroot.ChrootManager
 import ai.intelli.data.preferences.AuthPreferences
@@ -67,8 +67,8 @@ internal fun ChatSettingsContent(
         developer = DeveloperOptions.enabled,
         remote = AuthPreferences.currentRemoteMode,
         localInstalled = installed,
-        jarvisEnabled = JarvisPreferences.enabled.state.homeValue(),
-        voiceAssistant = JarvisPreferences.voiceAssistant.state.homeValue()
+        edithEnabled = EdithPreferences.enabled.state.homeValue(),
+        voiceAssistant = EdithPreferences.voiceAssistant.state.homeValue()
     )
     val settingsScope = rememberCoroutineScope()
     val pets = remember(vm) { PetPreferences(vm.authPreferences, settingsScope) }
@@ -76,7 +76,7 @@ internal fun ChatSettingsContent(
     if (windowVisible && LocalSettingsPresented.current) LaunchedEffect(vm) {
         vm.authPreferences.terminalDestination.collect { terminal.destination = it }
     }
-    val jarvisChecks = remember { mutableStateMapOf<ai.intelli.domain.model.AgentKind, Boolean>() }
+    val edithChecks = remember { mutableStateMapOf<ai.intelli.domain.model.AgentKind, Boolean>() }
     var reaPresetVisit by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
     SettingsScreen(launch, access, {
         val servers = vm.mcpServers.homeValue()
@@ -207,14 +207,14 @@ internal fun ChatSettingsContent(
                 TEAMS, TEAMS_HISTORY, TEAMS_FRESH, TEAMS_NOTIFICATIONS,
                 TEAMS_BUDGET, TEAMS_KNOWLEDGE, TEAMS_RULE, TEAMS_CARRY ->
                     ai.intelli.ui.teams.TeamsSettingsContent(vm, visit, nav, onOpenTeams)
-                JARVIS, JARVIS_AGENT, JARVIS_PERSONALITY, JARVIS_SETUP,
-                JARVIS_WAKE, JARVIS_LISTEN, JARVIS_VOICE, JARVIS_TASKS,
-                JARVIS_APPROVALS, JARVIS_SCREEN, JARVIS_CHAT, JARVIS_SEND,
-                JARVIS_FOLLOW_UP, JARVIS_INTERRUPTIONS, JARVIS_RECOGNITION, JARVIS_SHORTCUTS,
-                JARVIS_ENGINE, JARVIS_DELIVERY, JARVIS_RESULTS, JARVIS_ANNOUNCEMENTS,
-                JARVIS_COMMAND_CENTER, JARVIS_CONVERSATION, JARVIS_OUTSIDE, JARVIS_AVATAR,
-                JARVIS_VISIBILITY, JARVIS_CONTEXT, JARVIS_FRESH ->
-                    ai.intelli.ui.jarvis.JarvisSettingsScreen(section, agentStatuses, jarvisChecks, nav::open)
+                EDITH, EDITH_AGENT, EDITH_PERSONALITY, EDITH_SETUP,
+                EDITH_WAKE, EDITH_LISTEN, EDITH_VOICE, EDITH_TASKS,
+                EDITH_APPROVALS, EDITH_SCREEN, EDITH_CHAT, EDITH_SEND,
+                EDITH_FOLLOW_UP, EDITH_INTERRUPTIONS, EDITH_RECOGNITION, EDITH_SHORTCUTS,
+                EDITH_ENGINE, EDITH_DELIVERY, EDITH_RESULTS, EDITH_ANNOUNCEMENTS,
+                EDITH_COMMAND_CENTER, EDITH_CONVERSATION, EDITH_OUTSIDE, EDITH_AVATAR,
+                EDITH_VISIBILITY, EDITH_CONTEXT, EDITH_FRESH ->
+                    ai.intelli.ui.edith.EdithSettingsScreen(section, agentStatuses, edithChecks, nav::open)
                 HOME_TERMINAL -> LegacyCardColumn { LauncherSettings() }
                 HOME_WIDGETS, HOME_LOOK, HOME_CHATS, HOME_MENU, HOME_SCRIPTS, HOME_SECURITY ->
                     LegacyCardColumn { ai.intelli.ui.homescreen.HomeScreenSettingsCard(section, nav::open) }
@@ -301,13 +301,13 @@ private fun SettingsDestination(
             TERMINAL_TEXT, TERMINAL_STARTUP, TERMINAL_SESSIONS, TERMINAL_KEYBOARD, TERMINAL_KEYS,
             TERMINAL_CONNECTION, TERMINAL_GESTURES, TERMINAL_LINUX, X11_DESKTOP,
             LANGUAGE, LANGUAGE_TEXTS, PETS, MY_PETS, PET_ADD, PET_BEHAVIOR, PET_OUTSIDE, PET_POWER, PET_EDIT, PET_STORE, REA, REA_GROUPS, ANDROID_DEV, ANDROID_AUTOMATION, NETWORK_INTERCEPTOR, ADB_CONNECT, SERVERS, OPENCODE_PAGE,
-            JARVIS, JARVIS_AGENT, JARVIS_PERSONALITY, JARVIS_SETUP,
-            JARVIS_WAKE, JARVIS_LISTEN, JARVIS_VOICE, JARVIS_TASKS,
-            JARVIS_APPROVALS, JARVIS_SCREEN, JARVIS_CHAT, JARVIS_SEND,
-            JARVIS_FOLLOW_UP, JARVIS_INTERRUPTIONS, JARVIS_RECOGNITION, JARVIS_SHORTCUTS,
-            JARVIS_ENGINE, JARVIS_DELIVERY, JARVIS_RESULTS, JARVIS_ANNOUNCEMENTS,
-            JARVIS_COMMAND_CENTER, JARVIS_CONVERSATION, JARVIS_OUTSIDE, JARVIS_AVATAR,
-            JARVIS_VISIBILITY, JARVIS_CONTEXT, JARVIS_FRESH, TEAMS,
+            EDITH, EDITH_AGENT, EDITH_PERSONALITY, EDITH_SETUP,
+            EDITH_WAKE, EDITH_LISTEN, EDITH_VOICE, EDITH_TASKS,
+            EDITH_APPROVALS, EDITH_SCREEN, EDITH_CHAT, EDITH_SEND,
+            EDITH_FOLLOW_UP, EDITH_INTERRUPTIONS, EDITH_RECOGNITION, EDITH_SHORTCUTS,
+            EDITH_ENGINE, EDITH_DELIVERY, EDITH_RESULTS, EDITH_ANNOUNCEMENTS,
+            EDITH_COMMAND_CENTER, EDITH_CONVERSATION, EDITH_OUTSIDE, EDITH_AVATAR,
+            EDITH_VISIBILITY, EDITH_CONTEXT, EDITH_FRESH, TEAMS,
             TEAMS_HISTORY, TEAMS_FRESH, TEAMS_NOTIFICATIONS, TEAMS_BUDGET,
             TEAMS_KNOWLEDGE, TEAMS_RULE, TEAMS_CARRY,
             AGENT_SELECTION, GLOBAL_CONTEXT, ENVIRONMENT, AGENT_MEMORY, MEMORY_LIST, AGENT_HISTORY,

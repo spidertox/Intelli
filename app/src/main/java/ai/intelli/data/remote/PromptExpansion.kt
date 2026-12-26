@@ -26,8 +26,8 @@ object PromptExpansion {
         if ("\$ARGUMENTS" in template) template.replace("\$ARGUMENTS", args)
         else listOf(template, args).filter { it.isNotBlank() }.joinToString(" ")
 
-    /** [jarvis]: the message goes to a Jarvis chat (the EGM commands then tell Jarvis to run the reviewers as task chats). */
-    fun expand(text: String, jarvis: Boolean = false): String {
+    /** [edith]: the message goes to a Edith chat (the EGM commands then tell Edith to run the reviewers as task chats). */
+    fun expand(text: String, edith: Boolean = false): String {
         if (!text.contains('/')) return text
         val existingBlocks = if (text.contains("<$TAG ")) BLOCK.findAll(text).map { it.range }.toList() else emptyList()
         val out = StringBuilder()
@@ -50,7 +50,7 @@ object PromptExpansion {
             if (egm != null) {
                 val args = text.substring(match.range.last + 1).trim()
                 out.append(text, last, match.range.first)
-                out.append(block(if (args.isEmpty()) match.value else "${match.value} $args", ai.intelli.data.egm.EgmManager.expansion(egm, args, jarvis)))
+                out.append(block(if (args.isEmpty()) match.value else "${match.value} $args", ai.intelli.data.egm.EgmManager.expansion(egm, args, edith)))
                 return out.toString()
             }
             val command = CustomSlashCommands.find(token) ?: continue
@@ -105,7 +105,7 @@ object PromptExpansion {
         return text.substring(0, end).replace(from, to) + text.substring(end)
     }
 
-    /** [body] goes to the model, the chat shows only [label] in its place (e.g. a one-line summary of Jarvis' events). */
+    /** [body] goes to the model, the chat shows only [label] in its place (e.g. a one-line summary of Edith' events). */
     fun labeled(label: String, body: String) = block(label, body.replace("</$TAG>", "</$TAG\u2060>"))
 
     /** Unwraps the model-facing body inside `<intelli-expansion>` blocks for backends that do not consume the wrapper tag. */

@@ -1,19 +1,19 @@
-# 8.10 · Jarvis and Teams
+# 8.10 · Edith and Teams
 
 [Phase 8](../08-settings.md) · [Previous · Agents & extensions](agents.md) · [Next · Data, app & support](system.md)
 
-## 8.10a · Jarvis (`JARVIS`)
+## 8.10a · Edith (`EDITH`)
 
-File: [JarvisSettingsScreen.kt](../../../app/src/main/java/ai/intelli/ui/jarvis/JarvisSettingsScreen.kt).
+File: [EdithSettingsScreen.kt](../../../app/src/main/java/ai/intelli/ui/edith/EdithSettingsScreen.kt).
 
 Overview starts with an **inert** orb (zero microphone access) and current state text. Master switch and floating voice button remain distinct.
 
 | Group | Routes (`SettingsSection`) | Focus |
 | --- | --- | --- |
-| Start here | `JARVIS_AGENT`, `JARVIS_SETUP`, `JARVIS_PERSONALITY` | Backend/model, tool+mic+skill readiness, grammatical voice & personal instructions |
-| Talk | `JARVIS_WAKE`, `JARVIS_LISTEN` (`JARVIS_SEND`, `JARVIS_FOLLOW_UP`, `JARVIS_INTERRUPTIONS`, `JARVIS_RECOGNITION`, `JARVIS_SHORTCUTS`), `JARVIS_VOICE` (`JARVIS_ENGINE`, `JARVIS_DELIVERY`) | Wake triggers, pause/send timeline, interruptions, speech recognition, voice shortcuts, TTS engine & speed |
-| Work | `JARVIS_TASKS` (`JARVIS_RESULTS`, `JARVIS_ANNOUNCEMENTS`, `JARVIS_COMMAND_CENTER`), `JARVIS_APPROVALS` | Task completion handling, spoken updates, autopilot limits, explicit approval policy |
-| Experience | `JARVIS_SCREEN` (`JARVIS_CONVERSATION`, `JARVIS_OUTSIDE`, `JARVIS_AVATAR`), `JARVIS_CHAT` (`JARVIS_VISIBILITY`, `JARVIS_CONTEXT`, `JARVIS_FRESH`) | Keep-awake/orb/overlay/custom avatar strip, chat-list visibility, Jarvis memory, fresh-chat thresholds |
+| Start here | `EDITH_AGENT`, `EDITH_SETUP`, `EDITH_PERSONALITY` | Backend/model, tool+mic+skill readiness, grammatical voice & personal instructions |
+| Talk | `EDITH_WAKE`, `EDITH_LISTEN` (`EDITH_SEND`, `EDITH_FOLLOW_UP`, `EDITH_INTERRUPTIONS`, `EDITH_RECOGNITION`, `EDITH_SHORTCUTS`), `EDITH_VOICE` (`EDITH_ENGINE`, `EDITH_DELIVERY`) | Wake triggers, pause/send timeline, interruptions, speech recognition, voice shortcuts, TTS engine & speed |
+| Work | `EDITH_TASKS` (`EDITH_RESULTS`, `EDITH_ANNOUNCEMENTS`, `EDITH_COMMAND_CENTER`), `EDITH_APPROVALS` | Task completion handling, spoken updates, autopilot limits, explicit approval policy |
+| Experience | `EDITH_SCREEN` (`EDITH_CONVERSATION`, `EDITH_OUTSIDE`, `EDITH_AVATAR`), `EDITH_CHAT` (`EDITH_VISIBILITY`, `EDITH_CONTEXT`, `EDITH_FRESH`) | Keep-awake/orb/overlay/custom avatar strip, chat-list visibility, Edith memory, fresh-chat thresholds |
 
 Never trigger microphone, external voice calls, or permission prompts while scrolling or viewing previews.
 

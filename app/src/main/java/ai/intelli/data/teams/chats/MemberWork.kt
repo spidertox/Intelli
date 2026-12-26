@@ -1,6 +1,6 @@
 package ai.intelli.data.teams.chats
 
-import ai.intelli.data.jarvis.JarvisText
+import ai.intelli.data.edith.EdithText
 import ai.intelli.data.teams.TeamCore
 import ai.intelli.data.teams.TeamSession
 import ai.intelli.data.teams.mcp.TeamHistory
@@ -74,7 +74,7 @@ internal object MemberWork {
             val parts = ArrayList<() -> WorkStep?>()
             fun text(start: Int, end: Int) {
                 if (!archive && end > start) parts.add {
-                    val words = JarvisText.report(raw.substring(start, end))
+                    val words = EdithText.report(raw.substring(start, end))
                     if (words.isBlank()) null else WorkStep(clean(words, limit), preview = words.length > limit)
                 }
             }

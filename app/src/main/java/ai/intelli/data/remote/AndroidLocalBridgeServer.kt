@@ -32,7 +32,7 @@ class AndroidLocalBridgeServer private constructor() {
         EXTENSION_DEVELOPER("custom_plugin_developer_mcp"),
         ANDROID("android_automation_mcp"),
         NOTES("notes_mcp"),
-        JARVIS("jarvis_mcp"),
+        EDITH("edith_mcp"),
         THEME("theme_mcp"),
         LANGUAGE("language_mcp"),
         MINI_APP_DEVELOPER("mini_app_developer_mcp"),
@@ -45,7 +45,7 @@ class AndroidLocalBridgeServer private constructor() {
         const val LEGACY_DEVELOPER_MCP_NAME = "webview_extension_developer_mcp"
         const val ANDROID_AUTOMATION_MCP_NAME = "android_automation_mcp"
         const val NOTES_MCP_NAME = "notes_mcp"
-        const val JARVIS_MCP_NAME = "jarvis_mcp"
+        const val EDITH_MCP_NAME = "edith_mcp"
         const val THEME_MCP_NAME = "theme_mcp"
         const val LANGUAGE_MCP_NAME = "language_mcp"
         const val PET_MCP_NAME = "pet_mcp"
@@ -273,7 +273,7 @@ class AndroidLocalBridgeServer private constructor() {
                     path == "/google_flow" -> handleMcpHttp(McpEndpoint.GOOGLE_FLOW, method, body, out)
                     path == "/android" -> handleMcpHttp(McpEndpoint.ANDROID, method, body, out)
                     path == "/notes" -> handleMcpHttp(McpEndpoint.NOTES, method, body, out)
-                    path == "/jarvis" -> handleMcpHttp(McpEndpoint.JARVIS, method, body, out, headers["mcp-session-id"])
+                    path == "/edith" -> handleMcpHttp(McpEndpoint.EDITH, method, body, out, headers["mcp-session-id"])
                     path == "/theme" -> handleMcpHttp(McpEndpoint.THEME, method, body, out)
                     path == "/language" -> handleMcpHttp(McpEndpoint.LANGUAGE, method, body, out)
                     path == "/pet" -> handleMcpHttp(McpEndpoint.PET, method, body, out)
@@ -319,7 +319,7 @@ class AndroidLocalBridgeServer private constructor() {
             if (out != null && req != null && !out.used) {
                 runCatching {
                     val path = req.rawPath.substringBefore("?")
-                    if (path == "/browser" || path == "/terminal" || path == "/google_flow" || path == "/extension_developer" || path == "/android" || path == "/notes" || path == "/jarvis" || path == "/theme" || path == "/mini_app_developer" || path == "/network" || path == "/team" || path.startsWith("/team/")) {
+                    if (path == "/browser" || path == "/terminal" || path == "/google_flow" || path == "/extension_developer" || path == "/android" || path == "/notes" || path == "/edith" || path == "/theme" || path == "/mini_app_developer" || path == "/network" || path == "/team" || path.startsWith("/team/")) {
                         val id = runCatching { JSONObject(req.body).opt("id") }.getOrNull()
                         sendResponse(out, 200, "application/json", jsonRpcError(id, -32603, "Internal error: ${t.message ?: t.javaClass.simpleName}").toString())
                     } else {
@@ -342,12 +342,12 @@ class AndroidLocalBridgeServer private constructor() {
      * batch gets an array, and GET (the optional server-sent event stream) is not offered (405).
      */
     /**
-     * Jarvis' endpoint gives every MCP connection its own session id (each agent process of a chat connects on its own),
-     * and passes it with each tool call as `_mcp_session`: Jarvis then knows which of its chats is calling, even when
-     * several work at once (see JarvisManagers.resolveCaller).
+     * Edith' endpoint gives every MCP connection its own session id (each agent process of a chat connects on its own),
+     * and passes it with each tool call as `_mcp_session`: Edith then knows which of its chats is calling, even when
+     * several work at once (see EdithManagers.resolveCaller).
      */
-    private fun withJarvisSession(req: JSONObject, endpoint: McpEndpoint, session: String?): JSONObject {
-        if (endpoint != McpEndpoint.JARVIS || session.isNullOrBlank() || req.optString("method") != "tools/call") return req
+    private fun withEdithSession(req: JSONObject, endpoint: McpEndpoint, session: String?): JSONObject {
+        if (endpoint != McpEndpoint.EDITH || session.isNullOrBlank() || req.optString("method") != "tools/call") return req
         val params = req.optJSONObject("params") ?: return req
         val args = params.optJSONObject("arguments") ?: JSONObject().also { params.put("arguments", it) }
         args.put("_mcp_session", session)
@@ -374,7 +374,7 @@ class AndroidLocalBridgeServer private constructor() {
                     continue
                 }
                 if (!item.has("id")) continue
-                responses.put(runMcpRequest(withJarvisSession(item, endpoint, session), endpoint))
+                responses.put(runMcpRequest(withEdithSession(item, endpoint, session), endpoint))
             }
             if (responses.length() == 0) sendResponse(out, 202, "application/json", "")
             else sendResponse(out, 200, "application/json", responses.toString())
@@ -386,9 +386,9 @@ class AndroidLocalBridgeServer private constructor() {
             // a notification (e.g. notifications/initialized) has no id and gets no response
             !req.has("id") -> sendResponse(out, 202, "application/json", "")
             else -> {
-                // a new connection of Jarvis' endpoint gets its session id with the initialize answer
-                val newSession = if (endpoint == McpEndpoint.JARVIS && req.optString("method") == "initialize") java.util.UUID.randomUUID().toString() else null
-                val result = runMcpRequest(withJarvisSession(req, endpoint, session), endpoint).toString()
+                // a new connection of Edith' endpoint gets its session id with the initialize answer
+                val newSession = if (endpoint == McpEndpoint.EDITH && req.optString("method") == "initialize") java.util.UUID.randomUUID().toString() else null
+                val result = runMcpRequest(withEdithSession(req, endpoint, session), endpoint).toString()
                 sendResponse(out, 200, "application/json", result, extraHeaders = newSession?.let { mapOf("Mcp-Session-Id" to it) }.orEmpty())
             }
         }
@@ -397,12 +397,12 @@ class AndroidLocalBridgeServer private constructor() {
     /** One JSON-RPC request; a failure becomes a JSON-RPC error instead of a dropped connection. */
     /**
      * Runs one MCP JSON-RPC request in-process for a mini app (no HTTP, no device ID handed out).
-     * Null when [serverName] is not one of this server's endpoints. Jarvis needs a session, so it is not offered.
+     * Null when [serverName] is not one of this server's endpoints. Edith needs a session, so it is not offered.
      */
     suspend fun callMcpInProcess(context: Context, serverName: String, request: JSONObject): JSONObject? {
-        // Jarvis needs a session; the developer servers install plugins or script other apps: never for a mini app
+        // Edith needs a session; the developer servers install plugins or script other apps: never for a mini app
         val endpoint = McpEndpoint.entries.firstOrNull {
-            it.serverName == serverName && it != McpEndpoint.JARVIS && it != McpEndpoint.MINI_APP_DEVELOPER && it != McpEndpoint.EXTENSION_DEVELOPER
+            it.serverName == serverName && it != McpEndpoint.EDITH && it != McpEndpoint.MINI_APP_DEVELOPER && it != McpEndpoint.EXTENSION_DEVELOPER
         } ?: return null
         if (appContext == null) start(context)
         return runMcpRequest(request, endpoint)
@@ -485,7 +485,7 @@ class AndroidLocalBridgeServer private constructor() {
                     put("protocolVersion", "2024-11-05")
                     if (endpoint == McpEndpoint.ANDROID) put("instructions", ai.intelli.data.automation.AndroidAutomation.instructions(appContext!!))
                     if (endpoint == McpEndpoint.NOTES) put("instructions", ai.intelli.data.notes.NotesMcp.INSTRUCTIONS)
-                    if (endpoint == McpEndpoint.JARVIS) put("instructions", ai.intelli.data.jarvis.JarvisMcp.INSTRUCTIONS)
+                    if (endpoint == McpEndpoint.EDITH) put("instructions", ai.intelli.data.edith.EdithMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.THEME) put("instructions", ai.intelli.theme.ThemeMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.LANGUAGE) put("instructions", ai.intelli.i18n.LanguageMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.PET) put("instructions", ai.intelli.ui.components.pet.pack.PetMcp.INSTRUCTIONS)
@@ -541,7 +541,7 @@ class AndroidLocalBridgeServer private constructor() {
         if (endpoint == McpEndpoint.EXTENSION_DEVELOPER) return ai.intelli.ui.browser.WebViewExtensionDeveloper.tools(appContext!!)
         if (endpoint == McpEndpoint.ANDROID) return ai.intelli.data.automation.AndroidAutomation.tools(appContext!!)
         if (endpoint == McpEndpoint.NOTES) return ai.intelli.data.notes.NotesMcp.tools()
-        if (endpoint == McpEndpoint.JARVIS) return ai.intelli.data.jarvis.JarvisMcp.tools()
+        if (endpoint == McpEndpoint.EDITH) return ai.intelli.data.edith.EdithMcp.tools()
         if (endpoint == McpEndpoint.THEME) return ai.intelli.theme.ThemeMcp.tools()
         if (endpoint == McpEndpoint.LANGUAGE) return ai.intelli.i18n.LanguageMcp.tools()
         if (endpoint == McpEndpoint.PET) return ai.intelli.ui.components.pet.pack.PetMcp.tools()
@@ -654,7 +654,7 @@ class AndroidLocalBridgeServer private constructor() {
         if (toolName.startsWith("webview_extension_")) return ai.intelli.ui.browser.WebViewExtensionDeveloper.call(appContext!!, toolName, args)
         if (toolName.startsWith("android_")) return ai.intelli.data.automation.AndroidAutomation.call(appContext!!, toolName, args)
         if (toolName.startsWith("notes_")) return ai.intelli.data.notes.NotesMcp.call(appContext!!, toolName, args)
-        if (toolName.startsWith("jarvis_")) return ai.intelli.data.jarvis.JarvisMcp.call(appContext!!, toolName, args)
+        if (toolName.startsWith("edith_")) return ai.intelli.data.edith.EdithMcp.call(appContext!!, toolName, args)
         if (toolName.startsWith("theme_")) return ai.intelli.theme.ThemeMcp.call(toolName, args)
         if (toolName.startsWith("language_")) return ai.intelli.i18n.LanguageMcp.call(appContext!!, toolName, args)
         if (toolName.startsWith("pet_")) return ai.intelli.ui.components.pet.pack.PetMcp.call(appContext!!, toolName, args)

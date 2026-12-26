@@ -110,7 +110,7 @@ internal fun ModelRule(vm: ChatViewModel, visit: SettingsVisit, nav: SettingsNav
     val carry = visit.route.section == SettingsSection.TEAMS_CARRY
     val nested = visit.editor != visit.id
     val draft = nav.teamRules[visit.editor]
-    // Search, Jarvis and restored routes must never silently edit an arbitrary model.
+    // Search, Edith and restored routes must never silently edit an arbitrary model.
     if (draft == null) {
         val keys = AgentKind.entries.filter { it != AgentKind.LOCAL && it != AgentKind.ACP && it in enabled }.map { it.name } +
             company.fresh.keys.filter { ':' in it }.sorted()
@@ -129,9 +129,9 @@ internal fun ModelRule(vm: ChatViewModel, visit: SettingsVisit, nav: SettingsNav
                 }
                 val choices = keys.map { it to ruleTitle(it) }
                 if (carry) SearchableSetting(SettingsSection.TEAMS_CARRY, L.settings.assistants.selectRule) {
-                    SettingsChoice(label, "", choices, L.jarvis.settings.notSet, select)
+                    SettingsChoice(label, "", choices, L.edith.settings.notSet, select)
                 } else SearchableSetting(SettingsSection.TEAMS_RULE, L.settings.assistants.selectRule) {
-                    SettingsChoice(label, "", choices, L.jarvis.settings.notSet, select)
+                    SettingsChoice(label, "", choices, L.edith.settings.notSet, select)
                 }
             }
         }
@@ -188,7 +188,7 @@ internal fun ModelRule(vm: ChatViewModel, visit: SettingsVisit, nav: SettingsNav
             SettingsCardRow {
                 if (models.isNotEmpty()) SearchableSetting(SettingsSection.TEAMS_RULE, L.settings.assistants.pickModel) {
                     SettingsChoice(L.settings.assistants.pickModel, draft.model,
-                        models.map { it.id to it.displayName.ifBlank { it.id } }, L.jarvis.settings.notSet) { draft.model = it }
+                        models.map { it.id to it.displayName.ifBlank { it.id } }, L.edith.settings.notSet) { draft.model = it }
                 }
                 SettingsField(L.teams.settings.modelId, draft.model,
                     Modifier.fillMaxWidth().padding(16.dp).searchableSetting(SettingsSection.TEAMS_RULE, L.teams.settings.modelId),

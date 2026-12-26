@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
     private fun prepareMain(savedInstanceState: Bundle?) {
         BackgroundRecovery.onUserOpened(this)
         instanceRef = java.lang.ref.WeakReference(this)
-        ai.intelli.data.jarvis.JarvisPreferences.init(this)
+        ai.intelli.data.edith.EdithPreferences.init(this)
         // new user (the first-launch setup shows) or not: read before the first frame
         ai.intelli.ui.onboarding.FirstSetup.init(this)
         ai.intelli.data.context.GlobalContext.init(this)
@@ -160,10 +160,10 @@ class MainActivity : ComponentActivity() {
         // the Network Interceptor's on/off switch (its page, MCP presets and switcher item follow it)
         ai.intelli.data.netcap.NetcapFeature.init(this)
         ai.intelli.data.remote.AndroidLocalBridgeServer.instance.start(this)
-        ai.intelli.data.jarvis.JarvisController.attach(application, chatViewModel)
+        ai.intelli.data.edith.EdithController.attach(application, chatViewModel)
         ai.intelli.data.teams.TeamCore.attach(application, chatViewModel)
-        // Jarvis over other apps (Settings → Jarvis → Screen & look → Float over other apps)
-        ai.intelli.ui.jarvis.JarvisFloating.attach(this)
+        // Edith over other apps (Settings → Edith → Screen & look → Float over other apps)
+        ai.intelli.ui.edith.EdithFloating.attach(this)
         // the pet over other apps (Settings → Pets → Outside Intelli)
         ai.intelli.ui.components.pet.PetFloating.attach(this, chatViewModel)
         ai.intelli.data.agent.ChatCompletionMonitor.start(application, chatViewModel)
@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
         ai.intelli.data.attention.AgentNotifier.start(application, chatViewModel)
         ai.intelli.data.memory.MemorySync.start(chatViewModel)
         handleIncomingFileIntent(intent)
-        handleJarvisIntent(intent)
+        handleEdithIntent(intent)
         handleVoiceCallIntent(intent)
         // the capture notification's tap: the Network page (also on a cold start, through the first page shown)
         if (ai.intelli.ui.netcap.NetFloating.handleIntent(intent)) chatViewModel.requestViewMode("NETWORK")
@@ -396,9 +396,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Jarvis (voice mode) needs to know which screen the user is on
+            // Edith (voice mode) needs to know which screen the user is on
             LaunchedEffect(currentViewMode) {
-                ai.intelli.data.jarvis.JarvisController.screen.value = currentViewMode.name.lowercase()
+                ai.intelli.data.edith.EdithController.screen.value = currentViewMode.name.lowercase()
                 ai.intelli.telemetry.IntelliTelemetry.screen("Main/${currentViewMode.name}")
             }
 
@@ -1162,10 +1162,10 @@ class MainActivity : ComponentActivity() {
                                 // Floating Video Player Overlay for active background/in-app playback controls
                                 ai.intelli.ui.components.FloatingVideoPlayerOverlay()
 
-                                // Jarvis: voice orb (only when Jarvis is turned on in Settings)
-                                ai.intelli.ui.jarvis.JarvisOverlay()
+                                // Edith: voice orb (only when Edith is turned on in Settings)
+                                ai.intelli.ui.edith.EdithOverlay()
 
-                                // questions only the user may answer (Jarvis' looser approval modes, the AI reply language…)
+                                // questions only the user may answer (Edith' looser approval modes, the AI reply language…)
                                 ai.intelli.ui.components.UserConfirmHost()
                                 // "Add to home screen" anywhere: the icon dialog first (Settings, chats, browser, mini apps)
                                 ai.intelli.ui.homescreen.ShortcutIconHost(fallback = true)
@@ -1401,7 +1401,7 @@ class MainActivity : ComponentActivity() {
         }
         setIntent(intent)
         handleIncomingFileIntent(intent)
-        handleJarvisIntent(intent)
+        handleEdithIntent(intent)
         handleVoiceCallIntent(intent)
         // the capture notification's tap: the Network page (also on a cold start, through the first page shown)
         if (ai.intelli.ui.netcap.NetFloating.handleIntent(intent)) chatViewModel.requestViewMode("NETWORK")
@@ -1429,15 +1429,15 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The Jarvis Quick Settings tile opened the app: start listening once the window is in front. Only for an intent
+     * The Edith Quick Settings tile opened the app: start listening once the window is in front. Only for an intent
      * the app signed: this screen is exported, and another app must not switch the microphone on.
      */
-    private fun handleJarvisIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra(ai.intelli.data.jarvis.JarvisTileService.EXTRA_TALK, false) != true) return
-        intent.removeExtra(ai.intelli.data.jarvis.JarvisTileService.EXTRA_TALK)
-        if (!ai.intelli.data.security.AppIntentKey.isTrusted(this, intent, ai.intelli.data.security.AppIntentKey.JARVIS_TALK)) return
+    private fun handleEdithIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(ai.intelli.data.edith.EdithTileService.EXTRA_TALK, false) != true) return
+        intent.removeExtra(ai.intelli.data.edith.EdithTileService.EXTRA_TALK)
+        if (!ai.intelli.data.security.AppIntentKey.isTrusted(this, intent, ai.intelli.data.security.AppIntentKey.EDITH_TALK)) return
         window.decorView.postDelayed({
-            if (ai.intelli.data.jarvis.JarvisController.isAttached) ai.intelli.data.jarvis.JarvisController.startListening()
+            if (ai.intelli.data.edith.EdithController.isAttached) ai.intelli.data.edith.EdithController.startListening()
         }, 700)
     }
 

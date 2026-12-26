@@ -52,7 +52,7 @@ private val SECTION_KEYWORDS: Map<String, List<String>> = mapOf(
     "CODEX" to listOf("codex", "openai", "chatgpt", "mcp", "plugins", "skills", "sandbox", "usage"),
     "ACP" to listOf("acp", "agent client protocol", "profiles"),
     "LOCAL" to listOf("local", "on-device", "gguf", "llama", "offline", "gpu", "cpu"),
-    "JARVIS" to listOf("jarvis", "voice", "wake", "Wake word", "hands-free", "autopilot", "team"),
+    "EDITH" to listOf("edith", "voice", "wake", "Wake word", "hands-free", "autopilot", "team"),
     "WEBVIEW_EXTENSIONS" to listOf("extensions", "plugins", "webview", "userscript"),
     "SLASH_COMMANDS" to listOf("slash", "commands", "custom prompts", "/"),
     "PROJECT_CHECKPOINTS" to listOf("checkpoints", "restore", "rewind", "git", "snapshot"),

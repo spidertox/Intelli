@@ -47,10 +47,10 @@ class OpenCodeToolMetaTest {
     @Test
     fun aFailedCodeRunIsRedAndListsItsCalls() {
         val t = load(tool("x1", "execute", "completed", """{"code":"x"}""", """[{"type":"text","text":"Error: boom"}]""",
-            """{"toolCalls":[{"tool":"read","status":"completed"},{"tool":"jarvis.update","status":"error"}],"error":true}"""))["x1"]!!
+            """{"toolCalls":[{"tool":"read","status":"completed"},{"tool":"edith.update","status":"error"}],"error":true}"""))["x1"]!!
         assertEquals("FAILED", t.status)
         assertTrue(t.output.contains("↳ read (completed)"))
-        assertTrue(t.output.contains("↳ jarvis.update (error)"))
+        assertTrue(t.output.contains("↳ edith.update (error)"))
         assertTrue(t.output.contains("Error: boom"))
     }
 

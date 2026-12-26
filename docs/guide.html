@@ -75,7 +75,7 @@
       <div class="guide-nav-group">
         <div class="guide-nav-label">Guides</div>
         <ul class="guide-nav-list" id="guideSwitchList">
-          <li><a href="guide.html?doc=jarvis" data-doc="jarvis">Jarvis Voice Assistant</a></li>
+          <li><a href="guide.html?doc=edith" data-doc="edith">Edith Voice Assistant</a></li>
           <li><a href="guide.html?doc=chroot" data-doc="chroot">Ubuntu Chroot</a></li>
           <li><a href="guide.html?doc=remote-server" data-doc="remote-server">Server Mode (VPS)</a></li>
           <li><a href="guide.html?doc=connect-to-pc-protocol" data-doc="connect-to-pc-protocol">Connect to PC Spec</a></li>
@@ -132,14 +132,14 @@
       });
 
       const DOCS = {
-        jarvis: { file: 'jarvis.md', title: 'Jarvis Voice Assistant' },
+        edith: { file: 'edith.md', title: 'Edith Voice Assistant' },
         chroot: { file: 'chroot.md', title: 'Ubuntu Chroot' },
         'remote-server': { file: 'remote-server.md', title: 'Running Intelli AI on a Server' },
         'connect-to-pc-protocol': { file: 'connect-to-pc-protocol.md', title: 'Connect to PC Protocol' }
       };
 
       const params = new URLSearchParams(window.location.search);
-      const key = DOCS[params.get('doc')] ? params.get('doc') : 'jarvis';
+      const key = DOCS[params.get('doc')] ? params.get('doc') : 'edith';
       const spec = DOCS[key];
       document.title = `${spec.title} — Intelli AI Docs`;
 

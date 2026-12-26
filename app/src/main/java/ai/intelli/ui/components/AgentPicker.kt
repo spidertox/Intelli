@@ -43,9 +43,9 @@ import androidx.compose.ui.unit.sp
 import ai.intelli.domain.model.AgentKind
 import ai.intelli.i18n.L
 import ai.intelli.theme.ModernUi
-import ai.intelli.ui.drawer.jarvisTint
-import ai.intelli.ui.jarvis.Cyan
-import ai.intelli.ui.jarvis.JarvisBotIcon
+import ai.intelli.ui.drawer.edithTint
+import ai.intelli.ui.edith.Cyan
+import ai.intelli.ui.edith.EdithBotIcon
 
 /** Only a fresh chat shows the picker. Optional chips sit below it in the measured footer. */
 @Composable
@@ -66,8 +66,8 @@ internal fun ColumnScope.AgentControls(
 /**
  * New chats use a compact selector by default. The optional full row shows round badges (the agent's logo, its name below, a ring
  * on the chosen one). [statusColors] adds each agent's status dot and [statusLabels] its status for TalkBack.
- * [onNewJarvisChat] adds a Jarvis button at the end. The row appears when there are at least two agent choices
- * or a Jarvis button. All badges scroll together when the row exceeds the available width.
+ * [onNewEdithChat] adds a Edith button at the end. The row appears when there are at least two agent choices
+ * or a Edith button. All badges scroll together when the row exceeds the available width.
  */
 @Composable
 fun AgentPicker(
@@ -77,20 +77,20 @@ fun AgentPicker(
     agents: Collection<AgentKind> = AgentKind.entries,
     statusColors: Map<AgentKind, Color> = emptyMap(),
     statusLabels: Map<AgentKind, String> = emptyMap(),
-    onNewJarvisChat: (() -> Unit)? = null,
+    onNewEdithChat: (() -> Unit)? = null,
     teamsSelected: Boolean = false,
     onOpenTeams: (() -> Unit)? = null
 ) {
     val visibleAgents = AgentKind.entries.filter { it in agents }
     if (ModernUi.compact) {
-        CompactAgentPicker(selected, visibleAgents, statusColors, statusLabels, teamsSelected, onSelect, onNewJarvisChat, onOpenTeams, modifier)
+        CompactAgentPicker(selected, visibleAgents, statusColors, statusLabels, teamsSelected, onSelect, onNewEdithChat, onOpenTeams, modifier)
         return
     }
-    if (visibleAgents.size < 2 && onNewJarvisChat == null && onOpenTeams == null) return
+    if (visibleAgents.size < 2 && onNewEdithChat == null && onOpenTeams == null) return
     AgentIconRow(
         visibleAgents = visibleAgents, selected = selected, monochrome = ModernUi.monochromePicker,
         modifier = modifier, onSelect = onSelect, statusColors = statusColors, statusLabels = statusLabels,
-        onNewJarvisChat = onNewJarvisChat, teamsSelected = teamsSelected, onOpenTeams = onOpenTeams
+        onNewEdithChat = onNewEdithChat, teamsSelected = teamsSelected, onOpenTeams = onOpenTeams
     )
 }
 
@@ -104,12 +104,12 @@ internal fun AgentIconRow(
     onSelect: ((AgentKind) -> Unit)? = null,
     statusColors: Map<AgentKind, Color> = emptyMap(),
     statusLabels: Map<AgentKind, String> = emptyMap(),
-    onNewJarvisChat: (() -> Unit)? = null,
+    onNewEdithChat: (() -> Unit)? = null,
     teamsSelected: Boolean = false,
     onOpenTeams: (() -> Unit)? = null
 ) {
     val ink = MaterialTheme.colorScheme.onSurface
-    val itemCount = visibleAgents.size + (if (onNewJarvisChat != null) 1 else 0) + (if (onOpenTeams != null) 1 else 0)
+    val itemCount = visibleAgents.size + (if (onNewEdithChat != null) 1 else 0) + (if (onOpenTeams != null) 1 else 0)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -129,16 +129,16 @@ internal fun AgentIconRow(
                 onClick = onSelect?.let { select -> { select(agent) } }
             )
         }
-        if (onNewJarvisChat != null) {
-            val description = L.drawer.chatHistoryDrawer.newJarvisChat
+        if (onNewEdithChat != null) {
+            val description = L.drawer.chatHistoryDrawer.newEdithChat
             ChatPickerBadge(
-                label = L.common.jarvis,
+                label = L.common.edith,
                 background = pickerFill(Cyan, monochrome, selected = false),
                 modifier = Modifier
-                    .clickable(role = Role.Button, onClick = onNewJarvisChat)
+                    .clickable(role = Role.Button, onClick = onNewEdithChat)
                     .semantics { contentDescription = description }
             ) {
-                JarvisBotIcon(28.dp, if (monochrome) ink else Cyan, jarvisTint(monochrome))
+                EdithBotIcon(28.dp, if (monochrome) ink else Cyan, edithTint(monochrome))
             }
         }
         if (onOpenTeams != null) {

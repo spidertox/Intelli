@@ -13,13 +13,13 @@ import ai.intelli.i18n.L
 
 /**
  * Everything the home screen can open in Intelli (a chat, a new chat, a page, a web page, a script, a finished run, the
- * voice call, Jarvis, the floating chat, the mini apps or settings) as one link: `intelli://chat/claude/<id>`,
+ * voice call, Edith, the floating chat, the mini apps or settings) as one link: `intelli://chat/claude/<id>`,
  * `intelli://page/terminal`, … Home-screen shortcuts, the app icon's long-press menu and the widgets all open
  * [HomeLaunchActivity] with such a link; it hands the link to the right screen.
  *
  * Each link's intent carries the app's signature of exactly that link ([AppIntentKey], purpose = the link's URI): the
  * launcher screen is exported (launchers of Android 7 start shortcuts as themselves), and no other app may run the
- * user's scripts, start Jarvis or the voice call, or open web pages through it. Links only ever go to Android's
+ * user's scripts, start Edith or the voice call, or open web pages through it. Links only ever go to Android's
  * shortcut service and to trusted launchers ([HomeLaunchers]: pinning on Android 7, the "Intelli script" picker); a
  * leaked shortcut would still unlock only its own link.
  */
@@ -67,7 +67,7 @@ object HomeLinks {
         data object TeamNeeds : Target
         data object TerminalWindow : Target
         data object VoiceCall : Target
-        data object Jarvis : Target
+        data object Edith : Target
         data object FloatingChat : Target
         data object MiniApps : Target
         /** Settings; [section] a SettingsSection name (null: the main page). */
@@ -90,7 +90,7 @@ object HomeLinks {
             Target.TeamNeeds -> b.authority("team-needs")
             Target.TerminalWindow -> b.authority("terminal-window")
             Target.VoiceCall -> b.authority("voice")
-            Target.Jarvis -> b.authority("jarvis")
+            Target.Edith -> b.authority("edith")
             Target.FloatingChat -> b.authority("float")
             Target.MiniApps -> b.authority("miniapps")
             is Target.Settings -> {
@@ -122,7 +122,7 @@ object HomeLinks {
                 "team-needs" -> Target.TeamNeeds
                 "terminal-window" -> Target.TerminalWindow
                 "voice" -> Target.VoiceCall
-                "jarvis" -> Target.Jarvis
+                "edith" -> Target.Edith
                 "float" -> Target.FloatingChat
                 "miniapps" -> Target.MiniApps
                 "settings" -> Target.Settings(seg.getOrNull(0)?.uppercase())

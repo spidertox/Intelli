@@ -32,7 +32,7 @@ internal fun VoiceSelection(store: VoiceProfiles, p: VoiceProfile, chat: Boolean
     var browsing by remember { mutableStateOf(false) }
     val provider = p.provider
     val tag = if (chat) Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.common.voice, keywords = "voice id reference name")
-        else Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.common.voice, keywords = "voice id reference name")
+        else Modifier.searchableSetting(SettingsSection.EDITH_ENGINE, L.common.voice, keywords = "voice id reference name")
     fun select(item: SpeechVoice) {
         store.edit(provider) {
             it.copy(voice = item.id, voiceLabel = item.name,
@@ -46,7 +46,7 @@ internal fun VoiceSelection(store: VoiceProfiles, p: VoiceProfile, chat: Boolean
             verticalAlignment = Alignment.CenterVertically) {
             Text(L.common.voice, Modifier.weight(1f).padding(end = 8.dp),
                 fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
-            Text(p.voiceLabel.ifBlank { p.voice.ifBlank { L.jarvis.settings.systemDefault } },
+            Text(p.voiceLabel.ifBlank { p.voice.ifBlank { L.edith.settings.systemDefault } },
                 Modifier.weight(1f, fill = false), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
         }
@@ -64,7 +64,7 @@ internal fun VoiceSelection(store: VoiceProfiles, p: VoiceProfile, chat: Boolean
             }
             if (provider != VoiceProvider.CUSTOM) {
                 val browse = if (chat) Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.speech.browse, keywords = "load voices catalog")
-                    else Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.browse, keywords = "load voices catalog")
+                    else Modifier.searchableSetting(SettingsSection.EDITH_ENGINE, L.speech.browse, keywords = "load voices catalog")
                 TextButton({ browsing = true }, browse.heightIn(min = 48.dp)) { Text(L.speech.browse) }
             }
         }
@@ -83,7 +83,7 @@ internal fun LanguageSelection(store: VoiceProfiles, p: VoiceProfile, chat: Bool
         it to Locale.forLanguageTag(it).displayName.ifBlank { it }
     }
     val default = when (p.provider) {
-        VoiceProvider.DEVICE -> L.jarvis.settings.systemDefault
+        VoiceProvider.DEVICE -> L.edith.settings.systemDefault
         VoiceProvider.GOOGLE -> Locale.US.displayName
         else -> L.speech.automatic
     }
@@ -101,7 +101,7 @@ internal fun LanguageSelection(store: VoiceProfiles, p: VoiceProfile, chat: Bool
         }
     }
     if (chat) SearchableSetting(SettingsSection.READ_ALOUD, L.common.language, keywords = "voice locale accent", content = choice)
-    else SearchableSetting(SettingsSection.JARVIS_ENGINE, L.common.language, keywords = "voice locale accent", content = choice)
+    else SearchableSetting(SettingsSection.EDITH_ENGINE, L.common.language, keywords = "voice locale accent", content = choice)
     if (manual && LocalSettingsPresented.current) {
         var code by remember { mutableStateOf(p.language) }
         val valid = if (short) code.trim().matches(Regex("[a-zA-Z]{2}"))
@@ -178,7 +178,7 @@ private fun VoiceBrowser(
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).imePadding().selectableGroup(), state = list,
             contentPadding = PaddingValues(vertical = 12.dp)) {
             if (p.provider == VoiceProvider.DEVICE) item {
-                CheckedSetting(L.jarvis.settings.systemDefault, p.voice.isEmpty()) { select(SpeechVoice("", "")) }
+                CheckedSetting(L.edith.settings.systemDefault, p.voice.isEmpty()) { select(SpeechVoice("", "")) }
             }
             items(visible, key = { it.id }) { voice ->
                 val label = if (voice.name.contains(voice.id)) voice.name else "${voice.name}\n${voice.id}"

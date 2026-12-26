@@ -59,20 +59,20 @@ Before troubleshooting, check the status indicators across the app:
 
 ---
 
-## 🎙️ 4. Jarvis & Voice Assistant Issues
+## 🎙️ 4. Edith & Voice Assistant Issues
 
-### ❌ Symptom: Jarvis does not hear you or the voice orb stays cyan.
+### ❌ Symptom: Edith does not hear you or the voice orb stays cyan.
 - **What to check**: Check Android microphone permissions and speech recognition state.
 - **How to fix**:
   1. Open Android **Settings → Apps → Intelli → Permissions → Microphone** and set it to **Allow**.
   2. Test speech recognition on the Chat screen by tapping the small microphone icon in the text input bar. If voice dictation works there, your microphone is healthy.
-  3. Wake phrase detection ("Hey Jarvis") requires the phone screen to be on unless background listening is enabled in **Settings → Jarvis → Waking Jarvis**.
+  3. Wake phrase detection ("Hey Edith") requires the phone screen to be on unless background listening is enabled in **Settings → Edith → Waking Edith**.
 
-### ❌ Symptom: Jarvis speaks with no sound.
+### ❌ Symptom: Edith speaks with no sound.
 - **What to check**: Check media volume and TTS settings.
 - **How to fix**:
   1. Ensure your phone’s media volume slider is turned up (not Ring or Notification volume).
-  2. Open **Settings → Jarvis → Voice output** and tap **Test Voice**. If you hear nothing, change the voice engine or language setting.
+  2. Open **Settings → Edith → Voice output** and tap **Test Voice**. If you hear nothing, change the voice engine or language setting.
 
 ---
 

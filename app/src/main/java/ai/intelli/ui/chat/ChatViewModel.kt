@@ -108,7 +108,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val codexPrefs = ai.intelli.data.agent.codex.CodexPreferences(application)
     val codexBackend = ai.intelli.data.agent.codex.androidCodexBackend(application, viewModelScope, store, codexPrefs, toolPreviews = true)
     /** Dictation for Codex chats: the phone's own speech recognizer, in the device's language (Codex has none of its own). */
-    val codexVoice = ai.intelli.data.jarvis.AndroidSpeechTranscriber(application) { java.util.Locale.getDefault().toLanguageTag() }
+    val codexVoice = ai.intelli.data.edith.AndroidSpeechTranscriber(application) { java.util.Locale.getDefault().toLanguageTag() }
 
     /** Local: on-device models run by the app (LiteRT-LM), plain chat without tools or app context. */
     val localBackend = ai.intelli.data.agent.local.LocalChatBackend(application, viewModelScope, store)
@@ -392,28 +392,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
-     * Keeps the screen on / reports busy state: any active work (across agents, teams, read-aloud, local, Jarvis tasks),
-     * an Antigravity voice call, an ACP chat turn, or Jarvis' keep-screen-on setting.
+     * Keeps the screen on / reports busy state: any active work (across agents, teams, read-aloud, local, Edith tasks),
+     * an Antigravity voice call, an ACP chat turn, or Edith' keep-screen-on setting.
      */
     val isAnyGenerationOrTaskActive: StateFlow<Boolean> = combine(
         activeWork,
         acpBackend.isCurrentChatActivelyRunning,
         acpBackend.conversations,
-        ai.intelli.data.jarvis.JarvisController.keepScreenAwake,
+        ai.intelli.data.edith.EdithController.keepScreenAwake,
         voiceCallActive
-    ) { work, acpTurn, acpChats, jarvis, call ->
-        (work != null && work.ids.isNotEmpty()) || acpTurn || acpChats.any { it.isRunning } || jarvis || call
+    ) { work, acpTurn, acpChats, edith, call ->
+        (work != null && work.ids.isNotEmpty()) || acpTurn || acpChats.any { it.isRunning } || edith || call
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val screenAwakeReasons: StateFlow<List<String>> = combine(
         activeWork,
         WorkPower.display,
-        ai.intelli.data.jarvis.JarvisController.keepScreenAwake,
+        ai.intelli.data.edith.EdithController.keepScreenAwake,
         voiceCallActive,
         combine(acpBackend.isCurrentChatActivelyRunning, acpBackend.conversations) { turn, chats ->
             turn to chats.filter { it.isRunning }.map { it.title }
         }
-    ) { work, display, jarvis, call, (acpTurn, acpRunningTitles) ->
+    ) { work, display, edith, call, (acpTurn, acpRunningTitles) ->
         buildList {
             if (call) add(L.chat.viewModel.aVoiceCallWithAntigravityIs)
             if (display && work != null) addAll(work.reasons())
@@ -428,10 +428,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     add(L.common.acpAgents)
                 }
             }
-            if (jarvis) add(
-                when (ai.intelli.data.jarvis.JarvisPreferences.keepScreenOn.value) {
-                    "active" -> L.chat.viewModel.jarvisIsActiveJarvisSettingKeep
-                    else -> L.chat.viewModel.jarvisIsOnJarvisSettingKeep
+            if (edith) add(
+                when (ai.intelli.data.edith.EdithPreferences.keepScreenOn.value) {
+                    "active" -> L.chat.viewModel.edithIsActiveEdithSettingKeep
+                    else -> L.chat.viewModel.edithIsOnEdithSettingKeep
                 }
             )
         }
@@ -852,8 +852,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // files the app copied for this chat go with it (never the user's own files picked in Files)
         val copies = ai.intelli.data.files.AttachedFiles.takeCopiesOf(getApplication(), id)
         if (copies.isNotEmpty()) viewModelScope.launch(Dispatchers.IO) { ai.intelli.data.files.FileExplorerApi.delete(copies) }
-        // Jarvis forgets it too: a deleted Jarvis chat is replaced by a new one on the next message
-        ai.intelli.data.jarvis.JarvisController.onChatDeleted(id)
+        // Edith forgets it too: a deleted Edith chat is replaced by a new one on the next message
+        ai.intelli.data.edith.EdithController.onChatDeleted(id)
         // Agent memory: its history file goes too (memories it saved stay)
         ai.intelli.data.memory.MemorySync.onChatDeleted(id)
         // its home-screen shortcut is greyed out, and it leaves the app icon's menu
@@ -1024,8 +1024,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             return true
         }
-        val jarvis = ai.intelli.data.jarvis.JarvisController
-        val typed = PromptExpansion.expand(content, jarvis = jarvis.isAttached && jarvis.isJarvisTarget(currentConversation.value?.id))
+        val edith = ai.intelli.data.edith.EdithController
+        val typed = PromptExpansion.expand(content, edith = edith.isAttached && edith.isEdithTarget(currentConversation.value?.id))
         return sendExpanded(content, typed, attachments, delivery, destination, pendingHandoff)
     }
 
@@ -1068,27 +1068,27 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // an Antigravity cloud chat runs in Google's cloud, where these paths mean nothing: its files go with the
         // message itself (AgyChatBackend.sendMessage), so its text gets no file list
         val listed = if (currentConversation.value?.isCloud == true) emptyList() else refs
-        val jarvis = ai.intelli.data.jarvis.JarvisController
+        val edith = ai.intelli.data.edith.EdithController
         val chatId = currentConversation.value?.id
         val effectiveTyped = if (pendingHandoff != null) {
             wrapHandoff(pendingHandoff, PromptExpansion.collapse(content), typed)
         } else typed
         val expanded = if (listed.isEmpty()) effectiveTyped
             else listOf(effectiveTyped, ai.intelli.data.files.AttachedFiles.block(listed)).filter { it.isNotBlank() }.joinToString("\n\n")
-        // a Jarvis chat on screen: its message carries Jarvis' hidden note (or goes to the voice Jarvis chat as a typed turn)
-        val jarvisIntercepted = (if (jarvis.isAttached) jarvis.interceptScreenMessage(chatId, expanded) else expanded) ?: run {
+        // a Edith chat on screen: its message carries Edith' hidden note (or goes to the voice Edith chat as a typed turn)
+        val edithIntercepted = (if (edith.isAttached) edith.interceptScreenMessage(chatId, expanded) else expanded) ?: run {
             if (pendingHandoff != null && _pendingHandoff.value === pendingHandoff) _pendingHandoff.value = null
             return true
         }
         // a Teams member's chat: its turn notes go in front (no global context or Agent Memory: members have their own),
         // or the Team core sends it itself (a new DM's first message, a fresh start) and opens the chat
-        val intercepted = (if (jarvisIntercepted === expanded) ai.intelli.data.teams.TeamCore.interceptScreenMessage(chatId, expanded) else jarvisIntercepted)
+        val intercepted = (if (edithIntercepted === expanded) ai.intelli.data.teams.TeamCore.interceptScreenMessage(chatId, expanded) else edithIntercepted)
             ?: run {
                 _attachments.value = emptyList()
                 if (pendingHandoff != null && _pendingHandoff.value === pendingHandoff) _pendingHandoff.value = null
                 return true
             }
-        // a normal chat (a Jarvis chat carries its own guide instead): the app's global context goes in front
+        // a normal chat (a Edith chat carries its own guide instead): the app's global context goes in front
         val normal = intercepted === expanded
         // ...unless the message starts with the agent's own command: then it goes after the command, or waits
         val placement = if (normal) hiddenPlacement(effectiveTyped) else HiddenPlacement.FRONT
@@ -1860,7 +1860,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     // Share the ViewModel lifetime, but also keep StateFlow's list equality
     // checks off Main when a provider republishes a large history.
     private val historyScope = viewModelScope + Dispatchers.Default
-    /** Every conversation of the enabled agents, Jarvis' own chats included. */
+    /** Every conversation of the enabled agents, Edith' own chats included. */
     val allConversations: StateFlow<List<Conversation>> = combine(
         _conversations,
         claudeBackend.conversations,
@@ -1897,29 +1897,29 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Sidebar list: every agent's conversations together, newest first. Jarvis' chats are listed under Jarvis; they also
-     * show here when the user chose so (Settings → Jarvis: none, their own Jarvis text chats, or all Jarvis chats).
+     * Sidebar list: every agent's conversations together, newest first. Edith' chats are listed under Edith; they also
+     * show here when the user chose so (Settings → Edith: none, their own Edith text chats, or all Edith chats).
      */
     val conversations: StateFlow<List<Conversation>> = combine(
         // Teams' own chats (a member's seat in a group, side chats, tasks) are not listed; DMs the user opened are
         combine(allConversations, ai.intelli.data.agent.HiddenChats.hiddenFromList) { all, hidden ->
             if (hidden.isEmpty()) all else all.filter { it.id !in hidden }
         },
-        ai.intelli.data.jarvis.JarvisPreferences.chatIds, ai.intelli.data.jarvis.JarvisPreferences.enabled.state,
-        ai.intelli.data.jarvis.JarvisPreferences.jarvisInAll.state, ai.intelli.data.jarvis.JarvisManagers.managers
-    ) { all, jarvisIds, jarvisOn, inAll, managers ->
+        ai.intelli.data.edith.EdithPreferences.chatIds, ai.intelli.data.edith.EdithPreferences.enabled.state,
+        ai.intelli.data.edith.EdithPreferences.edithInAll.state, ai.intelli.data.edith.EdithManagers.managers
+    ) { all, edithIds, edithOn, inAll, managers ->
         when {
-            !jarvisOn || jarvisIds.isEmpty() || inAll == "all" -> all
-            inAll == "text" -> all.filter { it.id !in jarvisIds || it.id in managers.keys }
-            else -> all.filter { it.id !in jarvisIds }
+            !edithOn || edithIds.isEmpty() || inAll == "all" -> all
+            inAll == "text" -> all.filter { it.id !in edithIds || it.id in managers.keys }
+            else -> all.filter { it.id !in edithIds }
         }
     }.stateIn(historyScope, SharingStarted.Eagerly, emptyList())
 
-    /** The Jarvis filter in the sidebar: the chats Jarvis opened. */
-    val jarvisConversations: StateFlow<List<Conversation>> = combine(
-        allConversations, ai.intelli.data.jarvis.JarvisPreferences.chatIds, ai.intelli.data.jarvis.JarvisPreferences.enabled.state
-    ) { all, jarvisIds, jarvisOn ->
-        if (!jarvisOn) emptyList() else all.filter { it.id in jarvisIds }
+    /** The Edith filter in the sidebar: the chats Edith opened. */
+    val edithConversations: StateFlow<List<Conversation>> = combine(
+        allConversations, ai.intelli.data.edith.EdithPreferences.chatIds, ai.intelli.data.edith.EdithPreferences.enabled.state
+    ) { all, edithIds, edithOn ->
+        if (!edithOn) emptyList() else all.filter { it.id in edithIds }
     }.stateIn(historyScope, SharingStarted.Eagerly, emptyList())
 
     private val _currentConversation = store.currentConversation
@@ -2838,7 +2838,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun queueTarget(): QueueTarget? {
         val c = store.currentConversation.value ?: return null
         if (c.readOnly || c.agent !in enabledAgents.value || ai.intelli.data.agent.HiddenChats.isQuiet(c.id) ||
-            ai.intelli.data.jarvis.JarvisController.isJarvisTarget(c.id) ||
+            ai.intelli.data.edith.EdithController.isEdithTarget(c.id) ||
             ai.intelli.data.teams.TeamCore.memberOfListedChat(c.id) != null) return null
         val backend = backendOf(c.agent)
         val turn = backend.queueTurn.value?.takeIf { it.chat == c.id }

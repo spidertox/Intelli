@@ -316,7 +316,7 @@ private fun ChatFeedItem.messageIdOrNull(): String? = when (this) {
     is ChatFeedItem.StreamingMessage -> message.id
     is ChatFeedItem.User -> message.id
     is ChatFeedItem.Summary -> message.id
-    is ChatFeedItem.JarvisEvent -> message.id
+    is ChatFeedItem.EdithEvent -> message.id
     is ChatFeedItem.StepGroup -> steps.firstOrNull()?.messageId
     else -> null
 }
@@ -374,8 +374,8 @@ fun ChatScreen(
     }
 
     val conversations by viewModel.conversations.collectAsState(context = Dispatchers.Default)
-    val jarvisConversations by viewModel.jarvisConversations.collectAsState(context = Dispatchers.Default)
-    val jarvisEnabled by ai.intelli.data.jarvis.JarvisPreferences.enabled.state.collectAsState()
+    val edithConversations by viewModel.edithConversations.collectAsState(context = Dispatchers.Default)
+    val edithEnabled by ai.intelli.data.edith.EdithPreferences.enabled.state.collectAsState()
     val currentConv by viewModel.currentConversation.collectAsState()
     // a Claude Code subagent's transcript: it can only be read
     val isReadOnlyChat = currentConv?.readOnly == true
@@ -427,18 +427,18 @@ fun ChatScreen(
     val dshState by viewModel.dshBackend.state.collectAsState()
     val dshStatus by viewModel.dshBackend.status.collectAsState()
     val dshModelsError by viewModel.dshBackend.modelsError.collectAsState()
-    // a fresh Jarvis text chat has the agent picker too; switching starts it again with that agent, still a Jarvis chat
-    val jarvisManagers by ai.intelli.data.jarvis.JarvisManagers.managers.collectAsState()
-    val isJarvisTextChat = currentConv?.id?.let { it in jarvisManagers.keys } == true
+    // a fresh Edith text chat has the agent picker too; switching starts it again with that agent, still a Edith chat
+    val edithManagers by ai.intelli.data.edith.EdithManagers.managers.collectAsState()
+    val isEdithTextChat = currentConv?.id?.let { it in edithManagers.keys } == true
     val isFreshNewChat = currentConv == null || currentConv?.title == "New Chat"
     // switching the agent of a new chat starts it again under a new id: the text typed so far goes along to it (read
     // when the chat changes, see the draft effect below)
     val carryDraftToNewChat = remember { booleanArrayOf(false) }
     val pickAgent: (ai.intelli.domain.model.AgentKind) -> Unit = { agent ->
         val id = currentConv?.id
-        if (isJarvisTextChat && id != null) {
+        if (isEdithTextChat && id != null) {
             if (currentConv?.agent != agent) carryDraftToNewChat[0] = true
-            ai.intelli.data.jarvis.JarvisController.switchTextChatAgent(id, agent)
+            ai.intelli.data.edith.EdithController.switchTextChatAgent(id, agent)
         } else if (viewModel.setNewChatAgent(agent)) {
             carryDraftToNewChat[0] = true
         }
@@ -1563,15 +1563,15 @@ fun ChatScreen(
     val emptyHistory = remember { mutableStateListOf<String>() }
     val conversationBackStack = navigation.history.chatVisit?.conversations ?: emptyHistory
 
-    val startJarvisChat: (ai.intelli.domain.model.AgentKind?) -> Unit = { agent ->
+    val startEdithChat: (ai.intelli.domain.model.AgentKind?) -> Unit = { agent ->
         ai.intelli.ui.teams.TeamsNav.closeMainChat()
         conversationBackStack.clear()
-        val problem = ai.intelli.data.jarvis.JarvisController.startTextChat(agent)
+        val problem = ai.intelli.data.edith.EdithController.startTextChat(agent)
         if (problem != null) android.widget.Toast.makeText(context, problem, android.widget.Toast.LENGTH_LONG).show()
         else drawerState.closeForChat()
     }
-    val showJarvisShortcut = jarvisEnabled && !isJarvisTextChat
-    var showJarvisModeConfirmation by rememberSaveable { mutableStateOf(false) }
+    val showEdithShortcut = edithEnabled && !isEdithTextChat
+    var showEdithModeConfirmation by rememberSaveable { mutableStateOf(false) }
     val teamList by ai.intelli.data.teams.TeamCore.chatList.collectAsState(context = Dispatchers.Default)
     val newChatAgentPicker: @Composable () -> Unit = {
         val teamMembers by ai.intelli.data.teams.TeamCore.members.collectAsState()
@@ -1587,15 +1587,15 @@ fun ChatScreen(
             agents = enabledAgents,
             statusColors = agentEntries.associate { it.agent to it.color },
             statusLabels = agentEntries.associate { it.agent to it.label },
-            onNewJarvisChat = if (showJarvisShortcut) { { showJarvisModeConfirmation = true } } else null,
+            onNewEdithChat = if (showEdithShortcut) { { showEdithModeConfirmation = true } } else null,
             teamsSelected = linkedTeamMember != null,
             onOpenTeams = if (teamsAvailable) { { ai.intelli.ui.teams.TeamsOverlayState.showNewChatPicker.value = true } } else null
         )
     }
 
-    /** Opens a chat Jarvis points at (a task of its team) and keeps the way back to the Jarvis chat. */
-    // made once (it goes to the Jarvis cards in the list): reads the chat, rows and scroll position when tapped
-    val openJarvisLinkedChat: (String) -> Unit = remember(viewModel, conversationBackStack) {
+    /** Opens a chat Edith points at (a task of its team) and keeps the way back to the Edith chat. */
+    // made once (it goes to the Edith cards in the list): reads the chat, rows and scroll position when tapped
+    val openEdithLinkedChat: (String) -> Unit = remember(viewModel, conversationBackStack) {
         { targetId ->
             val currentId = currentConv?.id
             if (!currentId.isNullOrBlank() && !currentId.equals(targetId, ignoreCase = true)) {
@@ -1608,9 +1608,9 @@ fun ChatScreen(
     val navigateBackConversation: () -> Unit = {
         while (conversationBackStack.isNotEmpty()) {
             val prevId = conversationBackStack.removeAt(conversationBackStack.lastIndex)
-            // Jarvis chats are not in `conversations` (listed apart, under Jarvis) but are valid places to go back to
+            // Edith chats are not in `conversations` (listed apart, under Edith) but are valid places to go back to
             if (conversations.isEmpty() || conversations.any { it.id.equals(prevId, ignoreCase = true) } ||
-                jarvisConversations.any { it.id.equals(prevId, ignoreCase = true) } || prevId in jarvisManagers.keys) {
+                edithConversations.any { it.id.equals(prevId, ignoreCase = true) } || prevId in edithManagers.keys) {
                 viewModel.selectConversation(prevId)
                 break
             }
@@ -1770,9 +1770,9 @@ fun ChatScreen(
         val keepDraft = activeDraftKey == "new" && (inputState.text.isNotEmpty() || attachments.isNotEmpty() || isUploadingAttachment)
         viewModel.startNewChat(useSharedDraft = !keepDraft)
     }
-    val listedConversation = remember(currentConv?.id, HistoryRef(conversations), HistoryRef(jarvisConversations)) {
+    val listedConversation = remember(currentConv?.id, HistoryRef(conversations), HistoryRef(edithConversations)) {
         currentConv?.id?.let { id ->
-            conversations.firstOrNull { it.id == id } ?: jarvisConversations.firstOrNull { it.id == id }
+            conversations.firstOrNull { it.id == id } ?: edithConversations.firstOrNull { it.id == id }
         }
     }
     val canChooseProject = newChatEmpty && currentConv?.isEmptyDraft(messages, handoff) != false && !isReadOnlyChat && !isLoadingConversation &&
@@ -1860,9 +1860,9 @@ fun ChatScreen(
         ChatHistoryDrawer(
             pane = drawerState,
             conversations = conversations,
-            jarvisEnabled = jarvisEnabled,
-            jarvisConversations = jarvisConversations,
-            onNewJarvisChat = startJarvisChat,
+            edithEnabled = edithEnabled,
+            edithConversations = edithConversations,
+            onNewEdithChat = startEdithChat,
             enabledAgents = enabledAgents,
             teamsEnabled = teamsAvailable,
             teamChats = teamChats,
@@ -2502,13 +2502,13 @@ fun ChatScreen(
                 ai.intelli.ui.teams.TeamChatMenuDialogs(viewModel)
             }
 
-            // Jarvis chat: its command strip (mission, teams' tasks, voice replies, autopilot)
-            if (jarvisEnabled && currentConv != null && (isJarvisTextChat || jarvisConversations.any { it.id == currentConv?.id })) {
-                val jarvisToolsMissing = remember(messages) {
+            // Edith chat: its command strip (mission, teams' tasks, voice replies, autopilot)
+            if (edithEnabled && currentConv != null && (isEdithTextChat || edithConversations.any { it.id == currentConv?.id })) {
+                val edithToolsMissing = remember(messages) {
                     messages.lastOrNull { it.role == ai.intelli.domain.model.MessageRole.ASSISTANT }?.content
-                        ?.contains(ai.intelli.data.jarvis.JarvisSkill.MCP_MISSING) == true
+                        ?.contains(ai.intelli.data.edith.EdithSkill.MCP_MISSING) == true
                 }
-                ai.intelli.ui.jarvis.JarvisCommandStrip(chatId = currentConv!!.id, onOpenChat = openJarvisLinkedChat, toolsMissing = jarvisToolsMissing)
+                ai.intelli.ui.edith.EdithCommandStrip(chatId = currentConv!!.id, onOpenChat = openEdithLinkedChat, toolsMissing = edithToolsMissing)
             }
 
             // a minimized Antigravity voice call
@@ -2902,7 +2902,7 @@ fun ChatScreen(
                 remember(context, isLocalToolsInstalled, showLocalToolsInstallDialog) {
                     !LocalEnvironmentManager.isInstalled(context)
                 }
-            // Jarvis' chats are not in `conversations` (they are hidden and listed apart, under Jarvis), but they are
+            // Edith' chats are not in `conversations` (they are hidden and listed apart, under Edith), but they are
             // existing chats too: while one loads, show the loading skeleton like for any other chat
             val isExistingConversation = listedConversation != null && currentConv?.id != newChatDraftId
             // agy missing: the hub's "agy is not installed" error is also this chat's error, and an existing chat
@@ -3170,8 +3170,8 @@ fun ChatScreen(
                                     )
                                 }
                             }
-                            else -> if (isJarvisTextChat) {
-                                ai.intelli.ui.jarvis.JarvisChatWelcome { example ->
+                            else -> if (isEdithTextChat) {
+                                ai.intelli.ui.edith.EdithChatWelcome { example ->
                                     inputState.setTextAndPlaceCursorAtEnd(example)
                                 }
                             } else {
@@ -3206,7 +3206,7 @@ fun ChatScreen(
                                     }
                                     if (ai.intelli.ui.components.shouldShowStarterPrompts(
                                             isFreshNewChat = isFreshNewChat,
-                                            isJarvisTextChat = isJarvisTextChat,
+                                            isEdithTextChat = isEdithTextChat,
                                             isReadOnlyChat = isReadOnlyChat,
                                             isComposerOnline = emptyOnline,
                                             isComposerAuth = emptyAuth,
@@ -3342,7 +3342,7 @@ fun ChatScreen(
                                         feedItem.message.id == newestPrompt
                                     is ChatFeedItem.Summary -> feedItem.message.id == lastMsg?.id &&
                                         feedItem.message.createdAt >= feedOpenedAt
-                                    is ChatFeedItem.JarvisEvent -> feedItem.message.id == lastMsg?.id &&
+                                    is ChatFeedItem.EdithEvent -> feedItem.message.id == lastMsg?.id &&
                                         feedItem.message.createdAt >= feedOpenedAt
                                     is ChatFeedItem.AssistantBlock -> lastMsg != null && feedItem.messageId == lastMsg.id &&
                                         lastMsg.createdAt >= feedOpenedAt && feedItem.key !in workRows.slides
@@ -3389,9 +3389,9 @@ fun ChatScreen(
                                     if (feedItem.live) ai.intelli.data.voice.AgyVoiceCall.setMinimized(false)
                                     else openVoiceTranscript = feedItem.record
                                 }
-                                is ChatFeedItem.JarvisEvent -> Box(entrance) { ai.intelli.ui.jarvis.JarvisEventCard(
+                                is ChatFeedItem.EdithEvent -> Box(entrance) { ai.intelli.ui.edith.EdithEventCard(
                                     raw = feedItem.message.content,
-                                    onOpenChat = openJarvisLinkedChat
+                                    onOpenChat = openEdithLinkedChat
                                 ) }
                                 is ChatFeedItem.User -> {
                                     CompositionLocalProvider(LocalFeedItem provides feedItem.key) {
@@ -3844,20 +3844,20 @@ fun ChatScreen(
         }
     }
 
-    if (windowVisible && showJarvisModeConfirmation) {
+    if (windowVisible && showEdithModeConfirmation) {
         AlertDialog(
-            onDismissRequest = { showJarvisModeConfirmation = false },
+            onDismissRequest = { showEdithModeConfirmation = false },
             properties = DialogProperties(dismissOnClickOutside = false),
-            title = { Text(L.chat.screen.startJarvisModeTitle) },
-            text = { Text(L.chat.screen.startJarvisModeMessage(L.chat.screen.newChat)) },
+            title = { Text(L.chat.screen.startEdithModeTitle) },
+            text = { Text(L.chat.screen.startEdithModeMessage(L.chat.screen.newChat)) },
             confirmButton = {
                 TextButton(onClick = {
-                    showJarvisModeConfirmation = false
-                    startJarvisChat(null)
+                    showEdithModeConfirmation = false
+                    startEdithChat(null)
                 }) { Text(L.common.start) }
             },
             dismissButton = {
-                TextButton(onClick = { showJarvisModeConfirmation = false }) { Text(L.common.cancel) }
+                TextButton(onClick = { showEdithModeConfirmation = false }) { Text(L.common.cancel) }
             }
         )
     }

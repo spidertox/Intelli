@@ -3,7 +3,7 @@ package ai.intelli.data.memory
 import ai.intelli.data.agent.ChatCompletionMonitor
 import ai.intelli.data.checkpoint.ProjectCheckpoints
 import ai.intelli.data.files.AttachedFiles
-import ai.intelli.data.jarvis.JarvisPreferences
+import ai.intelli.data.edith.EdithPreferences
 import ai.intelli.data.memory.MemoryBridgeClient.SyncResult
 import ai.intelli.data.memory.MemoryBridgeClient.Turn
 import ai.intelli.data.remote.PromptExpansion
@@ -80,7 +80,7 @@ object MemorySync {
     }
 
     suspend fun sync(c: Conversation) {
-        if (c.agent == AgentKind.LOCAL || c.id.isBlank() || JarvisPreferences.isJarvisChat(c.id)) return
+        if (c.agent == AgentKind.LOCAL || c.id.isBlank() || EdithPreferences.isEdithChat(c.id)) return
         if (!AgentMemory.isOnFor(c.agent)) return
         // Await the actual final screen, even on a slow connection. A chat
         // switch cancels the open observer and releases background completions.

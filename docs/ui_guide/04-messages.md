@@ -22,7 +22,7 @@ Core files: [ChatFeedCache.kt](../../app/src/main/java/ai/intelli/ui/chat/ChatFe
 | `StreamingMessage`, `AssistantBlock` | Open canvas column with identical styles, code, and table renderers |
 | `AssistantFooter` | Single compact action row with usage counts, Copy, Read Aloud, retry, and details |
 | `Summary` | Centered checkpoint marker; expands in place with available actions |
-| `JarvisEvent`, `VoiceCall` | Compact event/call row linked to call or transcript |
+| `EdithEvent`, `VoiceCall` | Compact event/call row linked to call or transcript |
 
 ## 2. Prompt bubble & open answer
 

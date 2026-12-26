@@ -12,7 +12,7 @@ import ai.intelli.ui.chat.ChatViewModel
 
 /**
  * One member session on its agent (docs/teams/02-runtime.md § Sessions): a native chat driven without a screen, the
- * way Jarvis' task chats are (JarvisTasks), but owned by Teams. Each agent's backend instance is used only for this chat.
+ * way Edith' task chats are (EdithTasks), but owned by Teams. Each agent's backend instance is used only for this chat.
  */
 abstract class EngineSession(val agent: AgentKind, val nativeId: String) {
     /** Current native chat id (Codex provider switches rekey the thread to a new id). */

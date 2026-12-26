@@ -8,10 +8,10 @@ import android.util.Log
 import android.widget.Toast
 import ai.intelli.MainActivity
 import ai.intelli.TerminalActivity
-import ai.intelli.data.jarvis.JarvisLauncher
+import ai.intelli.data.edith.EdithLauncher
 import ai.intelli.data.security.AppIntentKey
 import ai.intelli.i18n.L
-import ai.intelli.data.jarvis.JarvisTalkActivity
+import ai.intelli.data.edith.EdithTalkActivity
 import ai.intelli.data.voice.VoiceCallLaunchActivity
 import ai.intelli.data.voice.VoiceCallLauncher
 import ai.intelli.ui.bubble.FloatingChatActivity
@@ -20,7 +20,7 @@ import ai.intelli.ui.miniapps.MiniAppsActivity
 
 /**
  * The invisible screen every home-screen shortcut, app-icon menu entry and widget tap opens (see [HomeLinks]). It
- * hands the link on and closes at once: the voice call, Jarvis, the floating chat, the terminal window, the mini apps
+ * hands the link on and closes at once: the voice call, Edith, the floating chat, the terminal window, the mini apps
  * and background scripts open on their own; everything else opens in the app ([HomeRouter]).
  */
 class HomeLaunchActivity : SafeActivity() {
@@ -48,9 +48,9 @@ class HomeLaunchActivity : SafeActivity() {
             HomeLinks.Target.VoiceCall ->
                 if (!trusted) openApp(intent)
                 else startActivity(Intent(this, VoiceCallLaunchActivity::class.java).setAction(VoiceCallLauncher.ACTION_CALL))
-            HomeLinks.Target.Jarvis ->
+            HomeLinks.Target.Edith ->
                 if (!trusted) openApp(intent)
-                else startActivity(Intent(this, JarvisTalkActivity::class.java).setAction(JarvisLauncher.ACTION_TALK))
+                else startActivity(Intent(this, EdithTalkActivity::class.java).setAction(EdithLauncher.ACTION_TALK))
             HomeLinks.Target.TerminalWindow ->
                 startActivity(Intent(this, TerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             HomeLinks.Target.MiniApps ->

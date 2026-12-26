@@ -89,7 +89,7 @@ internal suspend fun playSpeechAudio(
     }
 }
 
-/** Bind only for the lifetime of an explicit Settings action. Never start Jarvis for a voice test. */
+/** Bind only for the lifetime of an explicit Settings action. Never start Edith for a voice test. */
 private suspend fun <T> withDevice(context: Context, block: suspend (TextToSpeech) -> T): T =
     withContext(Dispatchers.Main.immediate) {
         val ready = CompletableDeferred<Boolean>()

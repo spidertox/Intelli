@@ -59,10 +59,10 @@ internal object SettingsSearchData {
         for (s in SettingsSection.entries) {
             if (s in NOT_PAGES || !available(s)) continue
             val aliases = when (s) {
-                SettingsSection.JARVIS_AGENT -> "voice agent backend model"
-                SettingsSection.JARVIS_AVATAR -> "custom avatar images orb"
-                SettingsSection.JARVIS_SHORTCUTS -> "voice commands phrases stop repeat interrupt"
-                SettingsSection.JARVIS_COMMAND_CENTER -> "manager autopilot"
+                SettingsSection.EDITH_AGENT -> "voice agent backend model"
+                SettingsSection.EDITH_AVATAR -> "custom avatar images orb"
+                SettingsSection.EDITH_SHORTCUTS -> "voice commands phrases stop repeat interrupt"
+                SettingsSection.EDITH_COMMAND_CENTER -> "manager autopilot"
                 SettingsSection.TEAMS_FRESH -> "new chat context reset summary"
                 SettingsSection.TEAMS_RULE -> "idle tokens smart always continue"
                 SettingsSection.TEAMS_NOTIFICATIONS -> "alerts quiet hours schedule"
@@ -85,8 +85,8 @@ internal object SettingsSearchData {
                 SettingsSection.GITLAB -> "glab gitlab git clone repo self hosted"
                 else -> ""
             }
-            val jarvis = if (s == SettingsSection.LANGUAGE) "app_language" else null
-            out += SettingsIndexEntry("page:${s.name}", s, null, s.title, s.subtitle, aliases, jarvis, Kind.PAGE, path(s, null, includeSelf = false, chroot = chroot))
+            val edith = if (s == SettingsSection.LANGUAGE) "app_language" else null
+            out += SettingsIndexEntry("page:${s.name}", s, null, s.title, s.subtitle, aliases, edith, Kind.PAGE, path(s, null, includeSelf = false, chroot = chroot))
         }
         for (s in listOf(SettingsSection.CLAUDE_PAGE, SettingsSection.OPENCODE_PAGE, SettingsSection.CODEX_PAGE, SettingsSection.DSH_PAGE)) {
             if (!available(s)) continue
@@ -109,7 +109,7 @@ internal object SettingsSearchData {
             out += SettingsIndexEntry(
                 id = f[0], section = section, page = page,
                 title = GeneratedSettingsIndex.title(i), hint = GeneratedSettingsIndex.hint(i),
-                keywords = f.getOrNull(2).orEmpty(), jarvis = f.getOrNull(3)?.takeIf { it.isNotEmpty() },
+                keywords = f.getOrNull(2).orEmpty(), edith = f.getOrNull(3)?.takeIf { it.isNotEmpty() },
                 kind = Kind.SETTING, path = path(section, page, chroot = chroot), generatedRow = i
             )
         }

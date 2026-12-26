@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
  * State of the chat on screen, shared between ChatViewModel and the agent backend that owns the active conversation.
  */
 class ChatSessionStore {
-    /** Terminal events for the app-managed queue. Other sessions (Teams, Jarvis) have no listener. */
+    /** Terminal events for the app-managed queue. Other sessions (Teams, Edith) have no listener. */
     var onTurnEnded: (AgentKind, String, Boolean, Boolean) -> Unit = { _, _, _, _ -> }
     var onThreadMoved: (AgentKind, String, String) -> Unit = { _, _, _ -> }
 

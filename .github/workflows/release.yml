@@ -103,7 +103,7 @@ jobs:
             --tests "ai.intelli.data.local.*" \
             --tests "ai.intelli.data.netcap.*" \
             --tests "ai.intelli.data.privatespace.*" \
-            --tests "ai.intelli.data.jarvis.*" \
+            --tests "ai.intelli.data.edith.*" \
             --tests "ai.intelli.data.remote.*" \
             --tests "ai.intelli.data.agent.claude.*" \
             --tests "ai.intelli.data.agent.codex.*" \

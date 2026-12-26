@@ -144,7 +144,7 @@ func mustJSON(v interface{}) string {
 func TestMcpServersGoIntoTheConfig(t *testing.T) {
 	home := t.TempDir()
 	m := NewManager(home, home, "")
-	res := doJSON(t, m, http.MethodPut, "/api/opencode/mcp/jarvis_mcp", `{"type":"remote","url":"http://127.0.0.1:8765/jarvis","headers":{"X-Device-Id":"d1"}}`)
+	res := doJSON(t, m, http.MethodPut, "/api/opencode/mcp/edith_mcp", `{"type":"remote","url":"http://127.0.0.1:8765/edith","headers":{"X-Device-Id":"d1"}}`)
 	if res["success"] != true {
 		t.Fatalf("add: %v", res)
 	}
@@ -163,16 +163,16 @@ func TestMcpServersGoIntoTheConfig(t *testing.T) {
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Mcp.Servers["jarvis_mcp"]["url"] != "http://127.0.0.1:8765/jarvis" {
+	if cfg.Mcp.Servers["edith_mcp"]["url"] != "http://127.0.0.1:8765/edith" {
 		t.Fatalf("config: %s", data)
 	}
 	res = doJSON(t, m, http.MethodGet, "/api/opencode/mcp", "")
-	if _, ok := res["servers"].(map[string]interface{})["jarvis_mcp"]; !ok {
+	if _, ok := res["servers"].(map[string]interface{})["edith_mcp"]; !ok {
 		t.Fatalf("list: %v", res)
 	}
-	doJSON(t, m, http.MethodDelete, "/api/opencode/mcp/jarvis_mcp", "")
+	doJSON(t, m, http.MethodDelete, "/api/opencode/mcp/edith_mcp", "")
 	data, _ = os.ReadFile(m.configPath())
-	if strings.Contains(string(data), "jarvis_mcp") {
+	if strings.Contains(string(data), "edith_mcp") {
 		t.Fatalf("not removed: %s", data)
 	}
 }
