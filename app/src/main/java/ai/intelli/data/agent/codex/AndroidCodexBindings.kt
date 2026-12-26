@@ -10,7 +10,7 @@ import ai.intelli.data.context.GlobalContext
 import ai.intelli.data.daemon.IdeDaemonManager
 import ai.intelli.data.files.AttachedFiles
 import ai.intelli.data.files.FileExplorerApi
-import ai.intelli.data.jarvis.JarvisManagers
+import ai.intelli.data.edith.EdithManagers
 import ai.intelli.data.media.InlineMediaStore
 import ai.intelli.data.preferences.AuthPreferences
 import ai.intelli.data.remote.AgyBridgeService
@@ -64,17 +64,17 @@ class AndroidCodexBackendHost(private val application: Application) : CodexBacke
     }
 
     override suspend fun publishDraft(draftId: String, threadId: String, publish: () -> Unit) {
-        if (!JarvisManagers.isTextManager(draftId)) return publish()
+        if (!EdithManagers.isTextManager(draftId)) return publish()
         // Keep screen sends from seeing a new ID with the old manager, or vice versa.
         withContext(Dispatchers.Main.immediate) {
-            JarvisManagers.adoptCodexDraft(draftId, threadId)
+            EdithManagers.adoptCodexDraft(draftId, threadId)
             publish()
         }
     }
 
-    // Jarvis composed its manager_id before thread/start. Use the same real id for MCP and Codex.
+    // Edith composed its manager_id before thread/start. Use the same real id for MCP and Codex.
     override fun promptForThread(draftId: String, threadId: String, prompt: String): String =
-        if (draftId.startsWith("codex-new-") && JarvisManagers.isTextManager(threadId)) {
+        if (draftId.startsWith("codex-new-") && EdithManagers.isTextManager(threadId)) {
             PromptExpansion.replaceInHiddenPrefix(prompt, draftId, threadId)
         } else prompt
 

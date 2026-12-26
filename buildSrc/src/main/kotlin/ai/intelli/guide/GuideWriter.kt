@@ -46,8 +46,8 @@ object GuideWriter {
             "${agent.uppercase()}_PAGE" to pages(source("${agent}SettingsScreen"), "${agent}SettingsPage")
         }
         val parents = mutableMapOf<String, String>()
-        val jarvis = sections.substringAfter("val jarvisPage:").substringBefore("else ->")
-        Regex("""(JARVIS_\w+)\s*->""").findAll(jarvis).forEach { parents[it.groupValues[1]] = "JARVIS" }
+        val edith = sections.substringAfter("val edithPage:").substringBefore("else ->")
+        Regex("""(EDITH_\w+)\s*->""").findAll(edith).forEach { parents[it.groupValues[1]] = "EDITH" }
         // Use the same canonical breadcrumbs as Settings search. Handle grouped, wrapped branches.
         val branches = sections.substringAfter("internal fun parentFor(").substringAfter("when (this) {")
             .substringBefore("else ->").replace(Regex("""//[^\n]*"""), "").replace(Regex(""",\s*"""), ",")

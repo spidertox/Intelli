@@ -541,7 +541,7 @@ def scope_of(path):
     if rel.startswith('i18n/'):
         return None
     if name.endswith('Mcp.kt') or '/mcp/' in rel or 'Prompt' in name or name in (
-            'GlobalContext.kt', 'ThemeTokens.kt', 'PromptExpansion.kt', 'JarvisSkill.kt', 'WebViewExtensionDeveloper.kt',
+            'GlobalContext.kt', 'ThemeTokens.kt', 'PromptExpansion.kt', 'EdithSkill.kt', 'WebViewExtensionDeveloper.kt',
             'CrashHandler.kt', 'ChatWebViewCache.kt', 'BrowserIdentity.kt'):
         return None
     if rel.startswith(('ui/', 'theme/', 'crash/')) or '/' not in rel:

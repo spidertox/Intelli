@@ -28,7 +28,7 @@ From [SettingsHome.kt](../../app/src/main/java/ai/intelli/ui/settings/home/Setti
 | | `LANGUAGE` | Violet |
 | | `HOME_SCREEN` | Orange |
 | AI | `AGENTS` | Blue |
-| | `JARVIS` | Violet |
+| | `EDITH` | Violet |
 | | `TEAMS` | Green |
 | Workspace | `TERMINAL` | Green |
 | | `CONNECTIONS` | Blue |
@@ -53,7 +53,7 @@ From [SettingsHome.kt](../../app/src/main/java/ai/intelli/ui/settings/home/Setti
 | [setup.md](08-settings/setup.md) | Shared installation UI, REA, Device access (ADB/Shizuku/root), Automation, Android dev, Netcap |
 | [runtime.md](08-settings/runtime.md) | Connections, Ubuntu chroot, Server profiles, Connect to PC, GitHub/GitLab, Terminal & X11 |
 | [agents.md](08-settings/agents.md) | All 7 agents (incl. `ACP`, `DSH`, `LOCAL`), Agent updates, Global context, Memory, EGM, Extensions |
-| [assistants.md](08-settings/assistants.md) | Jarvis & Teams settings |
+| [assistants.md](08-settings/assistants.md) | Edith & Teams settings |
 | [system.md](08-settings/system.md) | Data & recovery, Backups, Checkpoints, About & help, SupportCoffee, PostHog, Developer options |
 | [inventory.md](08-settings/inventory.md) | Complete Intelli `SettingsSection` routes & file ownership |
 | [acceptance.md](08-settings/acceptance.md) | Coverage map, navigation sign-off, perf targets & acceptance checklist |

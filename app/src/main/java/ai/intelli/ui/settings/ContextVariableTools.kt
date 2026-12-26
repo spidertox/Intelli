@@ -194,7 +194,7 @@ private fun DraftPreview(entry: GlobalContext.Entry, config: PromptVariables.Con
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (config.enabled) labels.draftHint else labels.disabledHint,
                     style = MaterialTheme.typography.bodySmall)
-                if (entry.forJarvis) Text(labels.jarvisHint, style = MaterialTheme.typography.bodySmall)
+                if (entry.forEdith) Text(labels.edithHint, style = MaterialTheme.typography.bodySmall)
                 if (scripts.isNotEmpty()) Text(labels.scriptHint, style = MaterialTheme.typography.bodySmall)
                 for (script in scripts) {
                     Text("{{${script.name}}} · ${script.value}", fontFamily = FontFamily.Monospace,

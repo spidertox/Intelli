@@ -780,7 +780,7 @@ func (m *Manager) handleFetchModels(w http.ResponseWriter, r *http.Request) {
 
 // ---------------------------------------------------------------- MCP servers added from the app
 
-// MCP servers the app adds (the Jarvis server, …) live in the bridge's config like the custom providers: OpenCode's own
+// MCP servers the app adds (the Edith server, …) live in the bridge's config like the custom providers: OpenCode's own
 // "add MCP server" API keeps them only until it restarts.
 
 func (m *Manager) mcpPath() string { return filepath.Join(m.dataDir(), "mcp_servers.json") }

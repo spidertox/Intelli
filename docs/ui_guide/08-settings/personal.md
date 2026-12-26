@@ -22,7 +22,7 @@ Follows [8.alpha](alpha.md#appearance-appearance) and [design rules](design.md):
 ### Notifications (`NOTIFICATIONS`)
 Files: [NotificationsPage.kt](../../../app/src/main/java/ai/intelli/ui/settings/notifications/NotificationsPage.kt), [ChatAlertsSettings.kt](../../../app/src/main/java/ai/intelli/ui/attention/ChatAlertsSettings.kt).
 - Inert sample “Waiting for you” banner (never dispatches a real notification).
-- Groups: **Chat events** (master, Needs you, Finished, OS-disabled handoff), **Presentation** (banner, sound, pop-up + Android channel status), **Vibration** (finished & attention patterns), **Also manage** (links to `TEAMS_NOTIFICATIONS` and `JARVIS_ANNOUNCEMENTS`).
+- Groups: **Chat events** (master, Needs you, Finished, OS-disabled handoff), **Presentation** (banner, sound, pop-up + Android channel status), **Vibration** (finished & attention patterns), **Also manage** (links to `TEAMS_NOTIFICATIONS` and `EDITH_ANNOUNCEMENTS`).
 
 ### Battery (`BATTERY`)
 File: [BatteryPage.kt](../../../app/src/main/java/ai/intelli/ui/settings/BatteryPage.kt) — sits in Personalize on Intelli's Settings Home for background execution & battery optimization guidance.

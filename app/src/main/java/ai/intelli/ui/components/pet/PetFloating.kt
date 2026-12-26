@@ -566,8 +566,8 @@ object PetFloating : LifecycleOwner, SavedStateRegistryOwner {
 
     /** Stop on the glance: the chat's current turn ends (as its stop button in the chat). */
     private fun stopFromGlance(c: ai.intelli.data.attention.AttentionHub.ChatState) {
-        if (!ai.intelli.data.jarvis.JarvisController.isAttached) return
-        scope.launch { runCatching { ai.intelli.data.jarvis.JarvisDriver.stop(c.id) }.onFailure { Log.w(TAG, "stop: ${it.message}") } }
+        if (!ai.intelli.data.edith.EdithController.isAttached) return
+        scope.launch { runCatching { ai.intelli.data.edith.EdithDriver.stop(c.id) }.onFailure { Log.w(TAG, "stop: ${it.message}") } }
     }
 
     /** Opens Intelli on Settings → Pets (the pet's menu). */

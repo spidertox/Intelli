@@ -2,7 +2,7 @@ package ai.intelli.ui.settings.speech
 
 import ai.intelli.data.audio.ChatReadAloud
 import ai.intelli.data.audio.speech.*
-import ai.intelli.data.jarvis.JarvisPreferences as Jarvis
+import ai.intelli.data.edith.EdithPreferences as Edith
 import ai.intelli.i18n.L
 import ai.intelli.ui.settings.LocalSettingsPresented
 import ai.intelli.ui.settings.SettingsSection
@@ -30,8 +30,8 @@ internal fun ReadAloudSettings() {
 }
 
 internal val VoiceProvider.title: String get() = when (this) {
-    VoiceProvider.DEVICE -> L.jarvis.settings.thisDevice
-    VoiceProvider.GOOGLE -> L.jarvis.settings.googleCloud
+    VoiceProvider.DEVICE -> L.edith.settings.thisDevice
+    VoiceProvider.GOOGLE -> L.edith.settings.googleCloud
     VoiceProvider.OPENAI -> L.settings.targets.openAi
     VoiceProvider.FISH -> L.speech.fish
     VoiceProvider.ELEVEN -> L.speech.eleven
@@ -56,8 +56,8 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
     val p by store.current.collectAsState()
     val provider = p.provider
     val custom = provider == VoiceProvider.CUSTOM
-    val speed = if (chat) ChatReadAloud.state.collectAsState().value.speed else Jarvis.ttsRate.state.collectAsState().value
-    val pitch = if (chat) p.pitch else Jarvis.ttsPitch.state.collectAsState().value
+    val speed = if (chat) ChatReadAloud.state.collectAsState().value.speed else Edith.ttsRate.state.collectAsState().value
+    val pitch = if (chat) p.pitch else Edith.ttsPitch.state.collectAsState().value
     fun edit(change: (VoiceProfile) -> VoiceProfile) = store.edit(provider, change)
     searchDependency(provider == VoiceProvider.DEVICE, "common.voice", L.common.voice) { it == "speech.browse" }
     searchDependency(provider == VoiceProvider.ELEVEN && !p.hasLanguage, "speech.model", L.speech.model) {
@@ -72,7 +72,7 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
             "speech.mine" -> provider != VoiceProvider.FISH
             "settings.targets.voiceUrl" -> provider != VoiceProvider.OPENAI
             "speech.endpoint", "speech.header", "speech.bearer", "speech.body", "speech.path" -> !custom
-            "jarvis.settings.pitch" -> !p.hasPitch
+            "edith.settings.pitch" -> !p.hasPitch
             else -> false
         }
     }
@@ -85,12 +85,12 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
         }
         if (chat) SearchableSetting(SettingsSection.READ_ALOUD, L.settings.targets.voiceEngine,
             keywords = "speech text to speech tts android fish audio elevenlabs openai google custom", content = choice)
-        else SearchableSetting(SettingsSection.JARVIS_ENGINE, L.settings.targets.voiceEngine,
+        else SearchableSetting(SettingsSection.EDITH_ENGINE, L.settings.targets.voiceEngine,
             keywords = "text to speech tts android fish audio elevenlabs openai google custom",
-            jarvis = "jarvis_voice_engine", content = choice)
+            edith = "edith_voice_engine", content = choice)
         if (p.online) VoiceInset {
-            VoiceHint(if (chat) L.speech.chatDisclosure else L.speech.jarvisDisclosure)
-            if (!chat) VoiceHint(L.jarvis.settings.ifTheOnlineVoiceFailsJarvis)
+            VoiceHint(if (chat) L.speech.chatDisclosure else L.speech.edithDisclosure)
+            if (!chat) VoiceHint(L.edith.settings.ifTheOnlineVoiceFailsEdith)
         }
     }
     key(provider) {
@@ -99,10 +99,10 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
                 VoiceInset {
                     val modifier = if (custom) {
                         if (chat) Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.speech.endpoint)
-                        else Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.endpoint)
+                        else Modifier.searchableSetting(SettingsSection.EDITH_ENGINE, L.speech.endpoint)
                     } else {
                         if (chat) Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.settings.targets.voiceUrl)
-                        else Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.settings.targets.voiceUrl)
+                        else Modifier.searchableSetting(SettingsSection.EDITH_ENGINE, L.settings.targets.voiceUrl)
                     }
                     SettingsField(if (custom) L.speech.endpoint else L.settings.targets.voiceUrl, p.url,
                         modifier.fillMaxWidth(), error = if (p.origin == null && p.url.isNotEmpty()) L.speech.urlError else null,
@@ -115,7 +115,7 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
                 SettingsRule()
                 VoiceInset {
                     val tag = if (chat) Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.speech.header)
-                        else Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.header)
+                        else Modifier.searchableSetting(SettingsSection.EDITH_ENGINE, L.speech.header)
                     SettingsField(L.speech.header, p.authHeader, tag.fillMaxWidth(), example = L.speech.headerHint) { value ->
                         edit { it.copy(authHeader = value) }
                     }
@@ -125,7 +125,7 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
                     SettingsSwitch(L.speech.bearer, p.bearer, { on -> edit { it.copy(bearer = on) } })
                 }
                 if (chat) SearchableSetting(SettingsSection.READ_ALOUD, L.speech.bearer, content = bearer)
-                else SearchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.bearer, content = bearer)
+                else SearchableSetting(SettingsSection.EDITH_ENGINE, L.speech.bearer, content = bearer)
             }
         }
         SettingsCardRow {
@@ -139,7 +139,7 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
                     SettingsSwitch(L.speech.mine, p.workspaceOnly, { on -> edit { it.copy(workspaceOnly = on) } })
                 }
                 if (chat) SearchableSetting(SettingsSection.READ_ALOUD, L.speech.mine, keywords = "fish private voices", content = mine)
-                else SearchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.mine, keywords = "fish private voices", content = mine)
+                else SearchableSetting(SettingsSection.EDITH_ENGINE, L.speech.mine, keywords = "fish private voices", content = mine)
                 SettingsRule()
             }
             VoiceSelection(store, p, chat)
@@ -161,7 +161,7 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
                     }
                 }
                 if (chat) SearchableSetting(SettingsSection.READ_ALOUD, L.speech.bitrate, keywords = "mp3 quality kbps", content = bitrate)
-                else SearchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.bitrate, keywords = "mp3 quality kbps", content = bitrate)
+                else SearchableSetting(SettingsSection.EDITH_ENGINE, L.speech.bitrate, keywords = "mp3 quality kbps", content = bitrate)
                 if (provider == VoiceProvider.ELEVEN && p.bitrate == 192) VoiceInset { VoiceHint(L.speech.creator) }
             }
         }
@@ -175,16 +175,16 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
             }
             if (p.hasPitch) {
                 SettingsRule()
-                SearchableSetting(SettingsSection.READ_ALOUD, L.jarvis.settings.pitch, keywords = "voice tone high low") {
+                SearchableSetting(SettingsSection.READ_ALOUD, L.edith.settings.pitch, keywords = "voice tone high low") {
                     VoiceInset {
-                        SettingsSlider(L.jarvis.settings.pitch, pitch, .5f..2f, 14, format = { "%.1f".format(it) },
+                        SettingsSlider(L.edith.settings.pitch, pitch, .5f..2f, 14, format = { "%.1f".format(it) },
                             adjustment = .1f, numericButtons = true, onChange = { value -> edit { it.copy(pitch = value) } })
                     }
                 }
             }
         }
     }
-    VoiceTest(store, p, speed, pitch, if (chat) SettingsSection.READ_ALOUD else SettingsSection.JARVIS_ENGINE)
+    VoiceTest(store, p, speed, pitch, if (chat) SettingsSection.READ_ALOUD else SettingsSection.EDITH_ENGINE)
 }
 
 @Composable
@@ -211,7 +211,7 @@ private fun VoiceModel(store: VoiceProfiles, p: VoiceProfile, chat: Boolean) {
         }
     }
     if (chat) SearchableSetting(SettingsSection.READ_ALOUD, L.speech.model, keywords = "tts-1 flash multilingual s3 pro", content = model)
-    else SearchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.model, keywords = "tts-1 flash multilingual s3 pro", content = model)
+    else SearchableSetting(SettingsSection.EDITH_ENGINE, L.speech.model, keywords = "tts-1 flash multilingual s3 pro", content = model)
     if (custom && LocalSettingsPresented.current) {
         var value by remember { mutableStateOf(p.modelId) }
         AlertDialog(onDismissRequest = { custom = false }, title = { Text(L.speech.otherModel) },
@@ -229,7 +229,7 @@ private fun CustomRequest(store: VoiceProfiles, p: VoiceProfile, chat: Boolean) 
     SettingsCardRow {
         VoiceInset {
             val body = if (chat) Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.speech.body, keywords = "custom json template")
-                else Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.body, keywords = "custom json template")
+                else Modifier.searchableSetting(SettingsSection.EDITH_ENGINE, L.speech.body, keywords = "custom json template")
             OutlinedTextField(p.template, { value -> store.edit(p.provider) { it.copy(template = value) } },
                 modifier = body.fillMaxWidth(), minLines = 3, maxLines = 9, label = { Text(L.speech.body) },
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace))
@@ -238,7 +238,7 @@ private fun CustomRequest(store: VoiceProfiles, p: VoiceProfile, chat: Boolean) 
         SettingsRule()
         VoiceInset {
             val path = if (chat) Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.speech.path, keywords = "base64 audio response")
-                else Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.path, keywords = "base64 audio response")
+                else Modifier.searchableSetting(SettingsSection.EDITH_ENGINE, L.speech.path, keywords = "base64 audio response")
             SettingsField(L.speech.path, p.audioPath, path.fillMaxWidth(), example = L.speech.pathHint) { value ->
                 store.edit(p.provider) { it.copy(audioPath = value) }
             }

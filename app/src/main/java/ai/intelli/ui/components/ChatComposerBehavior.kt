@@ -89,19 +89,19 @@ fun resolveChatInputActionCluster(
 }
 
 /**
- * Returns `true` only when a fresh non-Jarvis, non-read-only chat is ready for user input and should
+ * Returns `true` only when a fresh non-Edith, non-read-only chat is ready for user input and should
  * display starter prompt chips below the empty-state heading.
  */
 fun shouldShowStarterPrompts(
     isFreshNewChat: Boolean,
-    isJarvisTextChat: Boolean,
+    isEdithTextChat: Boolean,
     isReadOnlyChat: Boolean,
     isComposerOnline: Boolean,
     isComposerAuth: Boolean,
     isNetworkConnected: Boolean,
     activeAgent: AgentKind
 ): Boolean {
-    if (!isFreshNewChat || isJarvisTextChat || isReadOnlyChat) return false
+    if (!isFreshNewChat || isEdithTextChat || isReadOnlyChat) return false
     if (!isComposerOnline || !isComposerAuth) return false
     return isNetworkConnected || activeAgent == AgentKind.LOCAL || activeAgent == AgentKind.ACP
 }

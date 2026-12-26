@@ -136,11 +136,11 @@ class ChatComposerBehaviorTest {
     }
 
     @Test
-    fun starterPromptsShowOnlyOnFreshReadyNonJarvisChat() {
+    fun starterPromptsShowOnlyOnFreshReadyNonEdithChat() {
         assertTrue(
             shouldShowStarterPrompts(
                 isFreshNewChat = true,
-                isJarvisTextChat = false,
+                isEdithTextChat = false,
                 isReadOnlyChat = false,
                 isComposerOnline = true,
                 isComposerAuth = true,
@@ -152,7 +152,7 @@ class ChatComposerBehaviorTest {
         assertTrue(
             shouldShowStarterPrompts(
                 isFreshNewChat = true,
-                isJarvisTextChat = false,
+                isEdithTextChat = false,
                 isReadOnlyChat = false,
                 isComposerOnline = true,
                 isComposerAuth = true,
@@ -164,7 +164,7 @@ class ChatComposerBehaviorTest {
         assertFalse(
             shouldShowStarterPrompts(
                 isFreshNewChat = true,
-                isJarvisTextChat = false,
+                isEdithTextChat = false,
                 isReadOnlyChat = false,
                 isComposerOnline = true,
                 isComposerAuth = true,
@@ -172,7 +172,7 @@ class ChatComposerBehaviorTest {
                 activeAgent = AgentKind.AGY
             )
         )
-        // Jarvis uses its own welcome cards; unauthenticated/offline/read-only/started chats hide chips
+        // Edith uses its own welcome cards; unauthenticated/offline/read-only/started chats hide chips
         assertFalse(shouldShowStarterPrompts(true, true, false, true, true, true, AgentKind.AGY))
         assertFalse(shouldShowStarterPrompts(false, false, false, true, true, true, AgentKind.AGY))
         assertFalse(shouldShowStarterPrompts(true, false, true, true, true, true, AgentKind.AGY))

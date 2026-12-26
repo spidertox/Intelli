@@ -149,7 +149,7 @@ internal object DeepLinkCodec {
                 AppDeepLink.Web(url)
             }
             "miniapps", "mini-apps", "mini_apps" -> AppDeepLink.MiniApps
-            "script", "terminal-window", "voice", "jarvis", "float" -> AppDeepLink.AndroidOnly(authority)
+            "script", "terminal-window", "voice", "edith", "float" -> AppDeepLink.AndroidOnly(authority)
             else -> null
         }
     }

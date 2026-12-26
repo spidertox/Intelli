@@ -84,16 +84,16 @@ class HistorySnapshotTest {
 
     @Test fun searchAndFiltersDoNotOverwriteTheOriginalView() {
         val chats = List(1_000) { chat(it).copy(agent = if (it % 3 == 0) AgentKind.CODEX else AgentKind.CLAUDE) }
-        val jarvis = listOf(chat(1001))
-        val input = HistoryInput(chats, jarvis)
+        val edith = listOf(chat(1001))
+        val input = HistoryInput(chats, edith)
         val all = HistorySnapshot.build(input)
         val filter = HistoryFilter(HistorySource.Agent(AgentKind.CODEX), "/workspace/0")
-        val search = HistorySnapshot.build(HistoryInput(chats, jarvis,
+        val search = HistorySnapshot.build(HistoryInput(chats, edith,
             options = HistoryOptions(filter, query = "chat 12")), all)
         assertEquals(listOf("c12", "c120"), search.rows.items.filterIsInstance<HistoryRow.Session>().map { it.key })
         assertTrue(search.candidates.size > search.count)
-        val other = HistorySnapshot.build(HistoryInput(chats, jarvis,
-            options = HistoryOptions(HistoryFilter(HistorySource.Jarvis))), search)
+        val other = HistorySnapshot.build(HistoryInput(chats, edith,
+            options = HistoryOptions(HistoryFilter(HistorySource.Edith))), search)
         assertEquals(1, other.count)
         assertEquals(2, other.rows.index("c1001"))
         assertEquals(1000, all.count)

@@ -6,7 +6,7 @@ internal object McpDeviceId {
     const val HEADER = "X-Device-Id"
 
     private val bridgePaths = setOf(
-        "/android", "/browser", "/extension_developer", "/google_flow", "/jarvis", "/language",
+        "/android", "/browser", "/extension_developer", "/google_flow", "/edith", "/language",
         "/mini_app_developer", "/network", "/notes", "/pet", "/team", "/terminal", "/theme"
     )
 

@@ -137,7 +137,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     AGY_CLOUD({ L.settings.dialog.cloudAgents }, { L.settings.dialog.antigravityChatsOnAGoogleCloud }),
     AGY_VOICE({ L.settings.dialog.voiceCalls }, { L.settings.dialog.theVoiceCallTileAndShortcut }),
     CLAUDE({ L.common.claudeCode }, { L.settings.dialog.accountModelsPermissionsMcpPluginsMemory }),
-    /** One Claude Code page (which one: the agent page enum); not a page of its own for Jarvis. */
+    /** One Claude Code page (which one: the agent page enum); not a page of its own for Edith. */
     CLAUDE_PAGE({ L.common.claudeCode }, { L.settings.dialog.accountModelsPermissionsMcpPluginsMemory }),
     OPENCODE({ L.drawer.chatHistoryDrawer.opencode }, { L.settings.dialog.cliProvidersCustomOpenaiCompatible }),
     /** One OpenCode page (which one: the agent page enum). */
@@ -165,22 +165,22 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     EGM_REPORTS({ L.settings.agents.reports }, { L.settings.egm.inTheProjectFolderEachTopic }),
     EGM_INSTRUCTIONS({ L.settings.egm.instructions }, { L.settings.egm.whatEachCommandTellsTheAgent }),
     EGM({ L.settings.agents.egm }, { L.settings.dialog.planADesignAndHaveFresh }),
-    JARVIS_SEND({ L.settings.assistants.send }, { "" }),
-    JARVIS_FOLLOW_UP({ L.settings.assistants.followUp }, { "" }),
-    JARVIS_INTERRUPTIONS({ L.settings.assistants.interruptions }, { "" }),
-    JARVIS_RECOGNITION({ L.settings.assistants.recognition }, { "" }),
-    JARVIS_SHORTCUTS({ L.jarvis.settings.voiceShortcuts }, { "" }),
-    JARVIS_ENGINE({ L.settings.assistants.engine }, { "" }),
-    JARVIS_DELIVERY({ L.settings.assistants.delivery }, { "" }),
-    JARVIS_RESULTS({ L.settings.assistants.results }, { "" }),
-    JARVIS_ANNOUNCEMENTS({ L.settings.assistants.announcements }, { "" }),
-    JARVIS_COMMAND_CENTER({ L.jarvis.settings.commandCenter }, { "" }),
-    JARVIS_CONVERSATION({ L.settings.assistants.conversation }, { "" }),
-    JARVIS_OUTSIDE({ L.settings.assistants.outside }, { "" }),
-    JARVIS_AVATAR({ L.jarvis.settings.customAvatar }, { "" }),
-    JARVIS_VISIBILITY({ L.settings.assistants.visibility }, { "" }),
-    JARVIS_CONTEXT({ L.settings.assistants.context }, { "" }),
-    JARVIS_FRESH({ L.settings.assistants.fresh }, { "" }),
+    EDITH_SEND({ L.settings.assistants.send }, { "" }),
+    EDITH_FOLLOW_UP({ L.settings.assistants.followUp }, { "" }),
+    EDITH_INTERRUPTIONS({ L.settings.assistants.interruptions }, { "" }),
+    EDITH_RECOGNITION({ L.settings.assistants.recognition }, { "" }),
+    EDITH_SHORTCUTS({ L.edith.settings.voiceShortcuts }, { "" }),
+    EDITH_ENGINE({ L.settings.assistants.engine }, { "" }),
+    EDITH_DELIVERY({ L.settings.assistants.delivery }, { "" }),
+    EDITH_RESULTS({ L.settings.assistants.results }, { "" }),
+    EDITH_ANNOUNCEMENTS({ L.settings.assistants.announcements }, { "" }),
+    EDITH_COMMAND_CENTER({ L.edith.settings.commandCenter }, { "" }),
+    EDITH_CONVERSATION({ L.settings.assistants.conversation }, { "" }),
+    EDITH_OUTSIDE({ L.settings.assistants.outside }, { "" }),
+    EDITH_AVATAR({ L.edith.settings.customAvatar }, { "" }),
+    EDITH_VISIBILITY({ L.settings.assistants.visibility }, { "" }),
+    EDITH_CONTEXT({ L.settings.assistants.context }, { "" }),
+    EDITH_FRESH({ L.settings.assistants.fresh }, { "" }),
     TEAMS_HISTORY({ L.settings.assistants.history }, { "" }),
     TEAMS_FRESH({ L.teams.settings.freshChats }, { "" }),
     TEAMS_NOTIFICATIONS({ L.teams.settings.notifications }, { "" }),
@@ -189,17 +189,17 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     TEAMS_RULE({ L.settings.assistants.rule }, { "" }),
     TEAMS_CARRY({ L.settings.assistants.carry }, { "" }),
     TEAMS({ L.common.teams }, { L.settings.dialog.aiMembersAndTeamsNotificationsQuiet }),
-    JARVIS({ L.common.jarvis }, { L.settings.dialog.handsFreeVoiceControlOfThe }),
-    JARVIS_AGENT({ L.settings.assistants.agentModel }, { L.settings.dialog.whichAgentAndModelJarvisTalks }),
-    JARVIS_PERSONALITY({ L.jarvis.settings.personalityYou }, { L.settings.dialog.howJarvisSpeaksAndWhatIt }),
-    JARVIS_SETUP({ L.settings.assistants.setup }, { L.settings.dialog.theJarvisMcpServerPermissionsAnd }),
-    JARVIS_WAKE({ L.settings.assistants.wake }, { L.settings.dialog.buttonWakePhraseHandsFreeMode }),
-    JARVIS_LISTEN({ L.jarvis.settings.listeningSending }, { L.settings.dialog.whenYourWordsAreSentSend }),
-    JARVIS_VOICE({ L.jarvis.settings.voiceOutput }, { L.settings.dialog.jarvisVoiceSpeedPitchAndQuiet }),
-    JARVIS_TASKS({ L.settings.assistants.tasks }, { L.settings.dialog.whatJarvisTellsYouAboutTasks }),
-    JARVIS_APPROVALS({ L.common.approvals }, { L.settings.dialog.approvalsByVoiceAndAppSetting }),
-    JARVIS_SCREEN({ L.settings.assistants.screen }, { L.settings.dialog.screenOnTheOrbAndWhat }),
-    JARVIS_CHAT({ L.jarvis.settings.jarvisChat }, { L.settings.dialog.liveContextFreshChatsAndJarvis }),
+    EDITH({ L.common.edith }, { L.settings.dialog.handsFreeVoiceControlOfThe }),
+    EDITH_AGENT({ L.settings.assistants.agentModel }, { L.settings.dialog.whichAgentAndModelEdithTalks }),
+    EDITH_PERSONALITY({ L.edith.settings.personalityYou }, { L.settings.dialog.howEdithSpeaksAndWhatIt }),
+    EDITH_SETUP({ L.settings.assistants.setup }, { L.settings.dialog.theEdithMcpServerPermissionsAnd }),
+    EDITH_WAKE({ L.settings.assistants.wake }, { L.settings.dialog.buttonWakePhraseHandsFreeMode }),
+    EDITH_LISTEN({ L.edith.settings.listeningSending }, { L.settings.dialog.whenYourWordsAreSentSend }),
+    EDITH_VOICE({ L.edith.settings.voiceOutput }, { L.settings.dialog.edithVoiceSpeedPitchAndQuiet }),
+    EDITH_TASKS({ L.settings.assistants.tasks }, { L.settings.dialog.whatEdithTellsYouAboutTasks }),
+    EDITH_APPROVALS({ L.common.approvals }, { L.settings.dialog.approvalsByVoiceAndAppSetting }),
+    EDITH_SCREEN({ L.settings.assistants.screen }, { L.settings.dialog.screenOnTheOrbAndWhat }),
+    EDITH_CHAT({ L.edith.settings.edithChat }, { L.settings.dialog.liveContextFreshChatsAndEdith }),
     DIAGNOSTICS({ L.settings.dialog.diagnosticsPerformance }, { L.settings.dialog.liveNetworkConnectionsActiveStreams }),
     UTILITIES({ L.settings.dialog.utilities }, { L.settings.dialog.handyDeviceTools }),
     GITHUB({ L.settings.shell.github }, { L.settings.dialog.signInWithTheGithubCli }),
@@ -227,34 +227,34 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     val title: String get() = titleText()
     val subtitle: String get() = subtitleText()
 
-    /** The Jarvis section this page shows (Settings → Jarvis → …), or null. */
-    val jarvisPage: ai.intelli.ui.jarvis.JarvisSettingsPage? get() = when (this) {
-        JARVIS_SEND -> ai.intelli.ui.jarvis.JarvisSettingsPage.SEND
-        JARVIS_FOLLOW_UP -> ai.intelli.ui.jarvis.JarvisSettingsPage.FOLLOW_UP
-        JARVIS_INTERRUPTIONS -> ai.intelli.ui.jarvis.JarvisSettingsPage.INTERRUPTIONS
-        JARVIS_RECOGNITION -> ai.intelli.ui.jarvis.JarvisSettingsPage.RECOGNITION
-        JARVIS_SHORTCUTS -> ai.intelli.ui.jarvis.JarvisSettingsPage.SHORTCUTS
-        JARVIS_ENGINE -> ai.intelli.ui.jarvis.JarvisSettingsPage.ENGINE
-        JARVIS_DELIVERY -> ai.intelli.ui.jarvis.JarvisSettingsPage.DELIVERY
-        JARVIS_RESULTS -> ai.intelli.ui.jarvis.JarvisSettingsPage.RESULTS
-        JARVIS_ANNOUNCEMENTS -> ai.intelli.ui.jarvis.JarvisSettingsPage.ANNOUNCEMENTS
-        JARVIS_COMMAND_CENTER -> ai.intelli.ui.jarvis.JarvisSettingsPage.COMMAND_CENTER
-        JARVIS_CONVERSATION -> ai.intelli.ui.jarvis.JarvisSettingsPage.CONVERSATION
-        JARVIS_OUTSIDE -> ai.intelli.ui.jarvis.JarvisSettingsPage.OUTSIDE
-        JARVIS_AVATAR -> ai.intelli.ui.jarvis.JarvisSettingsPage.AVATAR
-        JARVIS_VISIBILITY -> ai.intelli.ui.jarvis.JarvisSettingsPage.VISIBILITY
-        JARVIS_CONTEXT -> ai.intelli.ui.jarvis.JarvisSettingsPage.CONTEXT
-        JARVIS_FRESH -> ai.intelli.ui.jarvis.JarvisSettingsPage.FRESH
-        JARVIS_AGENT -> ai.intelli.ui.jarvis.JarvisSettingsPage.AGENT
-        JARVIS_PERSONALITY -> ai.intelli.ui.jarvis.JarvisSettingsPage.PERSONALITY
-        JARVIS_SETUP -> ai.intelli.ui.jarvis.JarvisSettingsPage.SETUP
-        JARVIS_WAKE -> ai.intelli.ui.jarvis.JarvisSettingsPage.WAKE
-        JARVIS_LISTEN -> ai.intelli.ui.jarvis.JarvisSettingsPage.LISTEN
-        JARVIS_VOICE -> ai.intelli.ui.jarvis.JarvisSettingsPage.VOICE
-        JARVIS_TASKS -> ai.intelli.ui.jarvis.JarvisSettingsPage.TASKS
-        JARVIS_APPROVALS -> ai.intelli.ui.jarvis.JarvisSettingsPage.APPROVALS
-        JARVIS_SCREEN -> ai.intelli.ui.jarvis.JarvisSettingsPage.SCREEN
-        JARVIS_CHAT -> ai.intelli.ui.jarvis.JarvisSettingsPage.CHAT
+    /** The Edith section this page shows (Settings → Edith → …), or null. */
+    val edithPage: ai.intelli.ui.edith.EdithSettingsPage? get() = when (this) {
+        EDITH_SEND -> ai.intelli.ui.edith.EdithSettingsPage.SEND
+        EDITH_FOLLOW_UP -> ai.intelli.ui.edith.EdithSettingsPage.FOLLOW_UP
+        EDITH_INTERRUPTIONS -> ai.intelli.ui.edith.EdithSettingsPage.INTERRUPTIONS
+        EDITH_RECOGNITION -> ai.intelli.ui.edith.EdithSettingsPage.RECOGNITION
+        EDITH_SHORTCUTS -> ai.intelli.ui.edith.EdithSettingsPage.SHORTCUTS
+        EDITH_ENGINE -> ai.intelli.ui.edith.EdithSettingsPage.ENGINE
+        EDITH_DELIVERY -> ai.intelli.ui.edith.EdithSettingsPage.DELIVERY
+        EDITH_RESULTS -> ai.intelli.ui.edith.EdithSettingsPage.RESULTS
+        EDITH_ANNOUNCEMENTS -> ai.intelli.ui.edith.EdithSettingsPage.ANNOUNCEMENTS
+        EDITH_COMMAND_CENTER -> ai.intelli.ui.edith.EdithSettingsPage.COMMAND_CENTER
+        EDITH_CONVERSATION -> ai.intelli.ui.edith.EdithSettingsPage.CONVERSATION
+        EDITH_OUTSIDE -> ai.intelli.ui.edith.EdithSettingsPage.OUTSIDE
+        EDITH_AVATAR -> ai.intelli.ui.edith.EdithSettingsPage.AVATAR
+        EDITH_VISIBILITY -> ai.intelli.ui.edith.EdithSettingsPage.VISIBILITY
+        EDITH_CONTEXT -> ai.intelli.ui.edith.EdithSettingsPage.CONTEXT
+        EDITH_FRESH -> ai.intelli.ui.edith.EdithSettingsPage.FRESH
+        EDITH_AGENT -> ai.intelli.ui.edith.EdithSettingsPage.AGENT
+        EDITH_PERSONALITY -> ai.intelli.ui.edith.EdithSettingsPage.PERSONALITY
+        EDITH_SETUP -> ai.intelli.ui.edith.EdithSettingsPage.SETUP
+        EDITH_WAKE -> ai.intelli.ui.edith.EdithSettingsPage.WAKE
+        EDITH_LISTEN -> ai.intelli.ui.edith.EdithSettingsPage.LISTEN
+        EDITH_VOICE -> ai.intelli.ui.edith.EdithSettingsPage.VOICE
+        EDITH_TASKS -> ai.intelli.ui.edith.EdithSettingsPage.TASKS
+        EDITH_APPROVALS -> ai.intelli.ui.edith.EdithSettingsPage.APPROVALS
+        EDITH_SCREEN -> ai.intelli.ui.edith.EdithSettingsPage.SCREEN
+        EDITH_CHAT -> ai.intelli.ui.edith.EdithSettingsPage.CHAT
         else -> null
     }
 
@@ -262,11 +262,11 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     val parent: SettingsSection get() = parentFor(this == X11_DESKTOP && chrootRunsPhone())
 
     internal fun parentFor(chroot: Boolean): SettingsSection = when (this) {
-        JARVIS_SEND, JARVIS_FOLLOW_UP, JARVIS_INTERRUPTIONS, JARVIS_RECOGNITION, JARVIS_SHORTCUTS -> JARVIS_LISTEN
-        JARVIS_ENGINE, JARVIS_DELIVERY -> JARVIS_VOICE
-        JARVIS_RESULTS, JARVIS_ANNOUNCEMENTS, JARVIS_COMMAND_CENTER -> JARVIS_TASKS
-        JARVIS_CONVERSATION, JARVIS_OUTSIDE, JARVIS_AVATAR -> JARVIS_SCREEN
-        JARVIS_VISIBILITY, JARVIS_CONTEXT, JARVIS_FRESH -> JARVIS_CHAT
+        EDITH_SEND, EDITH_FOLLOW_UP, EDITH_INTERRUPTIONS, EDITH_RECOGNITION, EDITH_SHORTCUTS -> EDITH_LISTEN
+        EDITH_ENGINE, EDITH_DELIVERY -> EDITH_VOICE
+        EDITH_RESULTS, EDITH_ANNOUNCEMENTS, EDITH_COMMAND_CENTER -> EDITH_TASKS
+        EDITH_CONVERSATION, EDITH_OUTSIDE, EDITH_AVATAR -> EDITH_SCREEN
+        EDITH_VISIBILITY, EDITH_CONTEXT, EDITH_FRESH -> EDITH_CHAT
         TEAMS_HISTORY, TEAMS_FRESH, TEAMS_NOTIFICATIONS, TEAMS_BUDGET, TEAMS_KNOWLEDGE -> TEAMS
         TEAMS_RULE -> TEAMS_FRESH
         TEAMS_CARRY -> TEAMS_RULE
@@ -312,7 +312,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
         PET_EDIT -> MY_PETS
         MY_PETS, PET_STORE, PET_ADD, PET_BEHAVIOR, PET_OUTSIDE, PET_POWER -> PETS
         DIAGNOSTICS, DEV_LOGS, DEV_RUNTIME -> DEVELOPER
-        else -> if (jarvisPage != null) JARVIS else MAIN
+        else -> if (edithPage != null) EDITH else MAIN
     }
 }
 

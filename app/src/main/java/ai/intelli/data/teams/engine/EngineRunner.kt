@@ -43,7 +43,7 @@ import kotlinx.serialization.json.put
 /**
  * Starts and re-attaches member sessions on every agent, each with the member's setup (docs/teams/02-runtime.md § Engine
  * adapters): persona, its own `team_mcp` identity, tool limits. Uses the agents' own chat backends without a screen, like
- * Jarvis' task chats, but never touches the user's defaults (choices are not remembered).
+ * Edith's task chats, but never touches the user's defaults (choices are not remembered).
  */
 class EngineRunner(private val app: Application, private val scope: CoroutineScope, private val vm: ChatViewModel) {
 

@@ -11,7 +11,7 @@ Core files: [ChatInputBar.kt](../../app/src/main/java/ai/intelli/ui/components/C
 - Paint the footer backdrop with a vertical surface fade: `0% → transparent`, `26% → 86%`, `55% → 98%`, `100% → 100%` (never a solid horizontal band). Let the glass capsule sample chat content beneath it before drawing the gradient.
 - Center within the `820 dp` column: `14 dp` horizontal/top padding, `10 dp` bottom padding + safe bottom inset (consuming IME/navigation bars once).
 - Place [QueuedMessagesCard.kt](../../app/src/main/java/ai/intelli/ui/components/QueuedMessagesCard.kt) directly above the capsule with bounded internal scrolling so tall queues never crush the editor.
-- Show agent strips (including `ACP` controls), cloud project notices, Teams/Jarvis pills, live call pill, or read-only banner only when applicable.
+- Show agent strips (including `ACP` controls), cloud project notices, Teams/Edith pills, live call pill, or read-only banner only when applicable.
 
 ## 2. Glass input capsule
 
@@ -38,7 +38,7 @@ Keep Intelli's taller one-line baseline (`~120 dp` minimum excluding queue/strip
 
 | Trigger | Interaction | Preserved behavior |
 | --- | --- | --- |
-| Compact new-chat agent picker | Centered anchored dropdown | Status, hold-and-slide, all 7 agents (`ACP` & `DSH` included), Teams, Jarvis |
+| Compact new-chat agent picker | Centered anchored dropdown | Status, hold-and-slide, all 7 agents (`ACP` & `DSH` included), Teams, Edith |
 | Sliders menu | Anchored popup; sub-choices replace menu with Back | Permissions, approvals, mode, effort, context/prompts, binary effort tick |
 | `+` attachment | Transform popup (short) / sheet (long) | Sources, permissions, workspace files |
 | Model label | Centered searchable glass dropdown (`90%` width, max `480 × 620 dp`, `<= 50%` window / `<= 75%` above IME) | Provider groups, pinned search (keeps keyboard open), selected item near top, quotas/resets, focus restoration on dismiss |

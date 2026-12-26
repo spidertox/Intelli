@@ -1,6 +1,6 @@
 package ai.intelli.ui.settings.search
 
-import ai.intelli.data.jarvis.JarvisMcp
+import ai.intelli.data.edith.EdithMcp
 import ai.intelli.i18n.L
 import ai.intelli.ui.components.talkBackFocusMark
 import ai.intelli.ui.settings.components.settingsFocusRing
@@ -35,7 +35,7 @@ private fun highlighted(text: String, ranges: List<IntRange>, color: Color): Ann
     }
 }
 
-/** A Jarvis setting's value for the result's right side: "On", "Dark", "1.2". */
+/** An Edith setting's value for the result's right side: "On", "Dark", "1.2". */
 private fun shownValue(v: Any?): String? = when (v) {
     null -> null
     is Boolean -> if (v) L.common.on else L.common.off
@@ -52,13 +52,13 @@ internal fun ResultRow(hit: SettingsHit, modifier: Modifier, onOpen: (SettingsIn
     val onSurface = MaterialTheme.colorScheme.onSurface
     val scope = rememberCoroutineScope()
     val place = e.path
-    val jarvis = e.jarvis
-    var isSwitch by remember(jarvis) { mutableStateOf(false) }
+    val edith = e.edith
+    var isSwitch by remember(edith) { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
-    val value by produceState<Any?>(null, jarvis, refresh) {
-        if (jarvis != null) {
+    val value by produceState<Any?>(null, edith, refresh) {
+        if (edith != null) {
             val (toggle, latest) = withContext(Dispatchers.IO) {
-                JarvisMcp.searchIsSwitch(jarvis) to JarvisMcp.searchValue(jarvis)
+                EdithMcp.searchIsSwitch(edith) to EdithMcp.searchValue(edith)
             }
             isSwitch = toggle
             value = latest
@@ -90,7 +90,7 @@ internal fun ResultRow(hit: SettingsHit, modifier: Modifier, onOpen: (SettingsIn
         when {
             isSwitch && v is Boolean -> Switch(
                 checked = v,
-                onCheckedChange = { on -> scope.launch { JarvisMcp.searchSet(jarvis!!, on.toString()); refresh++ } },
+                onCheckedChange = { on -> scope.launch { EdithMcp.searchSet(edith!!, on.toString()); refresh++ } },
                 // TalkBack: "Vibrate when a chat finishes, Switch, On" instead of a bare "Switch"
                 modifier = Modifier.semantics { contentDescription = e.title }
             )

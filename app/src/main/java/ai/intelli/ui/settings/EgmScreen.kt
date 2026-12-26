@@ -50,7 +50,7 @@ import ai.intelli.ui.settings.search.SearchableSetting
 
 /**
  * Settings → Agents → EGM: installs Google's Elephant-Goldfish Model ([EgmManager]) and sets how its slash commands
- * run: which reviewers, how many at once, re-reviews, where the documents go, who the Elephant is in a Jarvis chat,
+ * run: which reviewers, how many at once, re-reviews, where the documents go, who the Elephant is in an Edith chat,
  * and the instructions each command sends.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -68,7 +68,7 @@ internal fun EgmScreen(section: SettingsSection, open: (SettingsSection) -> Unit
     val settings by EgmManager.settings.collectAsState()
     val busy = state.busy
     var confirmRemove by remember { mutableStateOf(false) }
-    // true: the Jarvis instructions, false: the normal-chat ones
+    // true: the Edith instructions, false: the normal-chat ones
     var editTemplate by remember { mutableStateOf<Boolean?>(null) }
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
 
@@ -270,8 +270,8 @@ internal fun EgmScreen(section: SettingsSection, open: (SettingsSection) -> Unit
             }
         }
         if (section == SettingsSection.EGM_INSTRUCTIONS) {
-            SearchableSetting(SettingsSection.EGM_INSTRUCTIONS, L.common.jarvis, hint = L.settings.egm.whoIsTheElephantWritesAnd, keywords = "elephant planner writer") {
-                EgmCard(L.common.jarvis) {
+            SearchableSetting(SettingsSection.EGM_INSTRUCTIONS, L.common.edith, hint = L.settings.egm.whoIsTheElephantWritesAnd, keywords = "elephant planner writer") {
+                EgmCard(L.common.edith) {
                     Hint(L.settings.egm.whoIsTheElephantWritesAnd)
                     EgmManager.Elephant.entries.forEach { e ->
                         Row(
@@ -295,8 +295,8 @@ internal fun EgmScreen(section: SettingsSection, open: (SettingsSection) -> Unit
                     SearchableSetting(SettingsSection.EGM_INSTRUCTIONS, L.settings.egm.normalChats) {
                         EgmTemplateRow(L.settings.egm.normalChats, settings.chatTemplate != EgmManager.DEFAULT_CHAT_TEMPLATE) { editTemplate = false }
                     }
-                    SearchableSetting(SettingsSection.EGM_INSTRUCTIONS, L.settings.egm.jarvisChats) {
-                        EgmTemplateRow(L.settings.egm.jarvisChats, settings.jarvisTemplate != EgmManager.DEFAULT_JARVIS_TEMPLATE) { editTemplate = true }
+                    SearchableSetting(SettingsSection.EGM_INSTRUCTIONS, L.settings.egm.edithChats) {
+                        EgmTemplateRow(L.settings.egm.edithChats, settings.edithTemplate != EgmManager.DEFAULT_EDITH_TEMPLATE) { editTemplate = true }
                     }
                     Hint(L.settings.egm.rulesForThePlannerAndThe)
                     Mono(EgmManager.adapterDir.absolutePath)
@@ -328,8 +328,8 @@ internal fun EgmScreen(section: SettingsSection, open: (SettingsSection) -> Unit
         )
     }
 
-    editTemplate?.let { jarvis ->
-        EgmTemplateDialog(jarvis, if (jarvis) settings.jarvisTemplate else settings.chatTemplate) { editTemplate = null }
+    editTemplate?.let { edith ->
+        EgmTemplateDialog(edith, if (edith) settings.edithTemplate else settings.chatTemplate) { editTemplate = null }
     }
 }
 
@@ -419,19 +419,19 @@ private fun EgmTemplateRow(title: String, changed: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun EgmTemplateDialog(jarvis: Boolean, current: String, onDismiss: () -> Unit) {
-    var text by remember(jarvis) { mutableStateOf(current) }
+private fun EgmTemplateDialog(edith: Boolean, current: String, onDismiss: () -> Unit) {
+    var text by remember(edith) { mutableStateOf(current) }
     val closeEditor = ai.intelli.ui.settings.agents.rememberEditorClose(
         text != current,
         false, onDismiss
     )
     AlertDialog(
         onDismissRequest = closeEditor,
-        title = { Text(if (jarvis) L.settings.egm.instructionsForJarvisChats else L.settings.egm.instructionsForNormalChats, fontWeight = FontWeight.Bold) },
+        title = { Text(if (edith) L.settings.egm.instructionsForEdithChats else L.settings.egm.instructionsForNormalChats, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Hint(
-                    if (jarvis) L.settings.egm.sentAfterTheRunsFactsEgms
+                    if (edith) L.settings.egm.sentAfterTheRunsFactsEgms
                     else L.settings.egm.sentAfterTheRunsFactsEgms2
                 )
                 OutlinedTextField(
@@ -441,14 +441,14 @@ private fun EgmTemplateDialog(jarvis: Boolean, current: String, onDismiss: () ->
                     modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp)
                 )
                 TextButton(
-                    onClick = { text = if (jarvis) EgmManager.DEFAULT_JARVIS_TEMPLATE else EgmManager.DEFAULT_CHAT_TEMPLATE },
+                    onClick = { text = if (edith) EgmManager.DEFAULT_EDITH_TEMPLATE else EgmManager.DEFAULT_CHAT_TEMPLATE },
                     contentPadding = PaddingValues(0.dp)
                 ) { Text(L.settings.egm.resetToDefault) }
             }
         },
         confirmButton = {
             Button(onClick = {
-                EgmManager.update { if (jarvis) it.copy(jarvisTemplate = text) else it.copy(chatTemplate = text) }
+                EgmManager.update { if (edith) it.copy(edithTemplate = text) else it.copy(chatTemplate = text) }
                 onDismiss()
             }) { Text(L.common.save) }
         },

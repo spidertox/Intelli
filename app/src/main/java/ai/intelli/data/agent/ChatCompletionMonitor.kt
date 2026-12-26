@@ -5,7 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
-import ai.intelli.data.jarvis.JarvisPreferences
+import ai.intelli.data.edith.EdithPreferences
 import ai.intelli.domain.model.AgentKind
 import ai.intelli.domain.model.Conversation
 import ai.intelli.ui.chat.ChatViewModel
@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Notices when a chat stops working: it was shown as running in the sidebar and no longer is (for a short settle time,
- * so a flicker between steps does not count). Gives a subtle vibration and publishes [events] for Jarvis' announcements.
+ * so a flicker between steps does not count). Gives a subtle vibration and publishes [events] for Edith's announcements.
  */
 object ChatCompletionMonitor {
     // one thread: the monitor's state is only touched from here
@@ -98,8 +98,8 @@ object ChatCompletionMonitor {
     }
 
     private fun onFinished(c: Conversation) {
-        // Jarvis' own chat finishing is part of every voice exchange: no buzz and no announcement for it
-        if (JarvisPreferences.isJarvisChat(c.id)) return
+        // Edith's own chat finishing is part of every voice exchange: no buzz and no announcement for it
+        if (EdithPreferences.isEdithChat(c.id)) return
         // a Teams member's chat: no buzz, widget tick, memory sync or announcement (Teams has its own rules)
         if (HiddenChats.isQuiet(c.id)) return
         if (_vibrate.value) buzz()

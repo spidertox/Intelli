@@ -13,7 +13,7 @@ If you are new, start with the [front page](README.md), then [Getting Started](0
 | Fix a problem right now | [14 — Troubleshooting & Diagnostics](14-troubleshooting-and-diagnostics.md) |
 | Set up the app for the first time | [01 — Getting Started & First Launch](01-getting-started-and-onboarding.md) |
 | Understand the AI agents | [03 — AI Agents & Models](03-agents-and-models.md) |
-| Use my voice (Jarvis) | [11 — Jarvis Voice Assistant](11-jarvis-voice-assistant.md) |
+| Use my voice (Edith) | [11 — Edith Voice Assistant](11-edith-voice-assistant.md) |
 | Find one specific setting | [13 — Complete Settings Reference](13-settings-reference.md) |
 | Know what a word means | [15 — FAQ & Glossary](15-faq-and-glossary.md) |
 | Let agents analyze apps (APK, Flutter, React Native) | [16 — Reverse Engineering with REA](16-reverse-engineering-rea.md) |
@@ -33,12 +33,12 @@ Quick fixes for the three most common problems, the chapter directory, and how t
 - 🛠️ General Troubleshooting
 
 ### [00 — Feature Coverage & Verification Proof](00-feature-coverage.md)
-Proof that every screen, setting and Jarvis page in the app is covered by a guide, with the real source file for each one.
+Proof that every screen, setting and Edith page in the app is covered by a guide, with the real source file for each one.
 
 - 1. Documentation File to Source File Audit Matrix
 - 2. UI Screen Packages (`app/src/main/java/ai/intelli/ui/*`)
 - 3. Active Settings Sections & Conditional Visibility (`SettingsDialog.kt`)
-- 4. All 10 Jarvis Settings Pages (`JarvisSettingsPage.kt`)
+- 4. All 10 Edith Settings Pages (`EdithSettingsPage.kt`)
 
 ### [01 — Getting Started & First Launch](01-getting-started-and-onboarding.md)
 First launch, permissions, choosing your agents, installing the Linux tools, and the floating controls.
@@ -144,22 +144,22 @@ Teaching your agents new skills, where skills and plugins live on disk, custom I
 - ⚡ 4. Custom Slash Commands (`Settings → Slash Commands`)
 - 🛠️ Troubleshooting Skills & Plugins
 
-### [11 — Jarvis Voice Assistant](11-jarvis-voice-assistant.md)
-Turning Jarvis on, the floating orb and panel, and a step-by-step guide to all ten Jarvis settings pages.
+### [11 — Edith Voice Assistant](11-edith-voice-assistant.md)
+Turning Edith on, the floating orb and panel, and a step-by-step guide to all ten Edith settings pages.
 
-- 🎙️ 1. Turning On Jarvis & The Setup Checklist
-- 🔮 2. The Voice Orb & The Jarvis Panel
+- 🎙️ 1. Turning On Edith & The Setup Checklist
+- 🔮 2. The Voice Orb & The Edith Panel
 - ⚙️ 3. Section-by-Section Settings Guide
-  - A. Agent (`JARVIS_AGENT`)
-  - B. Setup (`JARVIS_SETUP`)
-  - C. Personality & you (`JARVIS_PERSONALITY`)
-  - D. Waking Jarvis (`JARVIS_WAKE`)
-  - E. Listening & sending (`JARVIS_LISTEN`)
-  - F. Voice output (`JARVIS_VOICE`)
-  - G. Manager & tasks (`JARVIS_TASKS`)
-  - H. Approvals (`JARVIS_APPROVALS`)
-  - I. Screen & look (`JARVIS_SCREEN`)
-  - J. Jarvis chat (`JARVIS_CHAT`)
+  - A. Agent (`EDITH_AGENT`)
+  - B. Setup (`EDITH_SETUP`)
+  - C. Personality & you (`EDITH_PERSONALITY`)
+  - D. Waking Edith (`EDITH_WAKE`)
+  - E. Listening & sending (`EDITH_LISTEN`)
+  - F. Voice output (`EDITH_VOICE`)
+  - G. Manager & tasks (`EDITH_TASKS`)
+  - H. Approvals (`EDITH_APPROVALS`)
+  - I. Screen & look (`EDITH_SCREEN`)
+  - J. Edith chat (`EDITH_CHAT`)
 - 🛠️ Troubleshooting Voice & Audio Issues
 
 ### [12 — Server Mode & Remote Access](12-server-mode-and-remote-access.md)
@@ -197,7 +197,7 @@ Every settings page in the app, in order, with the exact labels and options you 
 - 14. Claude Code (`CLAUDE` & `CLAUDE_PAGE`)
 - 15. OpenCode (`OPENCODE` & `OPENCODE_PAGE`)
 - 16. Agents (`AGENTS`)
-- 17. Jarvis Voice Assistant (All 10 Subsections)
+- 17. Edith Voice Assistant (All 10 Subsections)
 - 18. Diagnostics & Performance (`DIAGNOSTICS`)
 - 19. GitHub (`GITHUB`)
 - 20. ADB Connect (`ADB_CONNECT`)
@@ -217,7 +217,7 @@ How to check your setup, fix problems one by one, and read the app's own diagnos
 - 🔌 1. Connection & Server Issues
 - 🤖 2. AI & Generation Issues
 - ⌨️ 3. Terminal & Linux Issues
-- 🎙️ 4. Jarvis & Voice Assistant Issues
+- 🎙️ 4. Edith & Voice Assistant Issues
 - 🔄 5. App Updates & Update Failures
 - ⚙️ 6. Settings & Visibility Issues
 - 📊 7. Using Intelli's Built-in Diagnostics Tools

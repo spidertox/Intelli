@@ -2912,7 +2912,7 @@ class BrowserSessionManager private constructor() {
     /**
      * Native input/gesture lock for Flow automation; JavaScript focus and trusted touch still work. Like the agent lock
      * ([ai.intelli.ui.browser.mcp.BrowserAgentLock]) only this tab's page is cut off from the keyboard (no focus, no
-     * input connection, inputmode=none): the app window is left alone so chat and Jarvis keep their keyboard while a
+     * input connection, inputmode=none): the app window is left alone so chat and Edith keep their keyboard while a
      * plugin drives the browser.
      */
     fun setAutomationInput(tab: BrowserTabSession, enabled: Boolean) {

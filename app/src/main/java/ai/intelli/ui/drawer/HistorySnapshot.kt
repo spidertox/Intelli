@@ -45,7 +45,7 @@ internal data class HistoryOptions(
 
 internal class HistoryInput(
     val conversations: List<Conversation>,
-    val jarvis: List<Conversation> = emptyList(),
+    val edith: List<Conversation> = emptyList(),
     val teams: List<TeamChat> = emptyList(),
     val pinned: Set<String> = emptySet(),
     val options: HistoryOptions = HistoryOptions(),
@@ -55,7 +55,7 @@ internal class HistoryInput(
     val teamLookup: HistoryTeamLookup = HistoryTeamLookup.None,
 ) {
     fun sameAs(other: HistoryInput) =
-        conversations === other.conversations && jarvis === other.jarvis && teams === other.teams &&
+        conversations === other.conversations && edith === other.edith && teams === other.teams &&
             pinned === other.pinned && hiddenIds === other.hiddenIds && unreadIds === other.unreadIds &&
             teamLookup === other.teamLookup && options == other.options && days.today == other.days.today
 }
@@ -66,7 +66,7 @@ internal class HistoryCatalog private constructor(
     private val byId: Map<String, Conversation>,
     val folders: HistoryFolders,
     val archivedIds: Set<String>,
-    val jarvisIds: Set<String>,
+    val edithIds: Set<String>,
     val agents: Set<AgentKind>
 ) {
     companion object {
@@ -74,24 +74,24 @@ internal class HistoryCatalog private constructor(
             if (previous != null &&
                 input.options.accountScope == previous.input.options.accountScope &&
                 input.conversations === previous.input.conversations &&
-                input.jarvis === previous.input.jarvis
+                input.edith === previous.input.edith
             ) return previous.catalog
-            // The regular and Jarvis lists can overlap. Only reuse the index
+            // The regular and Edith lists can overlap. Only reuse the index
             // when the same chats still belong to each source.
             if (previous != null &&
                 input.options.accountScope == previous.input.options.accountScope &&
-                input.jarvis === previous.input.jarvis &&
+                input.edith === previous.input.edith &&
                 input.conversations.size == previous.input.conversations.size &&
                 input.conversations.all { chat ->
                     val before = previous.catalog.byId[chat.id]
                     before != null && before.parentConversationId == chat.parentConversationId &&
                         before.workspaceUri == chat.workspaceUri && before.archived == chat.archived &&
-                        before.agent == chat.agent && chat.id !in previous.catalog.jarvisIds
+                        before.agent == chat.agent && chat.id !in previous.catalog.edithIds
                 }
             ) {
                 return previous.catalog
             }
-            val all = if (input.jarvis.isEmpty()) input.conversations else input.conversations + input.jarvis
+            val all = if (input.edith.isEmpty()) input.conversations else input.conversations + input.edith
             val byId = all.associateBy { it.id }
             val folders = HistoryFolders(all)
             val archived = buildSet {
@@ -109,7 +109,7 @@ internal class HistoryCatalog private constructor(
                     }
                 }
             }
-            return HistoryCatalog(byId, folders, archived, input.jarvis.mapTo(HashSet()) { it.id },
+            return HistoryCatalog(byId, folders, archived, input.edith.mapTo(HashSet()) { it.id },
                 input.conversations.mapTo(HashSet()) { it.agent })
         }
     }
@@ -133,11 +133,11 @@ internal class HistorySnapshot private constructor(
             val options = input.options
             val filter = options.filter
             val source = filter.source
-            val chats = if (source == HistorySource.Jarvis) input.jarvis else input.conversations
+            val chats = if (source == HistorySource.Edith) input.edith else input.conversations
             val candidates = if (previous != null &&
                 previous.input.options.accountScope == options.accountScope &&
                 previous.input.conversations === input.conversations &&
-                previous.input.jarvis === input.jarvis &&
+                previous.input.edith === input.edith &&
                 previous.input.hiddenIds === input.hiddenIds &&
                 previous.input.unreadIds === input.unreadIds &&
                 previous.input.teamLookup === input.teamLookup &&
@@ -222,7 +222,7 @@ internal class HistorySnapshot private constructor(
 internal fun rememberHistorySnapshot(
     state: HistoryListState,
     conversations: List<Conversation>,
-    jarvis: List<Conversation>,
+    edith: List<Conversation>,
     teams: List<TeamChat>,
     pinned: Set<String>,
     options: HistoryOptions,
@@ -236,11 +236,11 @@ internal fun rememberHistorySnapshot(
     val worker = remember { Dispatchers.Default.limitedParallelism(1) }
     val days = remember(isOpen) { HistoryDays() }
     val input = remember(
-        HistoryRef(conversations), HistoryRef(jarvis), HistoryRef(teams),
+        HistoryRef(conversations), HistoryRef(edith), HistoryRef(teams),
         HistoryRef(pinned), HistoryRef(hiddenIds), HistoryRef(unreadIds),
         HistoryRef(teamLookup), options, days.today
     ) {
-        HistoryInput(conversations, jarvis, teams, pinned, options, days, hiddenIds, unreadIds, teamLookup)
+        HistoryInput(conversations, edith, teams, pinned, options, days, hiddenIds, unreadIds, teamLookup)
     }
     // Stay subscribed while closed. A normal open, a selection or a status
     // indicator update does not start another build. A newer request cancels

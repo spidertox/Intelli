@@ -147,7 +147,7 @@ internal fun McpSetupLinks() {
             SettingsSection.ENVIRONMENT to Icons.Outlined.DataObject,
             SettingsSection.ANDROID_AUTOMATION to Icons.Outlined.TouchApp,
             SettingsSection.NETWORK_INTERCEPTOR to Icons.Outlined.NetworkCheck,
-            SettingsSection.JARVIS to Icons.Outlined.Mic,
+            SettingsSection.EDITH to Icons.Outlined.Mic,
             SettingsSection.WEBVIEW_EXTENSIONS to Icons.Outlined.Extension, open = setup
         )
     }

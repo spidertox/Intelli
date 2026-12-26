@@ -19,7 +19,7 @@ import java.util.UUID
  * - The built-in context, written by the app: where the agent runs (Termux on Android, local mode only) and how to
  *   show images, videos and files in this chat. Read-only, on by default, can be turned off.
  * - The user's own entries. Each goes either into the first message of a chat or into every message, and is sent to
- *   Jarvis only if the user says so (Jarvis has strict rules that a note meant for normal chats could break).
+ *   Edith only if the user says so (Edith has strict rules that a note meant for normal chats could break).
  *
  * The first-message part goes once per chat: the app remembers which version each chat got and sends it again only
  * when it changed (app update, edited entry), after Claude compacted the chat, or when the first message was edited.
@@ -33,8 +33,8 @@ object GlobalContext {
         val enabled: Boolean = true,
         /** Sent with every message instead of only the first one of a chat. */
         val everyMessage: Boolean = false,
-        /** Also told to Jarvis (its chats and the chats it starts for tasks). */
-        val forJarvis: Boolean = false
+        /** Also told to Edith (its chats and the chats it starts for tasks). */
+        val forEdith: Boolean = false
     )
 
     private const val MAX_REMEMBERED_CHATS = 600
@@ -70,7 +70,7 @@ object GlobalContext {
                     text = o.optString("text"),
                     enabled = o.optBoolean("enabled", true),
                     everyMessage = o.optBoolean("everyMessage", false),
-                    forJarvis = o.optBoolean("forJarvis", false)
+                    forEdith = o.optBoolean("forEdith", false)
                 )
             }
         }.getOrDefault(emptyList())
@@ -103,7 +103,7 @@ object GlobalContext {
         list.forEach { e ->
             arr.put(
                 JSONObject().put("id", e.id).put("title", e.title).put("text", e.text).put("enabled", e.enabled)
-                    .put("everyMessage", e.everyMessage).put("forJarvis", e.forJarvis)
+                    .put("everyMessage", e.everyMessage).put("forEdith", e.forEdith)
             )
         }
         sp?.edit()?.putString("entries", arr.toString())?.apply()
@@ -186,7 +186,7 @@ object GlobalContext {
 
     private fun firstAppBody(): String = buildList {
         if (_builtInEnabled.value) add(builtInText())
-        // Settings → STEM & diagrams: the extra blocks this chat renders (normal chats only, not Jarvis)
+        // Settings → STEM & diagrams: the extra blocks this chat renders (normal chats only, not Edith)
         ai.intelli.data.render.RenderBundle.promptSection(canReadFiles = canReadAppFiles)?.let { add(it) }
         // Settings → Language → AI replies: sent even with the built-in context off
         ai.intelli.i18n.LanguageManager.aiReplyContext()?.let { add(it) }
@@ -314,46 +314,46 @@ object GlobalContext {
         sp?.edit()?.putString("sent", o.toString())?.apply()
     }
 
-    // ------------------------------------------------------------------ Jarvis
+    // ------------------------------------------------------------------ Edith
 
-    private const val JARVIS_PRIORITY =
-        "These are the user's notes for normal chats, shared with Jarvis. Follow them where they fit; if one conflicts with the Jarvis guide above, the Jarvis guide wins."
+    private const val EDITH_PRIORITY =
+        "These are the user's notes for normal chats, shared with Edith. Follow them where they fit; if one conflicts with the Edith guide above, the Edith guide wins."
 
-    /** A section of the Jarvis guide (first message of a Jarvis chat): the built-in context and the user's Jarvis-enabled first-message entries. */
-    fun jarvisGuideSection(): String? {
+    /** A section of the Edith guide (first message of an Edith chat): the built-in context and the user's Edith-enabled first-message entries. */
+    fun edithGuideSection(): String? {
         val parts = mutableListOf<String>()
         if (_builtInEnabled.value) parts += "## Intelli app context (for you and every chat you start)\n" + builtInText("###")
         ai.intelli.i18n.LanguageManager.aiReplyContext()?.let { parts += it }
-        val own = active().filter { it.forJarvis && !it.everyMessage }
-        if (own.isNotEmpty()) parts += "## The user's own instructions\n$JARVIS_PRIORITY\n\n" + entriesBlock(own)
+        val own = active().filter { it.forEdith && !it.everyMessage }
+        if (own.isNotEmpty()) parts += "## The user's own instructions\n$EDITH_PRIORITY\n\n" + entriesBlock(own)
         return parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }
 
-    /** The user's Jarvis-enabled every-message entries, for the note in front of every Jarvis message. */
-    fun jarvisEveryMessage(): String? {
-        val own = active().filter { it.forJarvis && it.everyMessage }
+    /** The user's Edith-enabled every-message entries, for the note in front of every Edith message. */
+    fun edithEveryMessage(): String? {
+        val own = active().filter { it.forEdith && it.everyMessage }
         if (own.isEmpty()) return null
-        return "user's standing instructions (the Jarvis rules win on conflict): " + own.joinToString(" | ") { e ->
+        return "user's standing instructions (the Edith rules win on conflict): " + own.joinToString(" | ") { e ->
             (if (e.title.isNotBlank()) "${e.title.trim()}: " else "") + e.text.trim().replace("\n", " ")
         }
     }
 
-    /** Changes whenever what Jarvis' guide carries from here changes (the guide is then sent again). */
-    fun jarvisFingerprint(): String = Integer.toHexString(((jarvisGuideSection() ?: "") + (jarvisEveryMessage() ?: "")).hashCode())
+    /** Changes whenever what Edith's guide carries from here changes (the guide is then sent again). */
+    fun edithFingerprint(): String = Integer.toHexString(((edithGuideSection() ?: "") + (edithEveryMessage() ?: "")).hashCode())
 
-    /** The context for a chat Jarvis starts for a task: the built-in context and the user's Jarvis-enabled entries. */
+    /** The context for a chat Edith starts for a task: the built-in context and the user's Edith-enabled entries. */
     fun taskBody(): String? {
         val parts = mutableListOf<String>()
         if (_builtInEnabled.value) parts += "[Intelli app context: from the app, not the user. Follow it for this whole chat.]\n\n" + builtInText()
         ai.intelli.i18n.LanguageManager.aiReplyContext()?.let { parts += it }
-        val own = active().filter { it.forJarvis }
+        val own = active().filter { it.forEdith }
         if (own.isNotEmpty()) parts += "## The user's own instructions\n" + entriesBlock(own)
         return parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }
 
-    /** A follow-up Jarvis sends to a task chat: the user's Jarvis-enabled every-message entries in front. */
+    /** A follow-up Edith sends to a task chat: the user's Edith-enabled every-message entries in front. */
     fun taskFollowUp(text: String): String {
-        val own = active().filter { it.forJarvis && it.everyMessage }
+        val own = active().filter { it.forEdith && it.everyMessage }
         if (own.isEmpty()) return text
         return PromptExpansion.hidden("[The user's standing instructions, sent with every message]\n" + entriesBlock(own)) + text
     }

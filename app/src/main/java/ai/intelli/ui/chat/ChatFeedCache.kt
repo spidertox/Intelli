@@ -17,9 +17,9 @@ sealed class ChatFeedItem(override val key: String, override val contentType: St
     data class Summary(val message: ChatMessage) : ChatFeedItem("summary_${message.id}", "SUMMARY")
     @Immutable
     data class User(val message: ChatMessage) : ChatFeedItem("user_${message.id}", "USER")
-    /** News Jarvis' teams sent to a Jarvis chat (shown as a card, not as the user's words). */
+    /** News Edith's teams sent to an Edith chat (shown as a card, not as the user's words). */
     @Immutable
-    data class JarvisEvent(val message: ChatMessage) : ChatFeedItem("jarvis_event_${message.id}", "JARVIS_EVENT")
+    data class EdithEvent(val message: ChatMessage) : ChatFeedItem("edith_event_${message.id}", "EDITH_EVENT")
     @Immutable
     data class AssistantThinking(val messageId: String, val thoughtText: String, val durationMs: Long?, val isStreaming: Boolean) : ChatFeedItem("thought_$messageId", "THOUGHT")
     @Immutable
@@ -276,8 +276,8 @@ object ChatFeedCache {
                 msgItems.add(ChatFeedItem.Summary(msg))
             }
             MessageRole.USER -> {
-                if (ai.intelli.data.jarvis.JarvisEvents.isEventMessage(msg.content)) {
-                    msgItems.add(ChatFeedItem.JarvisEvent(msg))
+                if (ai.intelli.data.edith.EdithEvents.isEventMessage(msg.content)) {
+                    msgItems.add(ChatFeedItem.EdithEvent(msg))
                 } else {
                     // Show the slash command the user typed, not the instructions it expanded to
                     val shown = ai.intelli.data.remote.PromptExpansion.collapse(msg.content)

@@ -303,8 +303,8 @@ object AttentionHub {
 
     /** Sends [text] to the chat as the user's next message (the chat need not be open). */
     suspend fun reply(chatId: String, text: String): Result<Unit> {
-        if (!ai.intelli.data.jarvis.JarvisController.isAttached) return Result.failure(IllegalStateException("Open Intelli first."))
-        return ai.intelli.data.jarvis.JarvisDriver.send(chatId, text)
+        if (!ai.intelli.data.edith.EdithController.isAttached) return Result.failure(IllegalStateException("Open Intelli first."))
+        return ai.intelli.data.edith.EdithDriver.send(chatId, text)
     }
 
     /** Opens the chat in Intelli (the app is in front). */

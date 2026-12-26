@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun EgmCommandPreview(state: EgmManager.State) {
     var command by rememberSaveable { mutableStateOf(EgmManager.Command.FULL) }
-    var jarvis by rememberSaveable { mutableStateOf(false) }
+    var edith by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     AgentCard {
         TextButton(onClick = { expanded = !expanded }) {
@@ -37,8 +37,8 @@ internal fun EgmCommandPreview(state: EgmManager.State) {
         SettingsDisclosure(expanded, spacing = 8.dp) {
             Text(L.settings.agents.sharedTemplate, style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!jarvis, { jarvis = false }, { Text(L.settings.egm.normalChats) })
-                FilterChip(jarvis, { jarvis = true }, { Text(L.settings.egm.jarvisChats) })
+                FilterChip(!edith, { edith = false }, { Text(L.settings.egm.normalChats) })
+                FilterChip(edith, { edith = true }, { Text(L.settings.egm.edithChats) })
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 EgmManager.Command.entries.forEach { option ->
@@ -49,14 +49,14 @@ internal fun EgmCommandPreview(state: EgmManager.State) {
             if (EgmManager.available(command, state)) {
                 val args = if (command == EgmManager.Command.REVIEW) "docs/sync-design.md" else L.settings.agents.sampleTask
                 val settings by EgmManager.settings.collectAsState()
-                val prompt = remember(command, jarvis, args, settings, state.version) { EgmManager.expansion(command, args, jarvis) }
+                val prompt = remember(command, edith, args, settings, state.version) { EgmManager.expansion(command, args, edith) }
                 SelectionContainer { Text(prompt, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
             } else Text(L.settings.agents.off)
         }
     }
 }
 
-/** How to use the commands: which one when, an example of each, normal chat vs Jarvis chat, a run's course, tips. Folds up. */
+/** How to use the commands: which one when, an example of each, normal chat vs Edith chat, a run's course, tips. Folds up. */
 @Composable
 internal fun EgmGuideCard(artifactDir: String, liteNote: String?) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -94,9 +94,9 @@ internal fun EgmGuideCard(artifactDir: String, liteNote: String?) {
                 "/egm-review docs/sync-design.md"
             )
 
-            EgmGuideHeading(L.settings.egm.normalChatOrJarvisChat)
+            EgmGuideHeading(L.settings.egm.normalChatOrEdithChat)
             Hint(L.settings.egm.normalChatClaudeCodeCodexThe)
-            Hint(L.settings.egm.jarvisChatJarvisTabAJarvis)
+            Hint(L.settings.egm.edithChatEdithTabAEdith)
 
             EgmGuideHeading(L.settings.egm.duringARun)
             Hint(

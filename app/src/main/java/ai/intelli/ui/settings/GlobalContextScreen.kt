@@ -49,7 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 
 /**
  * Settings → Agents → Global context: the app's built-in context (read-only, can be turned off) and the user's own
- * entries, each sent in the first message of a chat or with every message, and to Jarvis only when allowed.
+ * entries, each sent in the first message of a chat or with every message, and to Edith only when allowed.
  */
 @Composable
 fun GlobalContextScreen() {
@@ -202,7 +202,7 @@ private fun EntryCard(e: GlobalContext.Entry, onToggle: (Boolean) -> Unit, onCli
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Chip(if (e.everyMessage) L.settings.globalContext.everyMessage else L.settings.globalContext.firstMessage, highlight = e.everyMessage)
-                    if (e.forJarvis) Chip(L.settings.globalContext.jarvisToo, highlight = false)
+                    if (e.forEdith) Chip(L.settings.globalContext.edithToo, highlight = false)
                 }
             }
             // the card itself opens the entry: TalkBack names the switch after it
@@ -234,12 +234,12 @@ private fun EntryEditor(
     val textFocus = remember { FocusRequester() }
     var editingTitle by remember { mutableStateOf(false) }
     var everyMessage by remember { mutableStateOf(entry.everyMessage) }
-    var forJarvis by remember { mutableStateOf(entry.forJarvis) }
+    var forEdith by remember { mutableStateOf(entry.forEdith) }
     var confirmDelete by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     val closeEditor = ai.intelli.ui.settings.agents.rememberEditorClose(
-        title.text != entry.title || text.text != entry.text || everyMessage != entry.everyMessage || forJarvis != entry.forJarvis,
+        title.text != entry.title || text.text != entry.text || everyMessage != entry.everyMessage || forEdith != entry.forEdith,
         false, onDismiss
     )
     AlertDialog(
@@ -264,7 +264,7 @@ private fun EntryEditor(
                         .onFocusChanged { if (it.isFocused) editingTitle = false }
                 )
                 ContextVariableTools(
-                    entry = entry.copy(title = title.text, text = text.text, forJarvis = forJarvis),
+                    entry = entry.copy(title = title.text, text = text.text, forEdith = forEdith),
                     field = if (editingTitle) title else text,
                     onInsert = { updated ->
                         if (editingTitle) {
@@ -282,25 +282,25 @@ private fun EntryEditor(
                 WhenOption(L.settings.globalContext.everyMessage, L.settings.globalContext.forRulesTheAgentMustNever, everyMessage) { everyMessage = true }
                 Spacer(Modifier.height(10.dp))
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { forJarvis = !forJarvis }.semantics { role = Role.Switch; toggleableState = ToggleableState(forJarvis) }.padding(vertical = 6.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { forEdith = !forEdith }.semantics { role = Role.Switch; toggleableState = ToggleableState(forEdith) }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(L.settings.globalContext.alsoForJarvis, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(L.settings.globalContext.alsoForEdith, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            L.settings.globalContext.jarvisHasStrictRulesOfIts,
+                            L.settings.globalContext.edithHasStrictRulesOfIts,
                             fontSize = 11.5.sp, lineHeight = 15.sp, color = muted
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    Switch(checked = forJarvis, onCheckedChange = { forJarvis = it }, modifier = Modifier.mergedIntoRow())
+                    Switch(checked = forEdith, onCheckedChange = { forEdith = it }, modifier = Modifier.mergedIntoRow())
                 }
             }
         },
         confirmButton = {
             Button(
                 enabled = text.text.isNotBlank(),
-                onClick = { onSave(entry.copy(title = title.text.trim(), text = text.text.trim(), everyMessage = everyMessage, forJarvis = forJarvis)) }
+                onClick = { onSave(entry.copy(title = title.text.trim(), text = text.text.trim(), everyMessage = everyMessage, forEdith = forEdith)) }
             ) { Text(L.common.save) }
         },
         dismissButton = {

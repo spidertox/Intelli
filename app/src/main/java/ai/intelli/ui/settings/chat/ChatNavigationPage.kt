@@ -204,13 +204,13 @@ internal fun ChatNavigationPage(
         if (section == AGENT_STEPS) part("steps", "switch", "settings.dialog.groupAgentSteps", "settings.dialog.foldAfterStepsInARow") {
             SettingsCardRow {
                 SearchableSetting(SettingsSection.AGENT_STEPS, L.settings.dialog.groupAgentSteps,
-                    hint = L.settings.dialog.runsOfThinkingAndToolCalls, keywords = "fold collapse tool calls pill", jarvis = "group_agent_steps") {
+                    hint = L.settings.dialog.runsOfThinkingAndToolCalls, keywords = "fold collapse tool calls pill", edith = "group_agent_steps") {
                     SettingsSwitch(L.settings.dialog.groupAgentSteps, groupAgentSteps, onToggleGroupAgentSteps)
                 }
                 if (groupAgentSteps) {
                     SettingsRule()
                     SearchableSetting(SettingsSection.AGENT_STEPS, L.settings.dialog.foldAfterStepsInARow,
-                        keywords = "group agent minimum pill", jarvis = "group_steps_min") {
+                        keywords = "group agent minimum pill", edith = "group_steps_min") {
                         SettingsChoice(L.settings.dialog.foldAfterStepsInARow, groupStepsMin,
                             (0..6).map { it to when (it) { 0 -> L.settings.alpha.zero; 1 -> L.settings.alpha.single; else -> L.settings.alpha.folds(it) } }, onSetGroupStepsMin)
                     }
@@ -220,7 +220,7 @@ internal fun ChatNavigationPage(
         if (section == MESSAGE_DETAILS) part("stats", "switch", "settings.dialog.showMessageStats", "settings.dialog.showReplyCost") {
             SettingsCardRow {
                 SearchableSetting(SettingsSection.MESSAGE_DETAILS, L.settings.dialog.showMessageStats,
-                    hint = L.settings.dialog.tokenCountsCachePercentageAndTime, keywords = "tokens usage time", jarvis = "show_message_stats") {
+                    hint = L.settings.dialog.tokenCountsCachePercentageAndTime, keywords = "tokens usage time", edith = "show_message_stats") {
                     SettingsSwitch(L.settings.dialog.showMessageStats, showMessageStats, onToggleShowMessageStats)
                 }
                 SettingsRule()

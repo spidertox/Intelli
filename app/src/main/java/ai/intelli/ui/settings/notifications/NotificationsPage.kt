@@ -24,7 +24,7 @@ internal fun NotificationsPage(open: (SettingsSection) -> Unit) {
         SettingsGroupLabel(L.settings.personal.vibration)
         SettingsCardRow {
             SearchableSetting(SettingsSection.NOTIFICATIONS, L.agents.setupUi.vibrateWhenAChatFinishes,
-                hint = L.agents.setupUi.oneLightBuzzWhenAChat, keywords = "buzz haptic done", jarvis = "vibrate_when_chat_done") {
+                hint = L.agents.setupUi.oneLightBuzzWhenAChat, keywords = "buzz haptic done", edith = "vibrate_when_chat_done") {
                 SettingsSwitch(L.agents.setupUi.vibrateWhenAChatFinishes, vibrateOnDone,
                     { ai.intelli.data.agent.ChatCompletionMonitor.setVibrate(it) }, hint = L.agents.setupUi.oneLightBuzzWhenAChat)
             }
@@ -38,6 +38,6 @@ internal fun NotificationsPage(open: (SettingsSection) -> Unit) {
         Spacer(Modifier.height(SettingsGap))
         SettingsGroupLabel(L.settings.personal.manage)
         DirectoryLinks(SettingsSection.TEAMS_NOTIFICATIONS to ai.intelli.ui.settings.home.SettingsHomeIcons.Teams,
-            SettingsSection.JARVIS_TASKS to Icons.Outlined.Mic, open = open)
+            SettingsSection.EDITH_TASKS to Icons.Outlined.Mic, open = open)
     }
 }

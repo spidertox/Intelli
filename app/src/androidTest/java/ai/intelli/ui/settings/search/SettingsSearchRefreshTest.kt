@@ -16,7 +16,7 @@ class SettingsSearchRefreshTest {
     @Test fun serverRefreshKeepsSearchUsableWithoutReopening() {
         val access = SettingsAvailability(
             agents = setOf(AgentKind.AGY), developer = false, remote = true,
-            localInstalled = false, jarvisEnabled = false, voiceAssistant = false
+            localInstalled = false, edithEnabled = false, voiceAssistant = false
         )
         var servers by mutableStateOf(listOf("PluginsExampleOld", "TerminalExample"))
         var published = false

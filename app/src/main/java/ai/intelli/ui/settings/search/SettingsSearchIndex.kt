@@ -18,8 +18,8 @@ internal class SettingsIndexEntry(
     val title: String,
     val hint: String?,
     val keywords: String,
-    /** The Jarvis setting key whose value the result shows. */
-    val jarvis: String?,
+    /** The Edith setting key whose value the result shows. */
+    val edith: String?,
     val kind: Kind,
     /** Where it is, e.g. "Agents › Chat alerts"; the page itself is not in it for [Kind.PAGE]. */
     val path: String,
@@ -47,7 +47,7 @@ internal class SettingsSearchIndex(entries: List<SettingsIndexEntry>) {
 
     private val items = entries.map { Item(it) }
     // Retain row IDs for older recents while showing a single result for a page and its matching title.
-    private val sharedTitles = setOf(SettingsSection.JARVIS_AVATAR, SettingsSection.JARVIS_SHORTCUTS, SettingsSection.JARVIS_COMMAND_CENTER,
+    private val sharedTitles = setOf(SettingsSection.EDITH_AVATAR, SettingsSection.EDITH_SHORTCUTS, SettingsSection.EDITH_COMMAND_CENTER,
         SettingsSection.TEAMS_FRESH, SettingsSection.TEAMS_NOTIFICATIONS, SettingsSection.TEAMS_KNOWLEDGE,
         SettingsSection.AGY_ACCOUNTS, SettingsSection.AGY_CLOUD,
         SettingsSection.LOCAL_RUNTIME, SettingsSection.LOCAL_MODELS, SettingsSection.EGM_INSTRUCTIONS,
@@ -59,14 +59,14 @@ internal class SettingsSearchIndex(entries: List<SettingsIndexEntry>) {
 
     fun byId(id: String): SettingsIndexEntry? {
         items.firstOrNull { it.e.id == id }?.let { return it.e }
-        if (id.startsWith("JARVIS_ENGINE/jarvis.settings.")) {
+        if (id.startsWith("EDITH_ENGINE/edith.settings.")) {
             val row = when (id.substringAfter('/')) {
-                "jarvis.settings.languageOptionalEGEnUs", "jarvis.settings.languageCodeEGEnUs" -> "common.language"
-                "jarvis.settings.voiceNameEGEnUs", "jarvis.settings.voiceDefaultAlloy" -> "common.voice"
-                "jarvis.settings.modelDefaultTts1" -> "speech.model"
+                "edith.settings.languageOptionalEGEnUs", "edith.settings.languageCodeEGEnUs" -> "common.language"
+                "edith.settings.voiceNameEGEnUs", "edith.settings.voiceDefaultAlloy" -> "common.voice"
+                "edith.settings.modelDefaultTts1" -> "speech.model"
                 else -> null
             }
-            if (row != null) return byId("JARVIS_ENGINE/$row")
+            if (row != null) return byId("EDITH_ENGINE/$row")
         }
         if (id == "PILL_OVERVIEW/settings.switcherOverviewSettings.openItWith" ||
             id == "FLOATING_PILLS/settings.switcherOverviewSettings.openItWith")
@@ -93,13 +93,13 @@ internal class SettingsSearchIndex(entries: List<SettingsIndexEntry>) {
         if (id == "ABOUT/settings.dialog.softwareUpdates") return byId("UPDATES/settings.dialog.checkForUpdates")
         // Recently opened rows from before the home split.
         val owners = when (id.substringBefore('/')) {
-            "JARVIS_LISTEN" -> listOf("JARVIS_SEND", "JARVIS_FOLLOW_UP", "JARVIS_INTERRUPTIONS", "JARVIS_RECOGNITION", "JARVIS_SHORTCUTS")
-            "JARVIS_VOICE" -> listOf("JARVIS_ENGINE", "JARVIS_DELIVERY")
-            "JARVIS_TASKS" -> listOf("JARVIS_RESULTS", "JARVIS_ANNOUNCEMENTS", "JARVIS_COMMAND_CENTER")
-            "JARVIS_SCREEN" -> listOf("JARVIS_CONVERSATION", "JARVIS_OUTSIDE", "JARVIS_AVATAR")
-            "JARVIS_CHAT" -> listOf("JARVIS_VISIBILITY", "JARVIS_CONTEXT", "JARVIS_FRESH")
+            "EDITH_LISTEN" -> listOf("EDITH_SEND", "EDITH_FOLLOW_UP", "EDITH_INTERRUPTIONS", "EDITH_RECOGNITION", "EDITH_SHORTCUTS")
+            "EDITH_VOICE" -> listOf("EDITH_ENGINE", "EDITH_DELIVERY")
+            "EDITH_TASKS" -> listOf("EDITH_RESULTS", "EDITH_ANNOUNCEMENTS", "EDITH_COMMAND_CENTER")
+            "EDITH_SCREEN" -> listOf("EDITH_CONVERSATION", "EDITH_OUTSIDE", "EDITH_AVATAR")
+            "EDITH_CHAT" -> listOf("EDITH_VISIBILITY", "EDITH_CONTEXT", "EDITH_FRESH")
             "TEAMS" -> listOf("TEAMS_HISTORY", "TEAMS_FRESH", "TEAMS_NOTIFICATIONS", "TEAMS_BUDGET", "TEAMS_KNOWLEDGE")
-            "JARVIS" -> listOf("JARVIS_VISIBILITY")
+            "EDITH" -> listOf("EDITH_VISIBILITY")
             "WEBVIEW_EXTENSIONS" -> listOf("PLUGIN_REPOSITORIES", "PLUGIN_AUTHORS")
             "SKILLS_PLUGINS" -> listOf("AGY_PLUGINS")
             "MCP" -> listOf("AGY_MCP_CATALOG")

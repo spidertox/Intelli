@@ -30,17 +30,17 @@ Settings & Preferences (MAIN)
 ├── OpenCode (OPENCODE)
 ├── OpenCode (OPENCODE_PAGE)
 ├── Agents (AGENTS)
-├── Jarvis (JARVIS)
-│   ├── Jarvis · Agent (JARVIS_AGENT)
-│   ├── Jarvis · Personality & you (JARVIS_PERSONALITY)
-│   ├── Jarvis · Setup (JARVIS_SETUP)
-│   ├── Jarvis · Waking Jarvis (JARVIS_WAKE)
-│   ├── Jarvis · Listening & sending (JARVIS_LISTEN)
-│   ├── Jarvis · Voice output (JARVIS_VOICE)
-│   ├── Jarvis · Manager & tasks (JARVIS_TASKS)
-│   ├── Jarvis · Approvals (JARVIS_APPROVALS)
-│   ├── Jarvis · Screen & look (JARVIS_SCREEN)
-│   └── Jarvis · Jarvis chat (JARVIS_CHAT)
+├── Edith (EDITH)
+│   ├── Edith · Agent (EDITH_AGENT)
+│   ├── Edith · Personality & you (EDITH_PERSONALITY)
+│   ├── Edith · Setup (EDITH_SETUP)
+│   ├── Edith · Waking Edith (EDITH_WAKE)
+│   ├── Edith · Listening & sending (EDITH_LISTEN)
+│   ├── Edith · Voice output (EDITH_VOICE)
+│   ├── Edith · Manager & tasks (EDITH_TASKS)
+│   ├── Edith · Approvals (EDITH_APPROVALS)
+│   ├── Edith · Screen & look (EDITH_SCREEN)
+│   └── Edith · Edith chat (EDITH_CHAT)
 ├── Diagnostics & Performance (DIAGNOSTICS)
 ├── Utilities (UTILITIES)
 ├── GitHub (GITHUB)
@@ -350,19 +350,19 @@ Enable or disable individual agent engines. If only one agent is selected, the t
 
 ---
 
-## 17. Jarvis Voice Assistant (All 10 Subsections)
+## 17. Edith Voice Assistant (All 10 Subsections)
 *Subtitle: "Hands-free voice control of the whole app"*
-- **Jarvis Master Switch**: Turns the voice orb and background listener on or off.
-- **Agent (`JARVIS_AGENT`)**: Route voice commands to Antigravity or Claude Code.
-- **Personality & You (`JARVIS_PERSONALITY`)**: Set user name, custom Jarvis persona instructions, humor, and tone.
-- **Setup (`JARVIS_SETUP`)**: Microphone permission, background service health, and Jarvis MCP server connection.
-- **Waking Jarvis (`JARVIS_WAKE`)**: Configure wake phrase ("Hey Jarvis"), push-to-talk button, headset button, and Android Quick Settings tile.
-- **Listening & Sending (`JARVIS_LISTEN`)**: Auto-send on silence, custom send phrases ("send it"), cancel phrases ("never mind"), and speech engine.
-- **Voice Output (`JARVIS_VOICE`)**: TTS engine (Android device TTS, Google Cloud TTS, OpenAI TTS), speech rate, pitch, and Quiet Mode.
-- **Manager & Tasks (`JARVIS_TASKS`)**: Spoken background task progress announcements and completion alerts.
-- **Approvals (`JARVIS_APPROVALS`)**: Voice-based command approvals and permission policies.
-- **Screen & Look (`JARVIS_SCREEN`)**: Keep screen on while talking, voice orb styling and animation.
-- **Jarvis Chat (`JARVIS_CHAT`)**: Screen context awareness and conversation memory.
+- **Edith Master Switch**: Turns the voice orb and background listener on or off.
+- **Agent (`EDITH_AGENT`)**: Route voice commands to Antigravity or Claude Code.
+- **Personality & You (`EDITH_PERSONALITY`)**: Set user name, custom Edith persona instructions, humor, and tone.
+- **Setup (`EDITH_SETUP`)**: Microphone permission, background service health, and Edith MCP server connection.
+- **Waking Edith (`EDITH_WAKE`)**: Configure wake phrase ("Hey Edith"), push-to-talk button, headset button, and Android Quick Settings tile.
+- **Listening & Sending (`EDITH_LISTEN`)**: Auto-send on silence, custom send phrases ("send it"), cancel phrases ("never mind"), and speech engine.
+- **Voice Output (`EDITH_VOICE`)**: TTS engine (Android device TTS, Google Cloud TTS, OpenAI TTS), speech rate, pitch, and Quiet Mode.
+- **Manager & Tasks (`EDITH_TASKS`)**: Spoken background task progress announcements and completion alerts.
+- **Approvals (`EDITH_APPROVALS`)**: Voice-based command approvals and permission policies.
+- **Screen & Look (`EDITH_SCREEN`)**: Keep screen on while talking, voice orb styling and animation.
+- **Edith Chat (`EDITH_CHAT`)**: Screen context awareness and conversation memory.
 
 ---
 
@@ -401,7 +401,7 @@ Enable or disable individual agent engines. If only one agent is selected, the t
 - **Sign In with Browser**: Generates a one-time code and provides **Copy code & open GitHub** (`github.com/login/device`).
 - **Use a personal access token instead**: Token input field supporting `ghp_…` or `github_pat_…` tokens.
 - **Account View**: Displays user avatar, login name, bio, **Open profile** button, and **Sign out** button.
-- **Repositories**: List of user repositories with **Search repositories**, **Reload repositories**, and **Show more**. Tapping the options icon on any repository opens: **Clone and open**, **Copy clone URL**, and **Open on GitHub**. *(Note: There is no "New repository" button in Intelli; create new repos via Jarvis or by running `gh repo create` in the terminal).*
+- **Repositories**: List of user repositories with **Search repositories**, **Reload repositories**, and **Show more**. Tapping the options icon on any repository opens: **Clone and open**, **Copy clone URL**, and **Open on GitHub**. *(Note: There is no "New repository" button in Intelli; create new repos via Edith or by running `gh repo create` in the terminal).*
 
 ---
 
@@ -536,7 +536,7 @@ Installs Gradle, the Android SDK, Flutter and Node.js in the proot-distro Ubuntu
   - **Diagnostics Row**: Shows *"HUD on"* while the floating diagnostics HUD is enabled.
 
 ### ❌ Symptom: Tapping a setting switch does nothing or immediately flips back.
-- **What to check**: Check if the required prerequisite is met (e.g. microphone permission for Jarvis, or Accessibility service for Android Automation).
+- **What to check**: Check if the required prerequisite is met (e.g. microphone permission for Edith, or Accessibility service for Android Automation).
 - **How to fix**: Open the specific setting's setup page and ensure the required Android system permission has been granted.
 
 ### ❌ Symptom: Wireless debugging disconnects after Wi-Fi reconnects.

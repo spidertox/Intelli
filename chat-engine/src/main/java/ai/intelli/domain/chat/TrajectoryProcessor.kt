@@ -44,7 +44,7 @@ import ai.intelli.i18n.L
 abstract class TrajectoryProcessor(
     /**
      * Big outputs of finished tool steps become previews on their cards, read whole when a card is opened ([askFullStep]).
-     * Only the chat screen's engine: export, Jarvis and Teams read chats with their own engine, whole.
+     * Only the chat screen's engine: export, Edith and Teams read chats with their own engine, whole.
      */
     private val toolPreviews: Boolean,
     private val cache: InlineMediaCache
@@ -702,7 +702,7 @@ abstract class TrajectoryProcessor(
         // reply's steps before the page's first prompt are left out until older steps load: its message id is made from
         // its prompt's step, so shown without its prompt it had another id, which changed when the older steps came (its
         // rows changed keys, and the list could not keep its place). A page without any prompt (one reply longer than
-        // the page) keeps all of it. A history from the first step (export, Jarvis, a whole chat) is never cut.
+        // the page) keeps all of it. A history from the first step (export, Edith, a whole chat) is never cut.
         hiddenBelow = 0
         var indices = pageIndices
         var steps = pageSteps

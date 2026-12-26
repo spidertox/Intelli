@@ -180,7 +180,7 @@ private fun validateDshMcp(list: List<DshMcpServer>): String? {
 
 /**
  * Settings → DeepSeek Harness → MCP servers: the app's presets (its own MCP servers: browser, terminal, Android, notes,
- * Jarvis, REA…), the servers dsh mounts into every chat (on / off, edit, remove), and adding a remote or local server.
+ * Edith, REA…), the servers dsh mounts into every chat (on / off, edit, remove), and adding a remote or local server.
  * The bridge keeps the list (`/api/dsh/config`, saved whole); dsh reads it when it starts, so a change applies once dsh
  * restarts (by itself, on its next idle use). There is no live per-server state to show.
  */
@@ -278,8 +278,8 @@ fun DshMcpPage(backend: ai.intelli.data.agent.dsh.DshChatBackend, onOpenRea: () 
             L.netcap.preset.title, L.netcap.preset.subtitle, Icons.Outlined.NetworkCheck, local(bridge.NETWORK_MCP_NAME, "/network")).takeIf { netcapOn },
         DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.notesToDos, page = "MCP"),
             L.common.notesToDos, L.codex.mcp.readEditYourNotes, Icons.Outlined.EditNote, local(bridge.NOTES_MCP_NAME, "/notes")),
-        DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.jarvis, page = "MCP"),
-            L.common.jarvis, L.codex.mcp.voiceControlOfThisApp, Icons.Outlined.RecordVoiceOver, local(bridge.JARVIS_MCP_NAME, "/jarvis")),
+        DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.edith, page = "MCP"),
+            L.common.edith, L.codex.mcp.voiceControlOfThisApp, Icons.Outlined.RecordVoiceOver, local(bridge.EDITH_MCP_NAME, "/edith")),
         DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.theme, page = "MCP"),
             L.common.theme, L.codex.mcp.createSwitchAppThemes, Icons.Outlined.Palette, local(bridge.THEME_MCP_NAME, "/theme")),
         DshMcpPreset(Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.common.language, page = "MCP"),

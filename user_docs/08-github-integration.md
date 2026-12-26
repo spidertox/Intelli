@@ -80,9 +80,9 @@ The **Repositories** card lists your repositories:
 
 Intelli does not have a manual "New repository" form button on the GitHub settings screen. Instead, repository creation is streamlined through the assistant or the command line:
 
-1. **Via Jarvis Voice & Tool Assistant**:
-   - Tell Jarvis: *"Create a new private GitHub repository called my-cool-project"* or *"Put this project on GitHub"*.
-   - Jarvis invokes the built-in `jarvis_github_create_repo` tool, which initializes the repository on GitHub, links it to your current project, and pushes your files automatically.
+1. **Via Edith Voice & Tool Assistant**:
+   - Tell Edith: *"Create a new private GitHub repository called my-cool-project"* or *"Put this project on GitHub"*.
+   - Edith invokes the built-in `edith_github_create_repo` tool, which initializes the repository on GitHub, links it to your current project, and pushes your files automatically.
 2. **Via Terminal**:
    - Open the **Terminal** screen and run:
      ```bash

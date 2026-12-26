@@ -205,7 +205,7 @@ func (m *Manager) handleSessionREST(w http.ResponseWriter, r *http.Request, rest
 		fmt.Fprintf(w, `{"success":true,"entry":%s}`, raw)
 	case action == "history" && r.Method == http.MethodGet:
 		// full=1: everything the transcript holds so far, also while the chat's process is live (a read without
-		// attaching: export, Jarvis reading a task's reply). Legacy attaches
+		// attaching: export, Edith reading a task's reply). Legacy attaches
 		// without live_turn leave the entire live process to WS replay.
 		full := r.URL.Query().Get("full") == "1"
 		st := SessionState{}

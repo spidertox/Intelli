@@ -1,6 +1,6 @@
 # 8.11 · Data, app and support
 
-[Phase 8](../08-settings.md) · [Previous · Jarvis & Teams](assistants.md) · [Next · Inventory](inventory.md)
+[Phase 8](../08-settings.md) · [Previous · Edith & Teams](assistants.md) · [Next · Inventory](inventory.md)
 
 ## 8.11a · Data & recovery (`DATA_RECOVERY`)
 

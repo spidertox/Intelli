@@ -115,7 +115,7 @@ private fun stringsOf(o: kotlinx.serialization.json.JsonObject?, key: String): M
     o.o(key)?.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }.orEmpty()
 
 /**
- * Settings → Codex → MCP servers: the app's presets (its own MCP servers: browser, terminal, Android, notes, Jarvis,
+ * Settings → Codex → MCP servers: the app's presets (its own MCP servers: browser, terminal, Android, notes, Edith,
  * REA…), every server in Codex's config with its state, and adding a remote or local server. Servers are kept in
  * Codex's own config (~/.codex/config.toml on the server), so the Codex CLI and the VSCode extension see them too.
  */
@@ -165,8 +165,8 @@ fun CodexMcpPage(backend: CodexChatBackend, onOpenRea: () -> Unit = {}, onOpenRe
             L.netcap.preset.title, L.netcap.preset.subtitle, Icons.Outlined.NetworkCheck, local(bridge.NETWORK_MCP_NAME, "/network")).takeIf { netcapOn },
         CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.notesToDos, page = "MCP"),
             L.common.notesToDos, L.codex.mcp.readEditYourNotes, Icons.Outlined.EditNote, local(bridge.NOTES_MCP_NAME, "/notes")),
-        CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.jarvis, page = "MCP"),
-            L.common.jarvis, L.codex.mcp.voiceControlOfThisApp, Icons.Outlined.RecordVoiceOver, local(bridge.JARVIS_MCP_NAME, "/jarvis")),
+        CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.edith, page = "MCP"),
+            L.common.edith, L.codex.mcp.voiceControlOfThisApp, Icons.Outlined.RecordVoiceOver, local(bridge.EDITH_MCP_NAME, "/edith")),
         CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.theme, page = "MCP"),
             L.common.theme, L.codex.mcp.createSwitchAppThemes, Icons.Outlined.Palette, local(bridge.THEME_MCP_NAME, "/theme")),
         CodexMcpPreset(Modifier.searchableSetting(SettingsSection.CODEX_PAGE, L.common.language, page = "MCP"),

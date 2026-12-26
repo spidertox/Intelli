@@ -2,7 +2,7 @@ package ai.intelli.ui.settings.speech
 
 import ai.intelli.data.audio.ChatReadAloud
 import ai.intelli.data.audio.speech.*
-import ai.intelli.data.jarvis.JarvisPreferences
+import ai.intelli.data.edith.EdithPreferences
 import ai.intelli.i18n.L
 import ai.intelli.ui.settings.LocalSettingsPresented
 import ai.intelli.ui.settings.SettingsSection
@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 internal fun VoiceKey(store: VoiceProfiles, p: VoiceProfile, chat: Boolean) {
     var editing by remember { mutableStateOf(false) }
     val tag = if (chat) Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.common.apiKey, keywords = "tts token fish elevenlabs")
-        else Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.common.apiKey, keywords = "tts token fish elevenlabs")
+        else Modifier.searchableSetting(SettingsSection.EDITH_ENGINE, L.common.apiKey, keywords = "tts token fish elevenlabs")
     Row(tag.fillMaxWidth().settingsFocusRing().clickable(role = Role.Button) { editing = true }
         .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -57,7 +57,7 @@ internal fun VoiceKey(store: VoiceProfiles, p: VoiceProfile, chat: Boolean) {
 @Composable
 private fun KeyDialog(store: VoiceProfiles, p: VoiceProfile, chat: Boolean, close: () -> Unit) {
     val context = LocalContext.current
-    val other = if (chat) JarvisPreferences.savedVoices() else VoiceProfiles.chat(context)
+    val other = if (chat) EdithPreferences.savedVoices() else VoiceProfiles.chat(context)
     val source = remember(other, p) { other?.load(p.provider) }
     val scope = rememberCoroutineScope()
     // A draft must never enter saved instance state, navigation history or the settings index.
@@ -99,7 +99,7 @@ private fun KeyDialog(store: VoiceProfiles, p: VoiceProfile, chat: Boolean, clos
             SettingsField(L.common.apiKey, input, Modifier.fillMaxWidth(), secret = true) { input = it }
             if (p.keyOrigin.isEmpty() && source?.hasKey == true && p.origin == source.keyOrigin && input.isEmpty()) {
                 TextButton(enabled = !busy, onClick = { save(copy = true) }) {
-                    Text(if (chat) L.speech.copyJarvis else L.speech.copyChat)
+                    Text(if (chat) L.speech.copyEdith else L.speech.copyChat)
                 }
             }
             if (p.keyOrigin.isNotEmpty()) TextButton(enabled = !busy, onClick = { removing = true }) {
@@ -119,20 +119,20 @@ private fun KeyDialog(store: VoiceProfiles, p: VoiceProfile, chat: Boolean, clos
 internal fun VoiceTest(store: VoiceProfiles, p: VoiceProfile, speed: Float, pitch: Float, section: SettingsSection) {
     val chat = section == SettingsSection.READ_ALOUD
     val context = LocalContext.current
-    val defaultSample = if (chat) L.speech.sample else L.jarvis.settings.helloImJarvisThisIsHow
+    val defaultSample = if (chat) L.speech.sample else L.edith.settings.helloImEdithThisIsHow
     var sample by remember(defaultSample) { mutableStateOf(defaultSample) }
     val visible = LocalSettingsPresented.current
     SettingsCardRow {
         VoiceInset {
-            if (section == SettingsSection.JARVIS_VOICE) {
+            if (section == SettingsSection.EDITH_VOICE) {
                 val voice = p.voiceLabel.ifBlank { p.voice }.trim()
                 Text(listOf(p.provider.title, voice).filter { it.isNotEmpty() }.joinToString(" · "),
                     style = MaterialTheme.typography.titleMedium)
             }
             val field = when (section) {
                 SettingsSection.READ_ALOUD -> Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.speech.sampleText)
-                SettingsSection.JARVIS_ENGINE -> Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.speech.sampleText)
-                else -> Modifier.searchableSetting(SettingsSection.JARVIS_VOICE, L.speech.sampleText)
+                SettingsSection.EDITH_ENGINE -> Modifier.searchableSetting(SettingsSection.EDITH_ENGINE, L.speech.sampleText)
+                else -> Modifier.searchableSetting(SettingsSection.EDITH_VOICE, L.speech.sampleText)
             }
             SettingsField(L.speech.sampleText, sample, field.fillMaxWidth()) { if (it.length <= 200) sample = it }
             if (p.online) VoiceHint(p.origin?.let { L.speech.testWarning(it) } ?: L.speech.urlError, error = p.origin == null)
@@ -141,9 +141,9 @@ internal fun VoiceTest(store: VoiceProfiles, p: VoiceProfile, speed: Float, pitc
                 var playing by remember { mutableStateOf<Job?>(null) }
                 var error by remember { mutableStateOf<String?>(null) }
                 val action = when (section) {
-                    SettingsSection.READ_ALOUD -> Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.jarvis.settings.testVoice)
-                    SettingsSection.JARVIS_ENGINE -> Modifier.searchableSetting(SettingsSection.JARVIS_ENGINE, L.jarvis.settings.testVoice)
-                    else -> Modifier.searchableSetting(SettingsSection.JARVIS_VOICE, L.jarvis.settings.testVoice)
+                    SettingsSection.READ_ALOUD -> Modifier.searchableSetting(SettingsSection.READ_ALOUD, L.edith.settings.testVoice)
+                    SettingsSection.EDITH_ENGINE -> Modifier.searchableSetting(SettingsSection.EDITH_ENGINE, L.edith.settings.testVoice)
+                    else -> Modifier.searchableSetting(SettingsSection.EDITH_VOICE, L.edith.settings.testVoice)
                 }
                 TextButton(modifier = action.heightIn(min = 48.dp),
                     enabled = visible && (playing != null || (sample.isNotBlank() && (!p.online || p.origin != null))),
@@ -166,7 +166,7 @@ internal fun VoiceTest(store: VoiceProfiles, p: VoiceProfile, speed: Float, pitc
                     }) {
                     Icon(if (playing == null) Icons.Outlined.PlayArrow else Icons.Outlined.Stop, null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (playing == null) L.jarvis.settings.testVoice else L.common.stop)
+                    Text(if (playing == null) L.edith.settings.testVoice else L.common.stop)
                 }
                 if (playing != null) LinearProgressIndicator(Modifier.fillMaxWidth())
                 error?.let {

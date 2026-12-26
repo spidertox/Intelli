@@ -130,7 +130,7 @@ internal fun TextSizePage(chatScale: Float, changeChat: (Float) -> Unit, startCh
             SettingsCardRow {
                 SearchableSetting(SettingsSection.TEXT_SIZE, L.settings.dialog.chatTextSize,
                     hint = L.settings.dialog.scalesMessagesMarkdownAndCodeBlocks,
-                    keywords = "font zoom scale messages bigger smaller replies", jarvis = "chat_font_scale") {
+                    keywords = "font zoom scale messages bigger smaller replies", edith = "chat_font_scale") {
                     Box(Modifier.padding(16.dp)) {
                         PercentSlider(L.settings.dialog.chatTextSize, scale, .75f..1.60f, { dragging = it }) {
                             dragging?.let(::selectChat)

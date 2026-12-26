@@ -27,7 +27,7 @@ In the **Quick Presets & Templates** section, Intelli provides nine pre-configur
 | **Terminal** | *Run commands in the terminal* | Local bridge `/terminal` (`terminal_mcp`) for running shell commands and inspecting build processes |
 | **Android** | *Tap, type & read this phone* | Local bridge `/android` (`android_automation_mcp`) for device automation, screen reading, and UI interaction |
 | **Notes & To-dos** | *Read & edit your notes* | Local bridge `/notes` (`notes_mcp`) for searching, reading, creating, and modifying local user notes |
-| **Jarvis** | *Voice control of this app* | Local bridge `/jarvis` (`jarvis_mcp`) for voice-driven tool invocation, project creation, and task management |
+| **Edith** | *Voice control of this app* | Local bridge `/edith` (`edith_mcp`) for voice-driven tool invocation, project creation, and task management |
 | **Theme** | *Create & switch app themes* | Local bridge `/theme` (`theme_mcp`) for generating, previewing, and applying custom app color schemes |
 | **Stitch** | *Google Stitch UI design · API key* | Remote SSE endpoint (`https://stitch.googleapis.com/mcp`) for generating UI prototypes using Google Stitch (requires entering your `X-Goog-Api-Key` in HTTP headers) |
 | **REA** | *Reverse engineering · APK & native* | Local Stdio server (`rea-mcp`) for analyzing APKs, Flutter, React Native and native code. Opens a dialog to choose how the agent sees its tools and which tool groups it may use; needs REA installed in **Settings → REA** first. The same preset is in Claude Code's and OpenCode's MCP settings. See [16 — Reverse Engineering with REA](16-reverse-engineering-rea.md). |

@@ -16,7 +16,7 @@ Open a conversation on any supported Android phone: prose wraps cleanly with gen
 | Navigation | Sidebar symbol, More menu, New chat symbol, anchored transitions | Conversation back stack, subagent return, home shortcuts, full-screen/minimize |
 | Feed | Clean user bubble silhouette, open readable answers, spacing, work summaries, compact action row | Windowed paging (`FeedWindow`, `ChatTails`), selection (`FeedSelectionLayer`), diffs, approvals, STEM/Mermaid, read aloud |
 | Footer | Glass capsule, edge stroke, shadow, bottom fade, smooth action motion | Taller editor, model & quota picker, pause/edit/reorder queue, voice, slash commands, 7-agent controls (including `ACP`) |
-| History | Selected row treatment, header & bottom search dock geometry | Solid Material drawer over a stationary chat, instant close on chat switch, Titles-only default, agent/project filters, Teams, Jarvis, deep search |
+| History | Selected row treatment, header & bottom search dock geometry | Solid Material drawer over a stationary chat, instant close on chat switch, Titles-only default, agent/project filters, Teams, Edith, deep search |
 | Appearance | Classic light & dark, Monet palettes & accents, pure black option | Independent app/chat font scaling, custom fonts, Intelli Pets (`spidertox/Intelli-pets`), language & accessibility |
 | Settings | Collapsing glass header, unboxed outline icons, title-only grouped cards, opaque push | Split `ui/settings/` architecture, `ACP`, `GitLab`, `AgentUpdateSettings`, `SupportCoffee` (UPI), PostHog opt-out, beta updater toggle |
 

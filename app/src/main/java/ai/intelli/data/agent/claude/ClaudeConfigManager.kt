@@ -257,11 +257,11 @@ class ClaudeConfigManager(
 
     // ---------------------------------------------------------------- MCP
 
-    // The Jarvis integration reads the global configuration. Settings gets a separate
+    // The Edith integration reads the global configuration. Settings gets a separate
     // list per visit so a probe in another window cannot replace a project's records.
     private val globalMcp = McpSession()
     val mcpServers get() = globalMcp.mcpServers
-    internal val jarvisMcp get() = globalMcp
+    internal val edithMcp get() = globalMcp
     fun loadMcp(cwd: String?) = globalMcp.loadMcp(cwd)
     fun addMcp(req: ClaudeMcpAddRequest, cwd: String?) = globalMcp.addMcp(req, cwd)
 
