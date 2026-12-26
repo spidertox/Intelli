@@ -3,6 +3,7 @@ package ai.intelli.ui.settings
 import ai.intelli.ui.components.RefreshIconButton
 import ai.intelli.ui.settings.components.SettingsActions
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,7 +62,6 @@ import ai.intelli.data.skills.AgentSkillsClient
 import ai.intelli.data.skills.RepoSkillsInspectResponse
 import ai.intelli.domain.model.AgentKind
 import ai.intelli.theme.QuotaAmber
-import ai.intelli.ui.claude.ClaudeCard
 import ai.intelli.ui.components.AppToastHelper
 import ai.intelli.ui.components.ChatToastType
 import ai.intelli.ui.components.mergedIntoRow
@@ -69,6 +69,8 @@ import ai.intelli.ui.components.toggleRowSemantics
 import kotlinx.coroutines.launch
 import ai.intelli.i18n.L
 import ai.intelli.ui.settings.search.searchableSetting
+import ai.intelli.ui.settings.components.SettingsCardRow
+import ai.intelli.ui.settings.components.SettingsCorner
 import ai.intelli.ui.settings.components.SettingsRule
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -197,7 +199,9 @@ fun AgentSkillsPanel(agent: AgentKind, onEditing: (Boolean, Boolean) -> Unit = {
         AgentKind.DSH -> Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.settings.extensions.filter, keywords = "enabled disabled skills", page = "SKILLS")
         else -> Modifier
     }
-    ClaudeCard(importTag) {
+    Box(importTag.fillMaxWidth()) {
+        SettingsCardRow {
+            Column(Modifier.padding(16.dp)) {
         ToolTarget(agent, project = null)
         PanelTitle(L.settings.agentSkills.addSkillsFromGithub)
         PanelHint(L.settings.agentSkills.aGithubRepositoryOwnerRepoOr)
@@ -304,6 +308,8 @@ fun AgentSkillsPanel(agent: AgentKind, onEditing: (Boolean, Boolean) -> Unit = {
                 }
             }
         }
+            }
+        }
     }
 
     replace?.let { install ->
@@ -313,7 +319,9 @@ fun AgentSkillsPanel(agent: AgentKind, onEditing: (Boolean, Boolean) -> Unit = {
             confirmButton = { TextButton({ replace = null; install() }) { Text(L.settings.extensions.replace) } },
             dismissButton = { TextButton({ replace = null }) { Text(L.common.cancel) } })
     }
-    ClaudeCard(filterTag) {
+    Box(filterTag.fillMaxWidth()) {
+        SettingsCardRow {
+            Column(Modifier.padding(16.dp)) {
         Text(L.settings.extensions.filter, style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(L.settings.skillsAndPlugins.all, L.common.on, L.common.off).forEachIndexed { i, title ->
@@ -392,6 +400,8 @@ fun AgentSkillsPanel(agent: AgentKind, onEditing: (Boolean, Boolean) -> Unit = {
         Spacer(Modifier.height(8.dp))
         if (!list.isNullOrEmpty()) PanelHint(L.settings.agentSkills.untickASkillToTurnIt, Modifier.padding(bottom = 4.dp))
         PanelHint(L.settings.agentSkills.theAgentReadsItsSkillsWhen)
+            }
+        }
     }
 
     details?.let { skill ->
@@ -429,7 +439,7 @@ fun AgentSkillsDialog(agent: AgentKind, title: String, onDismiss: () -> Unit) {
     val dismiss = toolDismiss(dirty, working, onDismiss)
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(SettingsCorner), color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.88f)
         ) {
             Column(Modifier.padding(top = 12.dp)) {

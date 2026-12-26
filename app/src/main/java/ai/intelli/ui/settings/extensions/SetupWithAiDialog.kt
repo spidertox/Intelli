@@ -175,7 +175,7 @@ fun SetupWithAiDialog(source: String, agent: AgentKind, reason: String?, initial
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.9f)
         ) {
             Column(Modifier.padding(16.dp)) {

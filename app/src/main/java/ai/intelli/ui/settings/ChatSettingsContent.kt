@@ -260,7 +260,7 @@ internal fun ChatSettingsContent(
                 DEV_LOGS -> DeveloperLogScreen()
                 DEV_RUNTIME -> DeveloperRuntimeScreen()
                 TROUBLESHOOT -> TroubleshootScreen(nav::open)
-                SUPPORT -> ai.intelli.ui.support.SupportCoffeePage(cardBg = bg, cardBorder = border)
+                SUPPORT -> ai.intelli.ui.support.SupportCoffeePage()
             }
         }
     }

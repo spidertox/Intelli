@@ -35,7 +35,7 @@ internal fun SettingsLeaveDialog(nav: SettingsNavigation) {
             // leaving drops the page and its edits: the next visit shows the saved settings
             TextButton(onClick = nav::discard) { Text(L.settings.serversSettings.discardChanges, color = MaterialTheme.colorScheme.error) }
         },
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         containerColor = MaterialTheme.colorScheme.surface
     )
 }

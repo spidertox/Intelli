@@ -117,7 +117,7 @@ internal fun GemRainEasterEgg(onDone: () -> Unit) {
             exit = fadeOut(tween(200)),
             modifier = Modifier.align(Alignment.Center)
         ) {
-            val shape = RoundedCornerShape(18.dp)
+            val shape = RoundedCornerShape(16.dp)
             Text(
                 L.settings.developer.eggMessage,
                 fontSize = 15.sp,

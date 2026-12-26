@@ -44,7 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,10 +74,15 @@ import ai.intelli.data.local.LocalTerminalManager
 import ai.intelli.i18n.L
 import ai.intelli.theme.QuotaGreen
 import ai.intelli.ui.chat.ChatViewModelHolder
-import ai.intelli.ui.claude.ClaudeCard
 import ai.intelli.ui.components.AcpAccent
 import ai.intelli.ui.components.AppToastHelper
 import ai.intelli.ui.components.ChatToastType
+import ai.intelli.ui.settings.SettingsSection
+import ai.intelli.ui.settings.components.SettingsCardRow
+import ai.intelli.ui.settings.components.SettingsSwitch
+import ai.intelli.ui.settings.components.settingsCardColor
+import ai.intelli.ui.settings.search.SearchableSetting
+import ai.intelli.ui.settings.search.searchableSetting
 import kotlinx.coroutines.launch
 
 /** Settings -> ACP Agents: manage ACP presets, custom CLI profiles, 1-tap installers, terminal login, live handshake testing, and registry discovery. */
@@ -115,69 +119,71 @@ fun AcpSettingsScreen(onOpenTerminal: () -> Unit = {}) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ClaudeCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(AcpAccent.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
+        SettingsCardRow {
+            Column(Modifier.padding(16.dp)) {
+                Row(
+                    Modifier.searchableSetting(SettingsSection.ACP, L.acp.settings.title, keywords = "agent client protocol gemini qwen kimi goose custom cli"),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Outlined.Hub, null, tint = AcpAccent, modifier = Modifier.size(21.dp))
+                    Icon(Icons.Outlined.Hub, null, tint = AcpAccent, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(L.acp.settings.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            L.acp.settings.subtitle,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { scope.launch { backend.refreshStatus() } }) {
+                        Icon(Icons.Outlined.Refresh, L.common.refresh, tint = AcpAccent)
+                    }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(L.acp.settings.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        L.acp.settings.subtitle,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                    )
-                }
-                IconButton(onClick = { scope.launch { backend.refreshStatus() } }) {
-                    Icon(Icons.Outlined.Refresh, L.common.refresh, tint = AcpAccent)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = { editingProfile = AcpProfile(id = "", name = "", command = "", args = emptyList()) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = AcpAccent, contentColor = Color.White),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Outlined.Add, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(L.acp.settings.addCustomAgent, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(
-                    onClick = { showRegistry = true },
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Outlined.Explore, null, Modifier.size(16.dp), tint = AcpAccent)
-                    Spacer(Modifier.width(5.dp))
-                    Text(L.acp.settings.browseRegistry, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { editingProfile = AcpProfile(id = "", name = "", command = "", args = emptyList()) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AcpAccent, contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .searchableSetting(SettingsSection.ACP, L.acp.settings.addCustomAgent, keywords = "custom cli command args env")
+                    ) {
+                        Icon(Icons.Outlined.Add, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(L.acp.settings.addCustomAgent, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = { showRegistry = true },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .searchableSetting(SettingsSection.ACP, L.acp.settings.browseRegistry, keywords = "registry discover install")
+                    ) {
+                        Icon(Icons.Outlined.Explore, null, Modifier.size(16.dp), tint = AcpAccent)
+                        Spacer(Modifier.width(5.dp))
+                        Text(L.acp.settings.browseRegistry, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
 
-        ClaudeCard {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(L.acp.settings.autoApprovePermissions, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        L.acp.settings.autoApproveSubtitle,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Switch(checked = autoApprove, onCheckedChange = { backend.prefs.setAutoApprove(it) })
+        SearchableSetting(
+            SettingsSection.ACP,
+            L.acp.settings.autoApprovePermissions,
+            hint = L.acp.settings.autoApproveSubtitle,
+            keywords = "auto approve tools permissions"
+        ) {
+            SettingsCardRow {
+                SettingsSwitch(
+                    title = L.acp.settings.autoApprovePermissions,
+                    checked = autoApprove,
+                    onChange = { backend.prefs.setAutoApprove(it) },
+                    hint = L.acp.settings.autoApproveSubtitle
+                )
             }
         }
 
@@ -188,41 +194,45 @@ fun AcpSettingsScreen(onOpenTerminal: () -> Unit = {}) {
                 j.exit_code == 0 -> L.common.done
                 else -> L.agent.acpChatBackend.error
             }
-            ClaudeCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (j.running) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AcpAccent)
+            SettingsCardRow {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (j.running) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = AcpAccent)
+                        }
+                        Text(
+                            L.acp.settings.installJobStatus(jobAgentName, jobStatus),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (!j.running && j.exit_code != 0) MaterialTheme.colorScheme.error else AcpAccent
+                        )
                     }
-                    Text(
-                        L.acp.settings.installJobStatus(jobAgentName, jobStatus),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (!j.running && j.exit_code != 0) MaterialTheme.colorScheme.error else AcpAccent
-                    )
-                }
-                if (j.log.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        j.log.trim().lines().takeLast(12).joinToString("\n"),
-                        fontSize = 10.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        lineHeight = 14.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-                            .padding(8.dp)
-                    )
+                    if (j.log.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            j.log.trim().lines().takeLast(12).joinToString("\n"),
+                            fontSize = 10.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            lineHeight = 14.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                .padding(8.dp)
+                        )
+                    }
                 }
             }
         }
 
         Text(
             L.acp.settings.configuredAgents,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-            modifier = Modifier.padding(top = 4.dp)
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .searchableSetting(SettingsSection.ACP, L.acp.settings.configuredAgents, keywords = "profiles handshake restart")
         )
 
         profiles.forEach { profile ->
@@ -256,15 +266,12 @@ fun AcpSettingsScreen(onOpenTerminal: () -> Unit = {}) {
                 }
             }
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = if (isSelected) AcpAccent.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    1.dp,
-                    if (isSelected) AcpAccent.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                ),
+                shape = RoundedCornerShape(16.dp),
+                color = settingsCardColor(),
+                border = if (isSelected) BorderStroke(1.dp, AcpAccent.copy(alpha = 0.65f)) else null,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable { backend.selectProfile(profile.id) }
             ) {
                 Column(Modifier.padding(14.dp)) {
@@ -391,11 +398,11 @@ fun AcpSettingsScreen(onOpenTerminal: () -> Unit = {}) {
                                                 val detail = listOfNotNull(
                                                     p.error?.takeIf { it.isNotBlank() },
                                                     p.logs.lastOrNull()?.takeIf { ln -> p.error?.contains(ln) != true }
-                                                ).joinToString(" · ").ifBlank { "error" }
+                                                ).joinToString(" · ").ifBlank { L.agent.acpChatBackend.error }
                                                 false to L.acp.settings.probeFailed(detail)
                                             }
                                         },
-                                        onFailure = { e -> false to L.acp.settings.probeFailed(e.message ?: "error") }
+                                        onFailure = { e -> false to L.acp.settings.probeFailed(e.message ?: L.agent.acpChatBackend.error) }
                                     )
                                     probeMessages = probeMessages + (profile.id to msg)
                                     probingId = null
@@ -443,7 +450,7 @@ fun AcpSettingsScreen(onOpenTerminal: () -> Unit = {}) {
                                 onClick = {
                                     scope.launch {
                                         backend.deleteProfile(profile.id).onFailure { err ->
-                                            AppToastHelper.showToast(err.message ?: "Delete failed", ChatToastType.ERROR)
+                                            AppToastHelper.showToast(err.message ?: L.agent.acpChatBackend.error, ChatToastType.ERROR)
                                         }
                                     }
                                 },
@@ -593,10 +600,10 @@ private fun AcpProfileEditDialog(
                                         val title = info?.str("title") ?: info?.str("name") ?: name.ifBlank { command }
                                         true to L.acp.settings.handshakeSuccess(title, p.protocol_version)
                                     } else {
-                                        false to L.acp.settings.probeFailed(p.error ?: "error")
+                                        false to L.acp.settings.probeFailed(p.error ?: L.agent.acpChatBackend.error)
                                     }
                                 },
-                                onFailure = { e -> false to L.acp.settings.probeFailed(e.message ?: "error") }
+                                onFailure = { e -> false to L.acp.settings.probeFailed(e.message ?: L.agent.acpChatBackend.error) }
                             )
                             probing = false
                         }
@@ -629,7 +636,7 @@ private fun AcpProfileEditDialog(
                         val res = backend.saveProfile(profile)
                         saving = false
                         res.onSuccess { onSaved(profile) }
-                            .onFailure { statusMsg = false to (it.message ?: "failed") }
+                            .onFailure { statusMsg = false to (it.message ?: L.agent.acpChatBackend.error) }
                     }
                 },
                 enabled = !saving && command.isNotBlank() && name.isNotBlank()
@@ -750,7 +757,7 @@ private fun AcpRegistryDialog(
                                                     }
                                                     onAdded(profile)
                                                 }.onFailure { err ->
-                                                    AppToastHelper.showToast(err.message ?: "Failed to add", ChatToastType.ERROR)
+                                                    AppToastHelper.showToast(err.message ?: L.agent.acpChatBackend.error, ChatToastType.ERROR)
                                                 }
                                             }
                                         }
