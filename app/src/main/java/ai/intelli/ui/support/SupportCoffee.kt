@@ -4,11 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,8 +25,6 @@ import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -62,6 +55,10 @@ import ai.intelli.i18n.L
 import ai.intelli.telemetry.maskSensitiveTelemetry
 import ai.intelli.theme.ClaudeTerracotta
 import ai.intelli.ui.onboarding.StartupGate
+import ai.intelli.ui.settings.SettingsSection
+import ai.intelli.ui.settings.components.SettingsCardRow
+import ai.intelli.ui.settings.search.SearchableSetting
+import ai.intelli.ui.settings.search.searchableSetting
 import kotlinx.coroutines.delay
 import java.net.URLEncoder
 
@@ -163,10 +160,7 @@ object SupportCoffee {
  * Shows only the optional QR code and UPI ID with zero preset amounts and zero telemetry events.
  */
 @Composable
-fun SupportCoffeePage(
-    cardBg: Color,
-    cardBorder: BorderStroke?
-) {
+fun SupportCoffeePage() {
     val context = LocalContext.current
     val qrResId = remember(context) { SupportCoffee.qrDrawableId(context) }
     val upiId = SupportCoffee.UPI_ID.trim()
@@ -178,28 +172,22 @@ fun SupportCoffeePage(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Spacer(Modifier.height(4.dp))
 
-        Box(
+        Icon(
+            imageVector = Icons.Outlined.LocalCafe,
+            contentDescription = null,
+            tint = ClaudeTerracotta,
             modifier = Modifier
-                .size(60.dp)
-                .clip(CircleShape)
-                .background(ClaudeTerracotta.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.LocalCafe,
-                contentDescription = null,
-                tint = ClaudeTerracotta,
-                modifier = Modifier.size(30.dp)
-            )
-        }
+                .size(34.dp)
+                .searchableSetting(SettingsSection.SUPPORT, L.support.title, keywords = "donate upi qr coffee krishna optional")
+        )
 
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Text(
                 text = SupportCoffee.DEVELOPER_CREDIT,
@@ -228,17 +216,11 @@ fun SupportCoffeePage(
             modifier = Modifier.padding(horizontal = 8.dp)
         )
 
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .maskSensitiveTelemetry(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = cardBg),
-            border = cardBorder
-        ) {
+        SettingsCardRow {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .maskSensitiveTelemetry()
                     .padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -266,49 +248,57 @@ fun SupportCoffeePage(
                 }
 
                 if (hasUpi) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    SearchableSetting(
+                        SettingsSection.SUPPORT,
+                        L.support.upiLabel,
+                        keywords = "upi id krsin copy qr"
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = L.support.upiLabel,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = upiId,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    if (SafeClipboard.copy(context, L.support.upiLabel, upiId)) {
-                                        Toast.makeText(context, L.support.upiCopied, Toast.LENGTH_SHORT).show()
-                                    }
-                                }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ContentCopy,
-                                    contentDescription = L.support.copyUpi
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = L.support.upiLabel,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = upiId,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        if (SafeClipboard.copy(context, L.support.upiLabel, upiId)) {
+                                            Toast.makeText(context, L.support.upiCopied, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ContentCopy,
+                                        contentDescription = L.support.copyUpi
+                                    )
+                                }
                             }
                         }
                     }
 
                     Button(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .searchableSetting(SettingsSection.SUPPORT, L.support.openUpiApp, keywords = "phonepe gpay paytm bhim payment"),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = ClaudeTerracotta,

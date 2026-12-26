@@ -208,28 +208,21 @@ internal fun AppInformation() {
         SearchableSetting(SettingsSection.ABOUT, L.settings.dialog.telemetryCrashDiagnostics,
             keywords = "posthog analytics telemetry crash diagnostics privacy opt out") {
             val telemetryEnabled by TelemetryPreference.enabled.collectAsState()
-            ConnectionCard {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(L.settings.dialog.telemetryCrashDiagnostics, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Switch(
-                        checked = telemetryEnabled,
-                        onCheckedChange = { checked -> IntelliTelemetry.setEnabled(context, checked) }
-                    )
-                }
+            SettingsCardRow {
+                SettingsSwitch(
+                    title = L.settings.dialog.telemetryCrashDiagnostics,
+                    checked = telemetryEnabled,
+                    onChange = { checked -> IntelliTelemetry.setEnabled(context, checked) }
+                )
             }
         }
-        SearchableSetting(SettingsSection.ABOUT, L.settings.dialog.resourcesRepository, keywords = "discord telegram github community links help") {
+        SearchableSetting(SettingsSection.ABOUT, L.settings.dialog.resourcesRepository, keywords = "spidertox labs website discord telegram github community links help") {
             Column {
                 SettingsGroupLabel(details.resourcesRepository)
                 SettingsRowGroup(listOf(
+                    link(details.spidertoxLabs, "https://spidertox-labs.pages.dev/", Icons.Outlined.Language),
                     link(details.discordCommunity, stringResource(R.string.discord_invite_url), Icons.Outlined.Forum),
-                    link("Telegram", stringResource(R.string.telegram_url), Icons.AutoMirrored.Outlined.Send),
+                    link(details.telegram, stringResource(R.string.telegram_url), Icons.AutoMirrored.Outlined.Send),
                     link(details.githubRepository, "https://github.com/spidertox/Intelli", Icons.Outlined.Code),
                     link(details.releaseChangelogs, "https://github.com/spidertox/Intelli/releases", Icons.Outlined.History)
                 ))
