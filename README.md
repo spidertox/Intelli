@@ -58,19 +58,19 @@ Intelli turns an Android phone into a real AI coding workspace — Antigravity, 
 <table>
   <tr>
     <td width="50%" align="center"><img src="docs/readme/banners/4-agents.svg" alt="Intelli AI with four coding agents: Claude Code, OpenCode, Codex and ACP Agents" width="100%"></td>
-    <td width="50%" align="center"><img src="docs/readme/banners/live-reasoning.jpg" alt="Live reasoning and to-dos while the agent works" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/live-reasoning.svg" alt="Live reasoning and to-dos while the agent works" width="100%"></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/readme/banners/agent-summary.jpg" alt="Agent summary with tool cards and token usage" width="100%"></td>
-    <td width="50%" align="center"><img src="docs/readme/banners/models-quota.jpg" alt="Models and 5-hour / 7-day plan quota" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/agent-summary.svg" alt="Agent summary with tool cards and token usage" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/models-quota.svg" alt="Models and 5-hour / 7-day plan quota" width="100%"></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/readme/banners/code-editor.jpg" alt="Multi-tab code editor with syntax highlighting" width="100%"></td>
-    <td width="50%" align="center"><img src="docs/readme/banners/linux-terminal.jpg" alt="Native Linux terminal with pkg, Python, Node, Go and Git" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/code-editor.svg" alt="Multi-tab code editor with syntax highlighting" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/linux-terminal.svg" alt="Native Linux terminal with pkg, Python, Node, Go and Git" width="100%"></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/readme/banners/browser-mcp.jpg" alt="Built-in browser and MCP automation" width="100%"></td>
-    <td width="50%" align="center"><img src="docs/readme/banners/one-prompt.jpg" alt="Build an app from one prompt" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/browser-mcp.svg" alt="Built-in browser and MCP automation" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/readme/banners/one-prompt.svg" alt="Build an app from one prompt" width="100%"></td>
   </tr>
 </table>
 
