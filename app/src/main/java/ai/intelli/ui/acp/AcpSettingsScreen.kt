@@ -450,7 +450,7 @@ fun AcpSettingsScreen(onOpenTerminal: () -> Unit = {}) {
                                 onClick = {
                                     scope.launch {
                                         backend.deleteProfile(profile.id).onFailure { err ->
-                                            AppToastHelper.showToast(err.message ?: "Delete failed", ChatToastType.ERROR)
+                                            AppToastHelper.showToast(err.message ?: L.agent.acpChatBackend.error, ChatToastType.ERROR)
                                         }
                                     }
                                 },
@@ -757,7 +757,7 @@ private fun AcpRegistryDialog(
                                                     }
                                                     onAdded(profile)
                                                 }.onFailure { err ->
-                                                    AppToastHelper.showToast(err.message ?: "Failed to add", ChatToastType.ERROR)
+                                                    AppToastHelper.showToast(err.message ?: L.agent.acpChatBackend.error, ChatToastType.ERROR)
                                                 }
                                             }
                                         }
