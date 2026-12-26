@@ -1,0 +1,221 @@
+name: Discord Notifications
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - reopened
+      - closed
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      message:
+        description: Optional test message to send to Discord
+        required: false
+        default: Discord notifications are connected for Intelli AI!
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send styled embed to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          TEST_MESSAGE: ${{ github.event.inputs.message }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+          from datetime import datetime, timezone
+
+          ICON_URL = "https://raw.githubusercontent.com/spidertox/Intelli/main/docs/readme/icon.png"
+          WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+          if not WEBHOOK_URL:
+              print("::notice::DISCORD_WEBHOOK_URL secret is not configured yet; skipping Discord notification.")
+              sys.exit(0)
+
+          if not (
+              WEBHOOK_URL.startswith("https://discord.com/api/webhooks/")
+              or WEBHOOK_URL.startswith("https://discordapp.com/api/webhooks/")
+          ):
+              print("::error::DISCORD_WEBHOOK_URL must be an https://discord.com/api/webhooks/ URL.")
+              sys.exit(1)
+
+          event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+          event_path = os.environ.get("GITHUB_EVENT_PATH", "")
+          repo = os.environ.get("GITHUB_REPOSITORY", "spidertox/Intelli")
+          actor = os.environ.get("GITHUB_ACTOR", "github")
+          repo_url = f"https://github.com/{repo}"
+
+          with open(event_path, "r", encoding="utf-8") as f:
+              event = json.load(f)
+
+
+          def clip(text: str, limit: int) -> str:
+              text = (text or "").strip()
+              if len(text) <= limit:
+                  return text
+              return text[: limit - 1].rstrip() + "…"
+
+
+          def first_line(text: str) -> str:
+              return (text or "").strip().splitlines()[0] if (text or "").strip() else ""
+
+
+          def build_embed() -> dict:
+              now = datetime.now(timezone.utc).isoformat()
+              footer = {"text": f"{repo} • SpiderTox Labs", "icon_url": ICON_URL}
+              embed = {
+                  "author": {
+                      "name": "Intelli AI • GitHub",
+                      "url": repo_url,
+                      "icon_url": ICON_URL,
+                  },
+                  "timestamp": now,
+                  "footer": footer,
+              }
+
+              if event_name == "push":
+                  commits = event.get("commits") or []
+                  count = len(commits)
+                  branch = event.get("ref", "").removeprefix("refs/heads/") or os.environ.get("GITHUB_REF_NAME", "main")
+                  compare_url = event.get("compare") or repo_url
+                  pusher = (event.get("pusher") or {}).get("name") or actor
+                  plural = "commit" if count == 1 else "commits"
+
+                  lines = []
+                  for c in commits[:8]:
+                      sha = (c.get("id") or "")[:7]
+                      url = c.get("url") or compare_url
+                      msg = clip(first_line(c.get("message", "")), 90)
+                      author = (c.get("author") or {}).get("username") or (c.get("author") or {}).get("name") or pusher
+                      lines.append(f"[`{sha}`]({url}) {msg} — *{author}*")
+                  if count > 8:
+                      lines.append(f"…and **{count - 8}** more commits")
+
+                  embed["title"] = clip(f"🚀 {count} new {plural} pushed to {branch}", 256)
+                  embed["url"] = compare_url
+                  embed["color"] = 0x7C3AED
+                  embed["description"] = clip("\n".join(lines) or "Branch updated.", 4096)
+                  embed["fields"] = [
+                      {"name": "Branch", "value": f"`{clip(branch, 64)}`", "inline": True},
+                      {"name": "Pushed by", "value": f"`{clip(pusher, 64)}`", "inline": True},
+                  ]
+
+              elif event_name == "pull_request":
+                  pr = event.get("pull_request") or {}
+                  action = event.get("action", "")
+                  merged = bool(pr.get("merged"))
+                  number = pr.get("number", "")
+                  title = pr.get("title", "")
+                  pr_url = pr.get("html_url") or repo_url
+                  user = (pr.get("user") or {}).get("login") or actor
+                  head = ((pr.get("head") or {}).get("ref")) or "?"
+                  base = ((pr.get("base") or {}).get("ref")) or "main"
+
+                  if action == "closed" and merged:
+                      label, color = "🟣 PR Merged", 0x8B5CF6
+                  elif action == "closed":
+                      label, color = "🔴 PR Closed", 0xEF4444
+                  elif action == "reopened":
+                      label, color = "🟡 PR Reopened", 0xF59E0B
+                  else:
+                      label, color = "🟢 PR Opened", 0x10B981
+
+                  embed["title"] = clip(f"{label} #{number}: {title}", 256)
+                  embed["url"] = pr_url
+                  embed["color"] = color
+                  body = (pr.get("body") or "").strip()
+                  if body:
+                      embed["description"] = clip(body, 600)
+                  embed["fields"] = [
+                      {"name": "Branches", "value": f"`{clip(head, 48)}` → `{clip(base, 48)}`", "inline": True},
+                      {"name": "Author", "value": f"`{clip(user, 64)}`", "inline": True},
+                  ]
+
+              elif event_name == "release":
+                  rel = event.get("release") or {}
+                  tag = rel.get("tag_name") or rel.get("name") or "New Release"
+                  is_pre = bool(rel.get("prerelease"))
+                  rel_url = rel.get("html_url") or f"{repo_url}/releases"
+                  body = (rel.get("body") or "").strip()
+                  assets = [a for a in (rel.get("assets") or []) if (a.get("name") or "").endswith(".apk")]
+
+                  badge = "🧪 Beta Pre-release" if is_pre else "🎉 Stable Release"
+                  embed["title"] = clip(f"{badge}: {tag}", 256)
+                  embed["url"] = rel_url
+                  embed["color"] = 0xF59E0B if is_pre else 0x10B981
+                  embed["description"] = clip(body or "New release published on GitHub.", 2000)
+
+                  fields = [
+                      {"name": "Channel", "value": "Beta" if is_pre else "Stable", "inline": True},
+                      {"name": "Download", "value": f"[Open Release Page]({rel_url})", "inline": True},
+                  ]
+                  if assets:
+                      apk_lines = [
+                          f"• [{a['name']}]({a['browser_download_url']})"
+                          for a in assets[:4]
+                          if a.get("browser_download_url")
+                      ]
+                      if apk_lines:
+                          fields.append({"name": "APKs", "value": clip("\n".join(apk_lines), 1024), "inline": False})
+                  embed["fields"] = fields
+
+              else:
+                  msg = os.environ.get("TEST_MESSAGE") or "Discord notifications are connected for Intelli AI!"
+                  embed["title"] = "✅ Discord Webhook Connected"
+                  embed["url"] = repo_url
+                  embed["color"] = 0x2CA5E0
+                  embed["description"] = clip(msg, 1024)
+                  embed["fields"] = [
+                      {"name": "Triggered by", "value": f"`{clip(actor, 64)}`", "inline": True},
+                  ]
+
+              return embed
+
+
+          payload = {
+              "username": "Intelli AI",
+              "avatar_url": ICON_URL,
+              "allowed_mentions": {"parse": []},
+              "embeds": [build_embed()],
+          }
+          data = json.dumps(payload).encode("utf-8")
+          req = urllib.request.Request(
+              WEBHOOK_URL,
+              data=data,
+              headers={
+                  "Content-Type": "application/json",
+                  "User-Agent": "Intelli-GitHub-Discord-Notifier/1.0",
+              },
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  print(f"Sent Discord notification (HTTP {resp.status}).")
+          except urllib.error.HTTPError as e:
+              print(f"::error::Discord webhook returned HTTP {e.code}.")
+              sys.exit(1)
+          except urllib.error.URLError as e:
+              print(f"::error::Failed to reach Discord webhook: {e.reason}")
+              sys.exit(1)
+          PY
