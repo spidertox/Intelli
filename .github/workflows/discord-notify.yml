@@ -1,4 +1,4 @@
-name: Discord Notifications
+name: Notifications (Discord & Telegram)
 
 on:
   push:
@@ -24,10 +24,19 @@ on:
         options:
           - test
           - backfill_releases
+      target:
+        description: Destination platform(s)
+        required: false
+        default: both
+        type: choice
+        options:
+          - both
+          - discord
+          - telegram
       message:
         description: Optional test message (used when mode is test)
         required: false
-        default: Discord notifications are connected for Intelli AI!
+        default: Notifications are connected for Intelli AI!
 
 permissions:
   contents: read
@@ -35,11 +44,13 @@ permissions:
 jobs:
   notify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Send styled embed to Discord
+      - name: Send styled notifications to Discord & Telegram
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_EVENT_PATH: ${{ github.event_path }}
@@ -47,11 +58,14 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
           DISPATCH_MODE: ${{ github.event.inputs.mode }}
+          DISPATCH_TARGET: ${{ github.event.inputs.target }}
           TEST_MESSAGE: ${{ github.event.inputs.message }}
         run: |
           python3 - <<'PY'
+          import html
           import json
           import os
+          import re
           import sys
           import time
           import urllib.error
@@ -60,23 +74,19 @@ jobs:
 
           ICON_URL = "https://raw.githubusercontent.com/spidertox/Intelli/main/docs/readme/icon.png"
           WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
-          if not WEBHOOK_URL:
-              print("::notice::DISCORD_WEBHOOK_URL secret is not configured yet; skipping Discord notification.")
-              sys.exit(0)
-
-          if not (
-              WEBHOOK_URL.startswith("https://discord.com/api/webhooks/")
-              or WEBHOOK_URL.startswith("https://discordapp.com/api/webhooks/")
-          ):
-              print("::error::DISCORD_WEBHOOK_URL must be an https://discord.com/api/webhooks/ URL.")
-              sys.exit(1)
+          TG_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          TG_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 
           event_name = os.environ.get("GITHUB_EVENT_NAME", "")
           event_path = os.environ.get("GITHUB_EVENT_PATH", "")
           repo = os.environ.get("GITHUB_REPOSITORY", "spidertox/Intelli")
           actor = os.environ.get("GITHUB_ACTOR", "github")
           dispatch_mode = os.environ.get("DISPATCH_MODE", "test") or "test"
+          dispatch_target = os.environ.get("DISPATCH_TARGET", "both") or "both"
           repo_url = f"https://github.com/{repo}"
+
+          if event_name != "workflow_dispatch":
+              dispatch_target = "both"
 
           with open(event_path, "r", encoding="utf-8") as f:
               event = json.load(f)
@@ -86,11 +96,56 @@ jobs:
               text = (text or "").strip()
               if len(text) <= limit:
                   return text
-              return text[: limit - 1].rstrip() + "…"
+              return text[: max(0, limit - 1)].rstrip() + "…"
 
 
           def first_line(text: str) -> str:
               return (text or "").strip().splitlines()[0] if (text or "").strip() else ""
+
+
+          def safe_https_url(url: str) -> str | None:
+              url = (url or "").strip()
+              if url.startswith("https://") and not any(ch.isspace() for ch in url):
+                  return url
+              return None
+
+
+          def esc(text: str) -> str:
+              return html.escape(text or "", quote=False)
+
+
+          def esc_attr(text: str) -> str:
+              return html.escape(text or "", quote=True)
+
+
+          def is_app_release(rel: dict) -> bool:
+              if rel.get("draft"):
+                  return False
+              tag = (rel.get("tag_name") or "").strip()
+              if tag.startswith(("netcap-", "rootfs-", "render-")):
+                  return False
+              return tag.startswith("v")
+
+
+          def fit_tg_message(header: str, body_plain: str, footer: str = "", limit: int = 4096) -> str:
+              suffix = f"\n\n{footer}" if footer else ""
+              clean_body = (body_plain or "").strip()
+              if not clean_body:
+                  return clip(f"{header}{suffix}", limit)
+              budget = limit - len(header) - len(suffix) - 2
+              if budget <= 16:
+                  return f"{header}{suffix}"[:limit]
+              lo, hi = 0, len(clean_body)
+              best = ""
+              while lo <= hi:
+                  mid = (lo + hi) // 2
+                  candidate = esc(clip(clean_body, mid))
+                  if len(candidate) <= budget:
+                      best = candidate
+                      lo = mid + 1
+                  else:
+                      hi = mid - 1
+              return f"{header}\n\n{best}{suffix}"
 
 
           def base_embed(ts: str | None = None) -> dict:
@@ -136,7 +191,7 @@ jobs:
               return embed
 
 
-          def build_embed() -> dict:
+          def build_discord_embed() -> dict:
               embed = base_embed()
               if event_name == "push":
                   commits = event.get("commits") or []
@@ -200,7 +255,7 @@ jobs:
                   return build_release_embed(event.get("release") or {})
 
               else:
-                  msg = os.environ.get("TEST_MESSAGE") or "Discord notifications are connected for Intelli AI!"
+                  msg = os.environ.get("TEST_MESSAGE") or "Notifications are connected for Intelli AI!"
                   embed["title"] = "✅ Discord Webhook Connected"
                   embed["url"] = repo_url
                   embed["color"] = 0x2CA5E0
@@ -212,7 +267,120 @@ jobs:
               return embed
 
 
-          def post_embed(embed: dict, label: str = "notification") -> None:
+          def build_release_telegram(rel: dict) -> tuple[str, list[list[dict]]]:
+              tag = rel.get("tag_name") or rel.get("name") or "New Release"
+              is_pre = bool(rel.get("prerelease"))
+              rel_url = safe_https_url(rel.get("html_url") or "") or f"{repo_url}/releases"
+              body = (rel.get("body") or "").strip() or "Published on GitHub."
+              assets = [
+                  a for a in (rel.get("assets") or [])
+                  if (a.get("name") or "").endswith(".apk") and safe_https_url(a.get("browser_download_url") or "")
+              ]
+              published_at = (rel.get("published_at") or "").replace("T", " ").removesuffix("Z")
+
+              badge = "🧪 Beta Pre-release" if is_pre else "🎉 Stable Release"
+              channel = "Beta" if is_pre else "Stable"
+              header_lines = [
+                  f"<b>{esc(badge)}: {esc(clip(tag, 80))}</b>",
+                  f"<b>Channel:</b> {channel}  •  <b>Repo:</b> <code>{esc(repo)}</code>",
+              ]
+              if published_at:
+                  header_lines.append(f"<b>Published:</b> {esc(published_at)} UTC")
+              header = "\n".join(header_lines)
+
+              footer = f"<i>{esc(repo)} • SpiderTox Labs</i>"
+              text = fit_tg_message(header, clip(body, 2200), footer)
+
+              buttons = [[{"text": "📦 Open Release", "url": rel_url}]]
+              apk_row = []
+              for a in assets[:2]:
+                  dl_url = safe_https_url(a.get("browser_download_url") or "")
+                  if dl_url:
+                      apk_name = clip(a.get("name") or "Download APK", 28)
+                      apk_row.append({"text": f"⬇️ {apk_name}", "url": dl_url})
+              if apk_row:
+                  buttons.append(apk_row)
+              return text, buttons
+
+
+          def build_telegram_message() -> tuple[str, list[list[dict]]]:
+              footer = f"<i>{esc(repo)} • SpiderTox Labs</i>"
+              if event_name == "push":
+                  commits = event.get("commits") or []
+                  count = len(commits)
+                  branch = event.get("ref", "").removeprefix("refs/heads/") or os.environ.get("GITHUB_REF_NAME", "main")
+                  compare_url = safe_https_url(event.get("compare") or "") or repo_url
+                  pusher = (event.get("pusher") or {}).get("name") or actor
+                  plural = "commit" if count == 1 else "commits"
+
+                  lines = []
+                  for c in commits[:8]:
+                      sha = (c.get("id") or "")[:7]
+                      url = safe_https_url(c.get("url") or "") or compare_url
+                      msg = clip(first_line(c.get("message", "")), 90)
+                      author = (c.get("author") or {}).get("username") or (c.get("author") or {}).get("name") or pusher
+                      lines.append(f'• <a href="{esc_attr(url)}"><code>{esc(sha)}</code></a> {esc(msg)} — <i>{esc(author)}</i>')
+                  if count > 8:
+                      lines.append(f"…and <b>{count - 8}</b> more commits")
+
+                  header = (
+                      f"<b>🚀 {count} new {plural} pushed to <code>{esc(clip(branch, 64))}</code></b>\n"
+                      f"<b>Pushed by:</b> <code>{esc(clip(pusher, 64))}</code>"
+                  )
+                  shown = []
+                  budget = 4096 - len(header) - len(footer) - 4
+                  for line in lines:
+                      sep = 1 if shown else 0
+                      if sum(len(x) for x in shown) + sep + len(line) > budget:
+                          break
+                      shown.append(line)
+                  body = "\n".join(shown) or "Branch updated."
+                  text = f"{header}\n\n{body}\n\n{footer}"
+                  return text, [[{"text": "🔍 View Changes", "url": compare_url}]]
+
+              elif event_name == "pull_request":
+                  pr = event.get("pull_request") or {}
+                  action = event.get("action", "")
+                  merged = bool(pr.get("merged"))
+                  number = pr.get("number", "")
+                  title = pr.get("title", "")
+                  pr_url = safe_https_url(pr.get("html_url") or "") or repo_url
+                  user = (pr.get("user") or {}).get("login") or actor
+                  head = ((pr.get("head") or {}).get("ref")) or "?"
+                  base = ((pr.get("base") or {}).get("ref")) or "main"
+
+                  if action == "closed" and merged:
+                      label = "🟣 PR Merged"
+                  elif action == "closed":
+                      label = "🔴 PR Closed"
+                  elif action == "reopened":
+                      label = "🟡 PR Reopened"
+                  else:
+                      label = "🟢 PR Opened"
+
+                  header = (
+                      f"<b>{esc(label)} #{esc(str(number))}: {esc(clip(title, 200))}</b>\n"
+                      f"<b>Branches:</b> <code>{esc(clip(head, 48))}</code> → <code>{esc(clip(base, 48))}</code>  •  "
+                      f"<b>Author:</b> <code>{esc(clip(user, 64))}</code>"
+                  )
+                  body = (pr.get("body") or "").strip()
+                  text = fit_tg_message(header, clip(body, 600), footer) if body else f"{header}\n\n{footer}"
+                  return text, [[{"text": "🔗 Open Pull Request", "url": pr_url}]]
+
+              elif event_name == "release":
+                  return build_release_telegram(event.get("release") or {})
+
+              else:
+                  msg = os.environ.get("TEST_MESSAGE") or "Notifications are connected for Intelli AI!"
+                  header = (
+                      "<b>✅ Telegram Bot Connected</b>\n"
+                      f"<b>Triggered by:</b> <code>{esc(clip(actor, 64))}</code>"
+                  )
+                  text = fit_tg_message(header, clip(msg, 1024), footer)
+                  return text, [[{"text": "📂 Open Repository", "url": repo_url}]]
+
+
+          def post_discord(embed: dict, label: str = "notification") -> bool:
               payload = {
                   "username": "Intelli AI",
                   "avatar_url": ICON_URL,
@@ -226,14 +394,14 @@ jobs:
                       data=data,
                       headers={
                           "Content-Type": "application/json",
-                          "User-Agent": "Intelli-GitHub-Discord-Notifier/1.0",
+                          "User-Agent": "Intelli-GitHub-Notifier/1.0",
                       },
                       method="POST",
                   )
                   try:
                       with urllib.request.urlopen(req, timeout=20) as resp:
-                          print(f"Sent {label} (HTTP {resp.status}).")
-                          return
+                          print(f"[Discord] Sent {label} (HTTP {resp.status}).")
+                          return True
                   except urllib.error.HTTPError as e:
                       if e.code == 429 and attempt < 3:
                           raw = e.read().decode("utf-8", "ignore")
@@ -242,30 +410,77 @@ jobs:
                           except Exception:
                               wait = 2.0
                           wait = max(0.5, min(wait + 0.5, 30.0))
-                          print(f"Rate-limited on {label}; retrying in {wait:.1f}s...")
+                          print(f"[Discord] Rate-limited on {label}; retrying in {wait:.1f}s...")
                           time.sleep(wait)
                           continue
-                      print(f"::error::Discord webhook returned HTTP {e.code} for {label}.")
-                      sys.exit(1)
+                      print(f"::error::[Discord] Webhook returned HTTP {e.code} for {label}.")
+                      return False
                   except urllib.error.URLError as e:
-                      print(f"::error::Failed to reach Discord webhook for {label}: {e.reason}")
-                      sys.exit(1)
+                      print(f"::error::[Discord] Failed to reach webhook for {label}: {e.reason}")
+                      return False
+              return False
 
 
-          def is_app_release(rel: dict) -> bool:
-              if rel.get("draft"):
-                  return False
-              tag = (rel.get("tag_name") or "").strip()
-              if tag.startswith(("netcap-", "rootfs-", "render-")):
-                  return False
-              return tag.startswith("v")
+          def post_telegram(text: str, buttons: list[list[dict]], label: str = "notification") -> bool:
+              api_url = f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage"
+              payload = {
+                  "chat_id": TG_CHAT_ID,
+                  "text": text,
+                  "parse_mode": "HTML",
+                  "link_preview_options": {"is_disabled": True},
+              }
+              if buttons:
+                  payload["reply_markup"] = {"inline_keyboard": buttons}
+              data = json.dumps(payload).encode("utf-8")
+              for attempt in range(4):
+                  req = urllib.request.Request(
+                      api_url,
+                      data=data,
+                      headers={
+                          "Content-Type": "application/json",
+                          "User-Agent": "Intelli-GitHub-Notifier/1.0",
+                      },
+                      method="POST",
+                  )
+                  try:
+                      with urllib.request.urlopen(req, timeout=20) as resp:
+                          body = json.loads(resp.read().decode("utf-8"))
+                          if not body.get("ok"):
+                              desc = str(body.get("description") or "unknown error").replace(TG_TOKEN, "***")
+                              print(f"::error::[Telegram] API rejected {label}: {desc}")
+                              return False
+                          print(f"[Telegram] Sent {label} (HTTP {resp.status}).")
+                          return True
+                  except urllib.error.HTTPError as e:
+                      raw = e.read().decode("utf-8", "ignore")
+                      if e.code == 429 and attempt < 3:
+                          try:
+                              wait = float((json.loads(raw).get("parameters") or {}).get("retry_after", 3.0))
+                          except Exception:
+                              wait = 3.0
+                          wait = max(1.0, min(wait + 1.0, 60.0))
+                          print(f"[Telegram] Rate-limited on {label}; retrying in {wait:.1f}s...")
+                          time.sleep(wait)
+                          continue
+                      try:
+                          desc = str(json.loads(raw).get("description") or "").replace(TG_TOKEN, "***")
+                      except Exception:
+                          desc = ""
+                      suffix = f" ({desc})" if desc else ""
+                      print(f"::error::[Telegram] API returned HTTP {e.code} for {label}{suffix}.")
+                      return False
+                  except urllib.error.URLError as e:
+                      reason = str(e.reason).replace(TG_TOKEN, "***")
+                      print(f"::error::[Telegram] Failed to reach API for {label}: {reason}")
+                      return False
+              return False
 
 
           def fetch_app_releases() -> list[dict]:
               url = f"https://api.github.com/repos/{repo}/releases?per_page=100"
               headers = {
                   "Accept": "application/vnd.github+json",
-                  "User-Agent": "Intelli-GitHub-Discord-Notifier/1.0",
+                  "User-Agent": "Intelli-GitHub-Notifier/1.0",
               }
               tok = os.environ.get("GITHUB_TOKEN", "").strip()
               if tok:
@@ -278,15 +493,83 @@ jobs:
               return app_releases
 
 
+          want_discord = dispatch_target in ("both", "discord")
+          want_telegram = dispatch_target in ("both", "telegram")
+          use_discord = False
+          use_telegram = False
+          failed = False
+
+          if want_discord:
+              if not WEBHOOK_URL:
+                  print("::notice::[Discord] DISCORD_WEBHOOK_URL secret is not configured; skipping Discord.")
+              elif not (
+                  WEBHOOK_URL.startswith("https://discord.com/api/webhooks/")
+                  or WEBHOOK_URL.startswith("https://discordapp.com/api/webhooks/")
+              ):
+                  print("::error::[Discord] DISCORD_WEBHOOK_URL must be an https://discord.com/api/webhooks/ URL.")
+                  failed = True
+              else:
+                  use_discord = True
+
+          if want_telegram:
+              if not TG_TOKEN or not TG_CHAT_ID:
+                  print("::notice::[Telegram] TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID secret is not configured; skipping Telegram.")
+              elif not re.fullmatch(r"\d+:[A-Za-z0-9_-]{20,}", TG_TOKEN):
+                  print("::error::[Telegram] TELEGRAM_BOT_TOKEN format looks invalid.")
+                  failed = True
+              elif not re.fullmatch(r"(@[A-Za-z][A-Za-z0-9_]{3,}|-?\d+)", TG_CHAT_ID):
+                  print("::error::[Telegram] TELEGRAM_CHAT_ID must be @channel_name or a numeric ID.")
+                  failed = True
+              else:
+                  use_telegram = True
+
+          if not use_discord and not use_telegram:
+              sys.exit(1 if failed else 0)
+
+          if event_name == "release":
+              rel = event.get("release") or {}
+              if not is_app_release(rel):
+                  tag = (rel.get("tag_name") or "").strip() or "(untagged)"
+                  print(f"::notice::Skipping non-app release {tag}.")
+                  sys.exit(1 if failed else 0)
+
           if event_name == "workflow_dispatch" and dispatch_mode == "backfill_releases":
               releases = fetch_app_releases()
-              print(f"Backfilling {len(releases)} app releases (oldest to newest)...")
-              for idx, rel in enumerate(releases, 1):
-                  tag = rel.get("tag_name") or "unknown"
-                  post_embed(build_release_embed(rel), f"[{idx}/{len(releases)}] {tag}")
-                  if idx < len(releases):
-                      time.sleep(1.5)
-              print(f"Backfill complete: {len(releases)}/{len(releases)} releases posted.")
+              if use_discord:
+                  print(f"[Discord] Backfilling {len(releases)} app releases (oldest to newest)...")
+                  ok = 0
+                  for idx, rel in enumerate(releases, 1):
+                      tag = rel.get("tag_name") or "unknown"
+                      if post_discord(build_release_embed(rel), f"[{idx}/{len(releases)}] {tag}"):
+                          ok += 1
+                      else:
+                          failed = True
+                          break
+                      if idx < len(releases):
+                          time.sleep(1.5)
+                  print(f"[Discord] Backfill finished: {ok}/{len(releases)} releases posted.")
+              if use_telegram:
+                  print(f"[Telegram] Backfilling {len(releases)} app releases (oldest to newest)...")
+                  ok = 0
+                  for idx, rel in enumerate(releases, 1):
+                      tag = rel.get("tag_name") or "unknown"
+                      text, buttons = build_release_telegram(rel)
+                      if post_telegram(text, buttons, f"[{idx}/{len(releases)}] {tag}"):
+                          ok += 1
+                      else:
+                          failed = True
+                          break
+                      if idx < len(releases):
+                          time.sleep(3.1)
+                  print(f"[Telegram] Backfill finished: {ok}/{len(releases)} releases posted.")
           else:
-              post_embed(build_embed(), f"{event_name} notification")
+              if use_discord:
+                  if not post_discord(build_discord_embed(), f"{event_name} notification"):
+                      failed = True
+              if use_telegram:
+                  text, buttons = build_telegram_message()
+                  if not post_telegram(text, buttons, f"{event_name} notification"):
+                      failed = True
+
+          sys.exit(1 if failed else 0)
           PY
